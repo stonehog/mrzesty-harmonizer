@@ -37,6 +37,7 @@ import {
   takeAlignOffsetSamples,
 } from './countIn.js';
 import { loadSampleBank, samplesReady, setFxReturn, setFxEnabled, setFxLaneLevel } from './sampler.js';
+import { buildBackingTrack } from './backingTrack.js';
 import { bounceMix } from './mixdown.js';
 import { HarmonizerModule } from '../modules/harmonizer.js';
 
@@ -1284,6 +1285,17 @@ export class SketchpadEngine {
 
     this._status('Loaded “' + this.ideaName + '”');
     this._emitState();
+  }
+
+  /**
+   * Creator backing track: one rendered loop of the full mix (vocal + harmony/doubler + style
+   * kit), repeated to the preset length (15s / 30s / 60s) with a short fade-out, or the
+   * original 1x loop.
+   * @param {'15s' | '30s' | '60s' | 'loop'} presetId
+   */
+  async exportBackingTrack(presetId) {
+    const rendered = await this.exportWav();
+    return buildBackingTrack(rendered, presetId);
   }
 
   /**

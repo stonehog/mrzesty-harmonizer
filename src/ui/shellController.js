@@ -1,0 +1,470 @@
+/**
+ * Wires the v0.5 two-stage shell to the engine and to the existing Studio Console.
+ * The console's own handlers stay authoritative; the simple controls here either call the
+ * engine directly or "press" the matching console control.
+ */
+
+import { BASS_ROOTS, getStyleProfile } from '../audio/kits.js';
+import {
+  getExportPreset,
+  backingFileName,
+  buildBackingTrack,
+  canShareFile,
+  CREDIT_TEXT,
+} from '../audio/backingTrack.js';
+import {
+  stageReducer,
+  initialStageState,
+  STAGE_CAPTURE,
+  STAGE_EXPERIMENT,
+  tapTempoBpm,
+} from './stage.js';
+import { SCALE_TYPES } from './consoleTemplate.js';
+
+/**
+ * @param {object} o
+ * @param {HTMLElement} o.root
+ * @param {import('../audio/engine.js').SketchpadEngine} o.engine
+ * @param {() => Promise<void>} o.powerUp      initialise audio (idempotent)
+ * @param {() => Promise<void>} o.toggleRecord start / stop a take
+ * @param {() => boolean} o.isReady
+ * @param {(n: number) => number} o.meterPercent
+ */
+export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meterPercent }) {
+  const $ = (s) => root.querySelector(s);
+  const mz = $('#mz');
+  // Fixed-position overlays from the console must not live inside the (collapsed) Studio drawer.
+  for (const id of ['#count-in-overlay', '#help-overlay']) {
+    const el = $(id);
+    if (el && mz) mz.appendChild(el);
+  }
+  const els = {
+    rec: $('#mz-rec'),
+    ring: $('#mz-ring'),
+    prompt: $('#mz-prompt'),
+    sub: $('#mz-sub'),
+    status: $('#mz-status'),
+    countIn: $('#mz-countin'),
+    bpm: $('#mz-bpm'),
+    tap: $('#mz-tap'),
+    demo: $('#mz-demo'),
+    openStudio: $('#mz-open-studio'),
+    backTake: $('#mz-back-take'),
+    backSep: $('#mz-back-sep'),
+    play: $('#mz-play'),
+    playLabel: $('#mz-play-label'),
+    loopText: $('#mz-loop-text'),
+    newTake: $('#mz-newtake'),
+    harm: $('#mz-harm'),
+    voicing: $('#mz-voicing'),
+    dbl: $('#mz-dbl'),
+    key: $('#mz-key'),
+    exportOpen: $('#mz-export-open'),
+    studioToggle: $('#mz-studio-toggle'),
+    studio: $('#mz-studio'),
+    sheet: $('#mz-sheet'),
+    sheetClose: $('#mz-sheet-close'),
+    sheetStatus: $('#mz-sheet-status'),
+    sheetLead: $('#mz-sheet-lead'),
+    dl: $('#mz-dl'),
+    share: $('#mz-share'),
+    copyCredit: $('#mz-copy-credit'),
+    help: $('#mz-help'),
+  };
+
+  let state = initialStageState();
+  let wasBusy = false;
+  let pending = false;
+  let revAtStart = 0;
+  let voicingId = 'major';
+  let ringRaf = 0;
+  let taps = [];
+  let selectedPreset = '30s';
+  let cached = null; // { presetId, result }
+
+  const armedTrack = () => engine.tracks[engine.armedIndex] || engine.tracks[0];
+  const busy = () => !!(engine.recording || engine.countingIn);
+
+  function dispatch(action) {
+    const prev = state;
+    state = stageReducer(state, action);
+    if (state.stage !== prev.stage || state.exportOpen !== prev.exportOpen || state.studioOpen !== prev.studioOpen) {
+      renderStage();
+    }
+    return prev;
+  }
+
+  function renderStage() {
+    mz.dataset.stage = state.stage;
+    els.sheet.classList.toggle('hidden', !state.exportOpen);
+    document.body.classList.toggle('mz-sheet-open', state.exportOpen);
+    els.studio.classList.toggle('hidden', !state.studioOpen);
+    els.studioToggle.setAttribute('aria-expanded', state.studioOpen ? 'true' : 'false');
+    els.studioToggle.classList.toggle('open', state.studioOpen);
+    syncAll();
+    if (state.exportOpen) els.dl.focus();
+  }
+
+  function recMessage() {
+    if (engine.countingIn) return ['Get ready…', 'Start singing on the downbeat. Tap again to cancel.'];
+    if (engine.recording) return ['Recording… tap to stop', 'Sing or hum. It stops by itself when the loop is full.'];
+    return [
+      'Tap to record your voice',
+      `Records one ${engine.bars}-bar loop (about ${Math.round(engine.loopSeconds())} seconds), then you pick a style.`,
+    ];
+  }
+
+  function syncCapture() {
+    const b = busy();
+    els.rec.classList.toggle('is-rec', b);
+    els.rec.setAttribute('aria-label', b ? 'Stop recording' : 'Record your voice');
+    els.rec.setAttribute('aria-pressed', b ? 'true' : 'false');
+    const [p, s] = recMessage();
+    els.prompt.textContent = p;
+    els.sub.textContent = s;
+    els.countIn.setAttribute('aria-pressed', engine.countInBars > 0 ? 'true' : 'false');
+    els.bpm.textContent = String(engine.bpm);
+    const hasTake = engine.hasRecordedVocals();
+    els.backTake.classList.toggle('hidden', !hasTake);
+    els.backSep.classList.toggle('hidden', !hasTake);
+    if (b) startRing();
+  }
+
+  function startRing() {
+    if (ringRaf) return;
+    const tick = () => {
+      ringRaf = 0;
+      if (!engine.recording) {
+        els.ring.style.setProperty('--lvl', '0');
+        return;
+      }
+      const lvl = engine.getMicMeter ? engine.getMicMeter() : { peak: 0 };
+      els.ring.style.setProperty('--lvl', (meterPercent(lvl.peak || 0) / 100).toFixed(3));
+      ringRaf = requestAnimationFrame(tick);
+    };
+    ringRaf = requestAnimationFrame(tick);
+  }
+
+  function voicesState() {
+    const h = engine.harmonizer;
+    if (!h) return { harmOn: false, dblOn: false };
+    const voices = h.getVoiceConfigs();
+    const dbl = h.getDoublerConfig();
+    return {
+      harmOn: !!h.enabled && voices.some((v) => v.enabled),
+      dblOn: !!h.enabled && !!dbl?.enabled,
+    };
+  }
+
+  function setSwitch(el, on) {
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+    el.classList.toggle('on', on);
+  }
+
+  function setRadio(btn, on) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+
+  function syncExperiment() {
+    const playing = engine.playing && !engine.recording;
+    els.playLabel.textContent = playing ? 'Pause' : 'Play';
+    els.play.classList.toggle('playing', playing);
+    els.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    els.loopText.textContent = engine.autoLoop
+      ? `Looping · ${engine.bars} bars · ${engine.loopSeconds().toFixed(1)}s`
+      : 'Single pass';
+    const unified = engine.drumPatternId === engine.bassPatternId;
+    root.querySelectorAll('[data-mz-style]').forEach((b) => setRadio(b, unified && b.dataset.mzStyle === engine.drumPatternId));
+    const { harmOn, dblOn } = voicesState();
+    setSwitch(els.harm, harmOn);
+    setSwitch(els.dbl, dblOn);
+    els.voicing.classList.toggle('hidden', !harmOn);
+    root.querySelectorAll('[data-mz-voicing]').forEach((b) => setRadio(b, b.dataset.mzVoicing === voicingId));
+    els.key.value = String(engine.bassRootSemis);
+    root.querySelectorAll('[data-mz-oct]').forEach((b) => setRadio(b, Number(b.dataset.mzOct) === (engine.bassOctave || 0)));
+  }
+
+  function syncAll() {
+    syncCapture();
+    syncExperiment();
+  }
+
+  /** Called from the app's engine.onState / onCountIn hooks. */
+  function sync() {
+    const b = busy();
+    if (b && !wasBusy) {
+      wasBusy = true;
+      revAtStart = armedTrack().revision;
+    } else if (!b && wasBusy && !pending) {
+      wasBusy = false;
+      const newTake = armedTrack().revision !== revAtStart && armedTrack().hasAudio;
+      const prev = dispatch({ type: 'RECORD_END', newTake });
+      if (newTake && prev.capturing) afterTake();
+    }
+    syncAll();
+  }
+
+  async function afterTake() {
+    try {
+      if (!engine.playing) await engine.play();
+    } catch {
+      /* status line already shows the reason */
+    }
+    syncAll();
+  }
+
+  function setMzStatus(msg) {
+    els.status.textContent = msg || '';
+  }
+
+  // ---- Stage 1 ----
+  els.rec.addEventListener('click', async () => {
+    try {
+      pending = true;
+      if (!isReady()) await powerUp();
+      if (!busy()) dispatch({ type: 'RECORD_START' });
+      await toggleRecord();
+    } catch (err) {
+      setMzStatus(err?.message || String(err));
+    } finally {
+      pending = false;
+      sync();
+    }
+  });
+
+  els.countIn.addEventListener('click', () => {
+    const on = !(engine.countInBars > 0);
+    const box = $('#count-in');
+    if (box) {
+      box.checked = on;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    syncCapture();
+  });
+
+  els.tap.addEventListener('click', () => {
+    taps.push(performance.now());
+    taps = taps.slice(-8);
+    const bpm = tapTempoBpm(taps);
+    if (bpm && !engine.hasRecordedVocals()) {
+      engine.setBpm(bpm);
+      els.bpm.textContent = String(bpm);
+    }
+  });
+
+  async function openStudioDirect(tryStyle) {
+    try {
+      if (!isReady()) await powerUp();
+      dispatch({ type: 'OPEN_STUDIO' });
+      if (tryStyle) {
+        root.querySelector(`[data-mz-style="${engine.styleId || 'triphop'}"]`)?.click();
+      }
+    } catch (err) {
+      setMzStatus(err?.message || String(err));
+    }
+    syncAll();
+  }
+  els.demo.addEventListener('click', () => openStudioDirect(true));
+  els.openStudio.addEventListener('click', () => openStudioDirect(false));
+  els.backTake.addEventListener('click', () => dispatch({ type: 'BACK_TO_TAKE' }));
+  els.help.addEventListener('click', () => $('#btn-help')?.click());
+
+  // ---- Stage 2 ----
+  els.play.addEventListener('click', () => $('#btn-play')?.click());
+  els.newTake.addEventListener('click', () => {
+    engine.stop();
+    dispatch({ type: 'NEW_TAKE' });
+    syncAll();
+  });
+
+  $('#mz-styles').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mz-style]');
+    if (!b) return;
+    // Same code path as the Studio Console style pad (applies style, enables kits, starts playback).
+    root.querySelector(`[data-style-pad="${b.dataset.mzStyle}"]`)?.click();
+    syncExperiment();
+  });
+
+  async function applyVoices(wantHarm, wantDbl) {
+    if (!engine.harmonizer) return;
+    if (wantHarm && wantDbl) await engine.applyHarmonyPreset('double-triad');
+    else if (wantHarm) await engine.applyHarmonyPreset('harmony-only');
+    else if (wantDbl) await engine.applyHarmonyPreset('double-only');
+    else await engine.setHarmonyEnabled(false);
+    if (wantHarm) setVoicing(voicingId);
+    syncExperiment();
+  }
+  els.harm.addEventListener('click', () => {
+    const { harmOn, dblOn } = voicesState();
+    return applyVoices(!harmOn, dblOn);
+  });
+  els.dbl.addEventListener('click', () => {
+    const { harmOn, dblOn } = voicesState();
+    return applyVoices(harmOn, !dblOn);
+  });
+
+  function setVoicing(id) {
+    voicingId = id;
+    const sel = $('#harm-scale-type');
+    if (sel && SCALE_TYPES.some((s) => s.id === id)) {
+      sel.value = id;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  els.voicing.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mz-voicing]');
+    if (!b) return;
+    setVoicing(b.dataset.mzVoicing);
+    syncExperiment();
+  });
+
+  els.key.addEventListener('change', () => {
+    const semi = Number(els.key.value);
+    const sel = $('#bass-root');
+    if (sel) sel.value = String(semi);
+    engine.setBassRoot(semi);
+  });
+  root.querySelectorAll('[data-mz-oct]').forEach((b) =>
+    b.addEventListener('click', () => {
+      engine.setBassOctave(Number(b.dataset.mzOct));
+      syncExperiment();
+    })
+  );
+
+  els.studioToggle.addEventListener('click', () => dispatch({ type: 'TOGGLE_STUDIO' }));
+
+  // ---- Export sheet ----
+  function closeSheet() {
+    dispatch({ type: 'CLOSE_EXPORT' });
+    els.exportOpen.focus();
+  }
+  function describeMix() {
+    const { harmOn, dblOn } = voicesState();
+    const parts = [];
+    parts.push(engine.hasRecordedVocals() ? 'your voice' : 'no vocal yet');
+    if (harmOn) parts.push('harmonies');
+    if (dblOn) parts.push('doubler');
+    if (engine.drumsOn || engine.bassOn || engine.chopsOn) {
+      parts.push(getStyleProfile(engine.drumPatternId).shortName + ' band');
+    }
+    return parts.join(' + ');
+  }
+  function mixIsEmpty() {
+    return !engine.hasRecordedVocals() && !(engine.drumsOn || engine.bassOn || engine.chopsOn);
+  }
+  els.exportOpen.addEventListener('click', () => {
+    cached = null;
+    els.sheetStatus.textContent = '';
+    els.sheetLead.textContent = 'Audio only · ' + describeMix();
+    const probe = typeof File === 'function' ? new File([new Uint8Array(1)], 'a.wav', { type: 'audio/wav' }) : null;
+    els.share.classList.toggle('hidden', !(probe && canShareFile(navigator, probe)));
+    dispatch({ type: 'OPEN_EXPORT' });
+  });
+  els.sheetClose.addEventListener('click', closeSheet);
+  els.sheet.addEventListener('click', (e) => {
+    if (e.target === els.sheet) closeSheet();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.exportOpen) closeSheet();
+  });
+  $('#mz-presets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mz-preset]');
+    if (!b) return;
+    selectedPreset = b.dataset.mzPreset;
+    cached = null;
+    root.querySelectorAll('[data-mz-preset]').forEach((x) => {
+      const on = x === b;
+      x.classList.toggle('active', on);
+      x.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  });
+
+  async function renderBacking() {
+    if (cached && cached.presetId === selectedPreset) return cached;
+    if (mixIsEmpty()) throw new Error('Nothing to export yet. Record a take or pick a style first.');
+    els.sheetStatus.textContent = 'Rendering mix…';
+    const result = await engine.exportBackingTrack(selectedPreset);
+    const style = getStyleProfile(engine.drumPatternId).shortName;
+    cached = {
+      presetId: selectedPreset,
+      result,
+      file: typeof File === 'function'
+        ? new File([result.blob], backingFileName(style, selectedPreset), { type: 'audio/wav' })
+        : null,
+      name: backingFileName(style, selectedPreset),
+    };
+    return cached;
+  }
+
+  els.dl.addEventListener('click', async () => {
+    els.dl.disabled = true;
+    try {
+      const c = await renderBacking();
+      const url = URL.createObjectURL(c.result.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = c.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      els.sheetStatus.textContent = `Saved ${c.name} · ${c.result.durationSec.toFixed(1)}s`;
+    } catch (err) {
+      els.sheetStatus.textContent = err?.message || String(err);
+    } finally {
+      els.dl.disabled = false;
+    }
+  });
+
+  els.share.addEventListener('click', async () => {
+    els.share.disabled = true;
+    try {
+      const c = await renderBacking();
+      if (!c.file || !canShareFile(navigator, c.file)) throw new Error('Sharing files is not supported here. Use Download WAV.');
+      await navigator.share({ files: [c.file], title: 'MrZesty backing track', text: CREDIT_TEXT });
+      els.sheetStatus.textContent = 'Shared.';
+    } catch (err) {
+      els.sheetStatus.textContent =
+        err?.name === 'AbortError' ? '' : err?.name === 'NotAllowedError' ? 'Rendered. Tap Share Audio once more.' : err?.message || String(err);
+    } finally {
+      els.share.disabled = false;
+    }
+  });
+
+  els.copyCredit.addEventListener('click', async () => {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(CREDIT_TEXT);
+      ok = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = CREDIT_TEXT;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+    }
+    els.copyCredit.textContent = ok ? 'Copied ✓' : 'Copy failed';
+    setTimeout(() => (els.copyCredit.textContent = 'Copy credit'), 1800);
+  });
+
+  syncAll();
+  renderStage();
+
+  return {
+    sync,
+    setStatus: setMzStatus,
+    getState: () => state,
+    dispatch,
+  };
+}
+
+export { STAGE_CAPTURE, STAGE_EXPERIMENT };

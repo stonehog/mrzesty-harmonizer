@@ -39,7 +39,7 @@ import { setFxReturn, setFxLaneLevel } from './sampler.js';
  * @param {number} spec.bars
  * @param {boolean} spec.autoLoop
  * @param {object | null} spec.harmony  { enabled, voices, doubler, masterVolume, sourceSamples, sampleRate }
- * @returns {Promise<{ blob: Blob, durationSec: number }>}
+ * @returns {Promise<{ blob: Blob, durationSec: number, samples: Float32Array, sampleRate: number }>}
  */
 export async function bounceMix(spec) {
   const sr = spec.sampleRate;
@@ -141,6 +141,8 @@ export async function bounceMix(spec) {
   return {
     blob: new Blob([wav], { type: 'audio/wav' }),
     durationSec: samples.length / sr,
+    samples,
+    sampleRate: sr,
   };
 }
 

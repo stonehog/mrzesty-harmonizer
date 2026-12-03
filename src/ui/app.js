@@ -25,6 +25,8 @@ import {
   parsePatternLabel,
 } from './consoleTemplate.js';
 import { helpBodyHtml } from './helpContent.js';
+import { buildShellHtml } from './shellTemplate.js';
+import { mountShell } from './shellController.js';
 
 const FINISH_STORAGE_KEY = 'mrzesty.uiFinish';
 const LITE_STORAGE_KEY = 'mrzesty.lite';
@@ -69,7 +71,7 @@ export function mountApp(root, engine) {
   let liveRecTrace = [];
   let waveformRaf = 0;
 
-  root.innerHTML = buildConsoleHtml(engine, currentFinish, scaleTypeId);
+  root.innerHTML = buildShellHtml(engine, currentFinish, scaleTypeId);
 
   const voicesEl = root.querySelector('#voices');
   const voiceDefaults = [
@@ -738,8 +740,10 @@ export function mountApp(root, engine) {
     });
   }
 
+  let shell = null;
   engine.onStatus = (msg) => {
     statusEl.textContent = msg;
+    shell?.setStatus(msg);
   };
 
   engine.onState = () => {
@@ -772,6 +776,7 @@ export function mountApp(root, engine) {
     }
     if (micAutoLevelEl) micAutoLevelEl.checked = engine.micAutoLevel !== false;
     updateFrameHint();
+    shell?.sync();
   };
 
   engine.onBeat = (step, bar, beat) => {
@@ -848,6 +853,7 @@ export function mountApp(root, engine) {
   engine.onCountIn = () => {
     updateCountInOverlay();
     syncTransportButtons();
+    shell?.sync();
     if ((engine.playing || engine.recording || engine.countingIn) && !waveformRaf) {
       waveformRaf = requestAnimationFrame(updateWaveformLoop);
     }
@@ -874,7 +880,8 @@ export function mountApp(root, engine) {
     btn.addEventListener('click', () => setFinish(btn.dataset.finishMode));
   });
 
-  btnAudio.addEventListener('click', async () => {
+  async function powerUp() {
+    if (uiReady) return;
     btnAudio.disabled = true;
     try {
       await engine.init();
@@ -899,7 +906,8 @@ export function mountApp(root, engine) {
       statusEl.textContent = 'Could not start audio: ' + (err.message || err);
       btnAudio.disabled = false;
     }
-  });
+  }
+  btnAudio.addEventListener('click', powerUp);
 
   btnPlay.addEventListener('click', async () => {
     try {
@@ -912,7 +920,7 @@ export function mountApp(root, engine) {
 
   btnStop.addEventListener('click', () => engine.stop());
 
-  btnRec.addEventListener('click', async () => {
+  async function toggleRecord() {
     try {
       if (!engine.recording) {
         liveRecTrace = [];
@@ -921,8 +929,10 @@ export function mountApp(root, engine) {
       await engine.record();
     } catch (err) {
       statusEl.textContent = err.message || String(err);
+      throw err;
     }
-  });
+  }
+  btnRec.addEventListener('click', () => toggleRecord().catch(() => {}));
 
   bpmEl.addEventListener('change', () => engine.setBpm(Number(bpmEl.value)));
 
@@ -1365,4 +1375,14 @@ export function mountApp(root, engine) {
   updateRhythmDisplays();
   renderTracks();
   updateFrameHint();
+
+  shell = mountShell({
+    root,
+    engine,
+    powerUp,
+    toggleRecord,
+    isReady: () => uiReady,
+    meterPercent: micMeterPercent,
+  });
+  return shell;
 }
