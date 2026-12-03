@@ -39,6 +39,7 @@ import {
 import { loadSampleBank, samplesReady, setFxReturn, setFxEnabled, setFxLaneLevel } from './sampler.js';
 import { buildBackingTrack } from './backingTrack.js';
 import { bounceMix } from './mixdown.js';
+import { syncTake, syncReadout, NUDGE_LIMIT_MS } from './vocal-sync.js';
 import { HarmonizerModule } from '../modules/harmonizer.js';
 
 const TRACK_COUNT = 3;
@@ -174,6 +175,17 @@ export class SketchpadEngine {
     this.onState = null;
     /** @type {((msg: string) => void) | null} */
     this.onStatus = null;
+
+    /** v0.5.2 Beat Sync: auto-align the lead take to beat 1 and the groove tempo. */
+    this.beatSync = true;
+    /** 'voice' = Match Voice (groove follows singer), 'lock' = Lock to Beat (stretch singer). */
+    this.syncMode = 'voice';
+    /** User picked a mode explicitly; otherwise each new lead take picks a sensible default. */
+    this._syncModeChosen = false;
+    /** Timing nudge applied after alignment, -100..+100 ms. */
+    this.syncNudgeMs = 0;
+    /** Track whose take defines the groove (first take recorded into an empty idea). */
+    this.syncTrackIndex = -1;
   }
 
   /** Loop / frame length in seconds: bars × 4 beats × (60 / BPM). */
@@ -434,13 +446,126 @@ export class SketchpadEngine {
   }
 
   setBpm(bpm) {
-    this.bpm = Math.max(40, Math.min(200, Number(bpm) || 90));
+    const next = Math.max(40, Math.min(200, Number(bpm) || 90));
+    const changed = next !== this.bpm;
+    this.bpm = next;
+    if (changed && this._syncActive()) {
+      // You picked a tempo: keep it and stretch the take onto it.
+      if (this.syncMode === 'voice') this.syncMode = 'lock';
+      this._resync({ keepTempo: true });
+    }
     this._emitState();
   }
 
   setBars(bars) {
-    this.bars = [1, 2, 4, 8].includes(Number(bars)) ? Number(bars) : 4;
+    const next = [1, 2, 4, 8].includes(Number(bars)) ? Number(bars) : 4;
+    const changed = next !== this.bars;
+    this.bars = next;
+    if (changed && this._syncActive()) this._resync({ fixedBars: next, keepTempo: true });
     this._emitState();
+  }
+
+  // ---------------------------------------------------------------- Beat Sync (v0.5.2)
+
+  _syncActive() {
+    const t = this.tracks[this.syncTrackIndex];
+    return !!(this.beatSync && t && t.hasRaw);
+  }
+
+  /** Readout for the UI, e.g. "Synced · 96 BPM". */
+  syncSummary() {
+    const t = this.tracks[this.syncTrackIndex];
+    if (!t || !t.hasRaw) return { active: false, label: 'Beat Sync', detail: 'Record a take to sync it' };
+    if (!this.beatSync || !t.syncInfo || t.syncInfo.mode === 'off') {
+      return { active: false, label: 'Off · raw take', detail: syncReadout(null) };
+    }
+    return { active: true, label: 'Synced · ' + Math.round(this.bpm) + ' BPM', detail: syncReadout(t.syncInfo) };
+  }
+
+  setBeatSync(on) {
+    this.beatSync = !!on;
+    this._resync({ keepTempo: !on || this.syncMode === 'lock' });
+    this._status(on ? 'Beat Sync on · ' + this.syncSummary().detail : 'Beat Sync off · raw take restored');
+    this._emitState();
+  }
+
+  /** @param {'off'|'voice'|'lock'} mode */
+  setSyncMode(mode) {
+    if (mode === 'off') return this.setBeatSync(false);
+    if (mode !== 'voice' && mode !== 'lock') return;
+    this.syncMode = mode;
+    this._syncModeChosen = true;
+    this.beatSync = true;
+    this._resync({ keepTempo: mode === 'lock' });
+    this._status(
+      (mode === 'voice' ? 'Match Voice: groove follows you' : 'Lock to Beat: you follow the groove') +
+        ' · ' +
+        this.syncSummary().detail,
+    );
+    this._emitState();
+  }
+
+  setSyncNudge(ms) {
+    this.syncNudgeMs = Math.max(-NUDGE_LIMIT_MS, Math.min(NUDGE_LIMIT_MS, Math.round(Number(ms) || 0)));
+    this._resync({ keepTempo: true, keepBars: true });
+    this._emitState();
+  }
+
+  /** Re-detect onset + tempo from the raw take (resets the nudge). */
+  realignSync() {
+    this.syncNudgeMs = 0;
+    this.beatSync = true;
+    this._resync({ keepTempo: this.syncMode === 'lock' });
+    this._status('Re-aligned · ' + this.syncSummary().detail);
+    this._emitState();
+  }
+
+  /**
+   * Rebuild the lead track's playback buffer from its raw take. Everything downstream
+   * (live loop, harmonizer, doubler, WAV + TikTok export, saved ideas) reads track.samples.
+   * @param {{ keepTempo?: boolean, keepBars?: boolean, fixedBars?: number }} opts
+   */
+  _resync(opts = {}) {
+    const idx = this.syncTrackIndex;
+    const t = this.tracks[idx];
+    if (!t || !t.hasRaw) return null;
+    const sr = t.sampleRate;
+    const prevBpm = this.bpm;
+    const prevBars = this.bars;
+    let samples = t.rawSamples;
+    let info = { mode: 'off' };
+    if (this.beatSync) {
+      // Match Voice detects the tempo; once matched (nudge, bars, re-entry) we only fine-fit.
+      const mode = this.syncMode === 'voice' && !opts.keepTempo ? 'voice' : 'lock';
+      const res = syncTake(t.rawSamples, sr, {
+        mode,
+        bpm: this.bpm,
+        bars: this.bars,
+        nudgeMs: this.syncNudgeMs,
+        fixedBars: opts.fixedBars || (opts.keepBars ? this.bars : undefined),
+      });
+      if (!res.info.silent) res.info = { ...res.info, mode: this.syncMode };
+      samples = res.samples;
+      info = res.info;
+      if (!info.silent) {
+        this.bpm = res.bpm;
+        this.bars = res.bars;
+      }
+    }
+    if (this.ctx) t.setSamples(this.ctx, samples, sr);
+    else t.setSamples({ createBuffer: fakeBuffer }, samples, sr);
+    t.syncInfo = info;
+    this._routeHarmonyInput();
+    if (this.playing && this.ctx) {
+      if (prevBpm !== this.bpm || prevBars !== this.bars) {
+        this._haltTransport();
+        this.play();
+      } else {
+        this._stopTrackPlayback();
+        this._startTrackPlayback(this._playStart);
+      }
+    }
+    return info;
   }
 
   setAutoLoop(on) {
@@ -577,6 +702,10 @@ export class SketchpadEngine {
     return this.tracks.some((t) => t.hasAudio);
   }
 
+  _onlySyncTrackHasAudio() {
+    return this.tracks.every((t, i) => i === this.syncTrackIndex || !t.hasAudio);
+  }
+
   /**
    * Intelligently apply a musical style across Drums, Bass, Swing, Timbre, and (when safe) BPM.
    * Preserves recorded vocal sync by keeping current BPM if vocal tracks already exist
@@ -593,10 +722,18 @@ export class SketchpadEngine {
       this.variation = opts.variation;
     }
 
-    const canChangeTempo = opts.forceBpm || (!this.lockTempo && !this.hasRecordedVocals());
+    // Lock to Beat re-stretches the take, so a new style may bring its own tempo.
+    const lockSync = this._syncActive() && this.syncMode === 'lock' && this._onlySyncTrackHasAudio();
+    const canChangeTempo =
+      opts.forceBpm || (!this.lockTempo && (!this.hasRecordedVocals() || lockSync));
     if (canChangeTempo) {
       const targetBpm = typeof opts.bpm === 'number' ? opts.bpm : profile.defaultBpm;
+      const before = this.bpm;
       this.bpm = Math.max(40, Math.min(200, targetBpm));
+      if (this._syncActive() && this.bpm !== before) {
+        if (this.syncMode === 'voice') this.syncMode = 'lock';
+        this._resync({ keepTempo: true });
+      }
     }
 
     if (typeof opts.bassRootSemis === 'number') {
@@ -657,6 +794,7 @@ export class SketchpadEngine {
 
   clearTrack(index) {
     this.tracks[index]?.clear();
+    if (index === this.syncTrackIndex) this.syncTrackIndex = -1;
     this._routeHarmonyInput();
     this._emitState();
   }
@@ -992,7 +1130,11 @@ export class SketchpadEngine {
   _finishRecord(autoStopped) {
     if (!this.recording || !this.capture) return;
     this._clearCountIn();
-    const trim = this.autoLoop ? Math.floor(this.loopSeconds() * this.ctx.sampleRate) : 0;
+    // The first take into an empty idea leads the groove: keep it whole for Beat Sync.
+    const leadTake = this.tracks.every((t, i) => i === this.armedIndex || !t.hasAudio);
+    const syncThis = this.beatSync && leadTake;
+    const trim = this.autoLoop && !syncThis ? Math.floor(this.loopSeconds() * this.ctx.sampleRate) : 0;
+    const usedClick = this.countInBars > 0 || this.metronome || this.drumsOn;
     const result = this.capture.stop(trim, this._takeOffsetSamples(this.capture));
     this.recording = false;
     this.capture = null;
@@ -1006,8 +1148,23 @@ export class SketchpadEngine {
       // Auto-level the finished take so harmonizer / doubler analysis see a loud, even signal.
       if (this.micAutoLevel) peakNormalize(samples, AUTO_LEVEL_TARGET_DBFS);
       const track = this.tracks[this.armedIndex];
-      track.setSamples(this.ctx, samples, result.sampleRate);
-      this._routeHarmonyInput();
+      track.setRaw(samples);
+      track.sampleRate = result.sampleRate;
+      let synced = null;
+      if (syncThis) {
+        this.syncTrackIndex = this.armedIndex;
+        this.syncNudgeMs = 0;
+        // Sang to a click or groove → keep that tempo; sang freely → groove follows you.
+        if (!this._syncModeChosen) this.syncMode = usedClick ? 'lock' : 'voice';
+        const wasPlaying = this.playing;
+        this.playing = false; // restart handled below
+        synced = this._resync({ keepTempo: this.syncMode === 'lock' });
+        this.playing = wasPlaying;
+      } else {
+        if (leadTake) this.syncTrackIndex = this.armedIndex;
+        track.setSamples(this.ctx, samples, result.sampleRate);
+        this._routeHarmonyInput();
+      }
       msg =
         'Captured dry ' +
         track.name +
@@ -1015,10 +1172,17 @@ export class SketchpadEngine {
         result.durationSec.toFixed(1) +
         's' +
         (autoStopped ? (this.autoLoop ? ' (frame filled)' : ' (max length)') : '') +
-        (this.micAutoLevel ? ' · auto-leveled to -3 dBFS' : '');
+        (this.micAutoLevel ? ' · auto-leveled to -3 dBFS' : '') +
+        (synced && !synced.silent ? ' · Beat Sync: ' + syncReadout(synced) : '');
       if (this.playing && this.autoLoop) {
-        this._restartOneTrack(this.armedIndex);
-        this.harmonizer?.startPlayback(this._playStart, this.loopSeconds(), this.autoLoop);
+        if (synced) {
+          // Tempo / loop length may have changed: restart the whole groove on beat 1.
+          this._haltTransport();
+          this.play();
+        } else {
+          this._restartOneTrack(this.armedIndex);
+          this.harmonizer?.startPlayback(this._playStart, this.loopSeconds(), this.autoLoop);
+        }
       }
     }
 
@@ -1200,6 +1364,10 @@ export class SketchpadEngine {
       masterVolume: this.masterVolume,
       micGainDb: this.micGainDb,
       micAutoLevel: this.micAutoLevel,
+      beatSync: this.beatSync,
+      syncMode: this.syncMode,
+      syncNudgeMs: this.syncNudgeMs,
+      syncTrackIndex: this.syncTrackIndex,
       harmony: {
         enabled: !!this.harmonizer?.enabled,
         source: this.harmonizer?.source || 'track',
@@ -1250,6 +1418,10 @@ export class SketchpadEngine {
     this.micGainDb =
       typeof idea.micGainDb === 'number' ? Math.max(0, Math.min(24, idea.micGainDb)) : DEFAULT_MIC_GAIN_DB;
     this.micAutoLevel = idea.micAutoLevel !== false;
+    this.beatSync = idea.beatSync !== false;
+    this.syncMode = idea.syncMode === 'lock' ? 'lock' : 'voice';
+    this.syncNudgeMs = typeof idea.syncNudgeMs === 'number' ? idea.syncNudgeMs : 0;
+    this.syncTrackIndex = typeof idea.syncTrackIndex === 'number' ? idea.syncTrackIndex : -1;
 
     this.tracks.forEach((track, i) => {
       const t = (idea.tracks || [])[i];
@@ -1262,6 +1434,8 @@ export class SketchpadEngine {
       track.volume = typeof t.volume === 'number' ? t.volume : 0.9;
       if (t.samples && t.samples.length) {
         track.setSamples(this.ctx, t.samples, t.sampleRate || this.ctx.sampleRate);
+        track.rawSamples = t.rawSamples && t.rawSamples.length ? t.rawSamples : t.samples;
+        track.syncInfo = t.syncInfo || null;
       } else {
         track.clear();
       }
@@ -1303,22 +1477,28 @@ export class SketchpadEngine {
    */
   async exportWav() {
     await this.init();
+    return bounceMix(this.mixSpec());
+  }
+
+  /** Bounce spec for exportWav / backing-track export (uses the synced vocal buffers). */
+  mixSpec() {
+    const sr = this.ctx?.sampleRate || 44100;
     const duration = this.mixDuration();
     let sourceSamples = null;
-    let sourceRate = this.ctx.sampleRate;
+    let sourceRate = sr;
     if (this.harmonizer?.enabled) {
       if (this.harmonizer.source === 'track') {
         const t = this.tracks[this.harmonizer.trackIndex];
         sourceSamples = t?.samples || null;
         sourceRate = t?.sampleRate || sourceRate;
       } else {
-        sourceSamples = mixTrackSamples(this.tracks, this.ctx.sampleRate);
-        sourceRate = this.ctx.sampleRate;
+        sourceSamples = mixTrackSamples(this.tracks, sr);
+        sourceRate = sr;
       }
     }
 
-    return bounceMix({
-      sampleRate: this.ctx.sampleRate,
+    return {
+      sampleRate: sr,
       durationSec: duration,
       tracks: this.tracks.map((t) => ({
         buffer: t.buffer,
@@ -1354,8 +1534,14 @@ export class SketchpadEngine {
             sampleRate: sourceRate,
           }
         : null,
-    });
+    };
   }
+}
+
+/** Minimal AudioBuffer stand-in when no AudioContext exists yet (tests / pre-init). */
+function fakeBuffer(channels, length, sampleRate) {
+  const data = new Float32Array(length);
+  return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: () => data };
 }
 
 /**

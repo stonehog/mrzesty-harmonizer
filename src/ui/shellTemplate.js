@@ -101,6 +101,14 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
             <div class="mz-row-text"><strong>Doubler</strong><span>Thicken it, like a studio double</span></div>
             <button type="button" id="mz-dbl" class="mz-switch" role="switch" aria-checked="false" aria-label="Doubler"><span></span></button>
           </div>
+          <div class="mz-row">
+            <div class="mz-row-text"><strong>Beat Sync</strong><span id="mz-sync-readout">Lines your take up with the beat</span></div>
+            <button type="button" id="mz-sync" class="mz-switch" role="switch" aria-checked="false" aria-label="Beat Sync"><span></span></button>
+          </div>
+          <div class="mz-voicing mz-sync-modes hidden" id="mz-sync-modes" role="radiogroup" aria-label="Beat Sync mode">
+            <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="voice" title="The band changes tempo to match how you sang">Match Voice</button>
+            <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="lock" title="Keep the band's tempo and gently fit your take to it">Lock to Beat</button>
+          </div>
         </section>
 
         <section class="mz-card" aria-labelledby="mz-h-band">
@@ -153,7 +161,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.1</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.2</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

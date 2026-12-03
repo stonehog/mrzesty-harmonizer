@@ -17,6 +17,25 @@ export class VocalTrack {
     this.volume = 0.9;
     this.armed = false;
     this.revision = 0;
+    /** Untouched take as recorded (v0.5.2 Beat Sync is non-destructive). */
+    /** @type {Float32Array | null} */
+    this.rawSamples = null;
+    /** Last Beat Sync result info (null = raw take in use). */
+    this.syncInfo = null;
+  }
+
+  get hasRaw() {
+    return !!(this.rawSamples && this.rawSamples.length > 0);
+  }
+
+  /**
+   * Store the untouched take. Playback uses `samples`, which the engine fills with either
+   * this raw take or the beat-synced version.
+   * @param {Float32Array} samples
+   */
+  setRaw(samples) {
+    this.rawSamples = samples;
+    this.syncInfo = null;
   }
 
   get hasAudio() {
@@ -48,6 +67,8 @@ export class VocalTrack {
 
   clear() {
     this.samples = null;
+    this.rawSamples = null;
+    this.syncInfo = null;
     this.buffer = null;
     this.sampleRate = 44100;
     this.revision += 1;
@@ -63,6 +84,8 @@ export class VocalTrack {
       volume: this.volume,
       sampleRate: this.sampleRate,
       samples: this.samples,
+      rawSamples: this.rawSamples && this.rawSamples !== this.samples ? this.rawSamples : null,
+      syncInfo: this.syncInfo,
     };
   }
 }

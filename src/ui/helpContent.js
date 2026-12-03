@@ -1,5 +1,5 @@
 /**
- * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.1).
+ * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.2).
  * Written so a non-technical person can follow it, one step at a time.
  */
 
@@ -33,42 +33,47 @@ export const HELP_STEPS = [
   },
   {
     group: 'Step 2 · Experiment',
-    title: '5. Key and Bass octave',
+    title: '5. Beat Sync (lines your voice up with the beat)',
+    body: 'Did you start a little late, or sing a bit faster or slower than the band? Beat Sync fixes it for you, and it is on by itself after every first take. It finds the moment you start singing, cuts the quiet bit before it, and puts your first word right on beat 1. Then pick how it should fit: Match Voice changes the band to your speed (the readout shows something like Synced · 96 BPM), and Lock to Beat keeps the band at its speed and gently squeezes or stretches your take to fit, without making your voice higher or lower. With Lock to Beat on, changing the style or BPM re-fits your take automatically. Tap Beat Sync off to hear your original take exactly as you sang it; nothing is ever lost. For fine-tuning, open Studio Controls, go to Vocals & Mix, and use Vocal timing & sync: the Timing nudge slider moves your voice up to 100 ms earlier or later, and Re-align starts the detection over.',
+  },
+  {
+    group: 'Step 2 · Experiment',
+    title: '6. Key and Bass octave',
     body: 'Key is the home note for the bass and the harmony, shown as C, D, E and so on. Pick the one that sits comfortably with your voice. Bass octave moves the bass lower (-1), normal (0) or higher (+1).',
   },
   {
     group: 'Studio Controls',
-    title: '6. Open Studio Controls',
+    title: '7. Open Studio Controls',
     body: 'Under the Export button, tap Studio Controls for the full set of controls. They are split into four pages so you only see one thing at a time. Tap a tab at the top to switch pages. Play and Stop stay at the top of every page.',
   },
   {
     group: 'Studio Controls',
-    title: '7. Drums page',
+    title: '8. Drums page',
     body: 'Tempo & feel sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Style repeats the eight style pads, with Sparse, Core or Busy to choose how much is going on. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style lab lets you type a style such as "noir rap" or "ska with trip-hop bass".',
   },
   {
     group: 'Studio Controls',
-    title: '8. Bass & Chops page',
+    title: '9. Bass & Chops page',
     body: 'Chops & keys is the guitar, piano or vibes part that plays chords with the band: switch it on or off, mute it, and set its level. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
   },
   {
     group: 'Studio Controls',
-    title: '9. Harmonizer & Effects page',
+    title: '10. Harmonizer & Effects page',
     body: 'This is the detailed version of the Harmonizer and Doubler. Engage FX turns them on. Source feed chooses which voice lane (Vox 1, 2, 3, or all) gets the effects. One-tap presets: Double Only, Double + Triad, Harmony Only. The Doubler has a Mix level and a width (Subtle, Classic, Wide). Under Harmony you choose the key and voicing type, balance your Dry lead against the Wet FX, and set up to three harmony voices, each with its own interval, level and pan (left to right).',
   },
   {
     group: 'Studio Controls',
-    title: '10. Vocals & Mix page',
-    body: 'Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.',
+    title: '11. Vocals & Mix page',
+    body: 'Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vocal timing & sync sets Beat Sync to Off, Match Voice or Lock to Beat, shows what it did (for example Trimmed 180ms lead-in · Detected 94 BPM), and has the Timing nudge slider (-100 to +100 ms) and a Re-align button. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.',
   },
   {
     group: 'Share it',
-    title: '11. Export for TikTok / IG Story',
+    title: '12. Export for TikTok / IG Story',
     body: 'Tap Export for TikTok / IG Story. Choose a length: 15s (Story or TikTok quick), 30s (TikTok or Reels), 60s (extended), or 1x Loop (your loop at its original length). For 15, 30 and 60 seconds the music repeats to fill the time and fades out smoothly at the end, so it drops cleanly into TikTok, Instagram or CapCut. It is audio only, and includes your voice, any harmonies and doubling, and the band. Tap Download WAV to save it. On phones that allow it you also see Share Audio, to send it straight to an app. Tap Copy credit to copy "Made with mrzesty.com" and paste it into your post so friends can find the tool.',
   },
   {
     group: 'Share it',
-    title: '12. Support MrZesty',
+    title: '13. Support MrZesty',
     body: 'MrZesty is free. If it helps you make something, you can tip or donate on Venmo to @stonehog. Look for Donate at the top of the page, or Tip @stonehog on Venmo in the export sheet.',
     link: { href: SUPPORT_URL, label: 'venmo.com/u/stonehog' },
   },

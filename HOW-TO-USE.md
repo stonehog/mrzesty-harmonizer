@@ -22,39 +22,43 @@ As soon as your take ends, the Experiment screen opens and your loop plays. Unde
 
 Both are added after you record, so your original take is never changed. Turn on Harmonizer to add extra voices that sing along with you, then choose a voicing: Bright (major 3rd and 5th), Moody (minor 3rd and 5th), Soulful (3rd and 6th), or Open (4th and 5th). Turn on Doubler to add a slightly different second copy of your voice, which sounds thicker, like a studio double. You can use either one or both.
 
-### 5. Key and Bass octave
+### 5. Beat Sync (lines your voice up with the beat)
+
+Did you start a little late, or sing a bit faster or slower than the band? Beat Sync fixes it for you, and it is on by itself after every first take. It finds the moment you start singing, cuts the quiet bit before it, and puts your first word right on beat 1. Then pick how it should fit: Match Voice changes the band to your speed (the readout shows something like Synced · 96 BPM), and Lock to Beat keeps the band at its speed and gently squeezes or stretches your take to fit, without making your voice higher or lower. With Lock to Beat on, changing the style or BPM re-fits your take automatically. Tap Beat Sync off to hear your original take exactly as you sang it; nothing is ever lost. For fine-tuning, open Studio Controls, go to Vocals & Mix, and use Vocal timing & sync: the Timing nudge slider moves your voice up to 100 ms earlier or later, and Re-align starts the detection over.
+
+### 6. Key and Bass octave
 
 Key is the home note for the bass and the harmony, shown as C, D, E and so on. Pick the one that sits comfortably with your voice. Bass octave moves the bass lower (-1), normal (0) or higher (+1).
 
 ## Studio Controls
 
-### 6. Open Studio Controls
+### 7. Open Studio Controls
 
 Under the Export button, tap Studio Controls for the full set of controls. They are split into four pages so you only see one thing at a time. Tap a tab at the top to switch pages. Play and Stop stay at the top of every page.
 
-### 7. Drums page
+### 8. Drums page
 
 Tempo & feel sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Style repeats the eight style pads, with Sparse, Core or Busy to choose how much is going on. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style lab lets you type a style such as "noir rap" or "ska with trip-hop bass".
 
-### 8. Bass & Chops page
+### 9. Bass & Chops page
 
 Chops & keys is the guitar, piano or vibes part that plays chords with the band: switch it on or off, mute it, and set its level. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).
 
-### 9. Harmonizer & Effects page
+### 10. Harmonizer & Effects page
 
 This is the detailed version of the Harmonizer and Doubler. Engage FX turns them on. Source feed chooses which voice lane (Vox 1, 2, 3, or all) gets the effects. One-tap presets: Double Only, Double + Triad, Harmony Only. The Doubler has a Mix level and a width (Subtle, Classic, Wide). Under Harmony you choose the key and voicing type, balance your Dry lead against the Wet FX, and set up to three harmony voices, each with its own interval, level and pan (left to right).
 
-### 10. Vocals & Mix page
+### 11. Vocals & Mix page
 
-Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.
+Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vocal timing & sync sets Beat Sync to Off, Match Voice or Lock to Beat, shows what it did (for example Trimmed 180ms lead-in · Detected 94 BPM), and has the Timing nudge slider (-100 to +100 ms) and a Re-align button. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.
 
 ## Share it
 
-### 11. Export for TikTok / IG Story
+### 12. Export for TikTok / IG Story
 
 Tap Export for TikTok / IG Story. Choose a length: 15s (Story or TikTok quick), 30s (TikTok or Reels), 60s (extended), or 1x Loop (your loop at its original length). For 15, 30 and 60 seconds the music repeats to fill the time and fades out smoothly at the end, so it drops cleanly into TikTok, Instagram or CapCut. It is audio only, and includes your voice, any harmonies and doubling, and the band. Tap Download WAV to save it. On phones that allow it you also see Share Audio, to send it straight to an app. Tap Copy credit to copy "Made with mrzesty.com" and paste it into your post so friends can find the tool.
 
-### 12. Support MrZesty
+### 13. Support MrZesty
 
 MrZesty is free. If it helps you make something, you can tip or donate on Venmo to @stonehog. Look for Donate at the top of the page, or Tip @stonehog on Venmo in the export sheet. https://www.venmo.com/u/stonehog
 

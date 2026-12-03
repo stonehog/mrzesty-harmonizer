@@ -1,5 +1,5 @@
 /* ============================================================================
- * MrZesty v0.5.1 — Studio Controls + Help in the same light "Rams / Ive" skin.
+ * MrZesty v0.5.2 — Studio Controls + Help in the same light "Rams / Ive" skin.
  * Replaces the v0.4.4 dark console stylesheet. Loaded before mz.css.
  * Tokens (--mz-*) are defined in mz.css; fallbacks here keep this file standalone.
  * ============================================================================ */
@@ -1155,16 +1155,16 @@ body.help-open {
   margin-bottom: 4px;
 }
 
-.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(3) {
+.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(4) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(3) .mzs-card-head,
-.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(3) .drawer-card,
-.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(3) .save-status-inline {
+.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(4) .mzs-card-head,
+.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(4) .drawer-card,
+.mzs [data-mzs-panel='vocals'] > .mzs-card:nth-child(4) .save-status-inline {
   width: 100%;
 }
 
@@ -1488,4 +1488,52 @@ body.help-open {
     white-space: normal;
     line-height: 1.2;
   }
+}
+
+/* ---- v0.5.2 Vocal timing & sync card ------------------------------------- */
+.mzs-sync-modes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mzs-sync-readout {
+  margin: 12px 0 10px;
+  font-size: 0.85rem;
+  color: var(--s-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.mzs-nudge {
+  display: grid;
+  grid-template-columns: auto 1fr 64px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--s-ink-2);
+}
+
+.mzs-nudge output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-ink);
+}
+
+.mzs-btn {
+  appearance: none;
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--s-line);
+  background: var(--s-card);
+  color: var(--s-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mzs-btn:disabled,
+.mzs input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: default;
 }

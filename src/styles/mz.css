@@ -924,3 +924,18 @@ body.mz-sheet-open {
     max-height: 92dvh;
   }
 }
+
+/* v0.5.2 Beat Sync */
+.mz-switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mz-voicing + .mz-row,
+.mz-row + .mz-sync-modes {
+  margin-top: 0;
+}
+
+#mz-sync-readout {
+  font-variant-numeric: tabular-nums;
+}

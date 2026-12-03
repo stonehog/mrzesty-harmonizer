@@ -72,9 +72,31 @@ export function buildStudioPages(root) {
   );
   panel('vocals')?.append(
     card('Record a take', 'Into the armed Vox lane', q('#btn-rec'), q('#auto-loop')?.closest('label'), q('#metro')?.closest('label'), q('#count-in-toggle')),
+    syncCard(),
     card('Vox 1–3 & mic', 'Arm a lane, set the mic, watch the pitch', q('.tape-console')),
     card('Mix & session', 'Master level, saved ideas, export', q('.master-fader-mini'), q('#btn-save-top'), q('#btn-export-top'), q('#dl-link'), q('#btn-reset'), q('#lite-toggle'), ideasCard, q('#save-status')),
   );
+}
+
+/** Vocal Timing & Sync card (v0.5.2) for the Vocals & Mix page. */
+function syncCard() {
+  const c = document.createElement('section');
+  c.className = 'mzs-card mzs-sync';
+  c.innerHTML = `
+    <div class="mzs-card-head"><h3>Vocal timing &amp; sync</h3><span>Lines your take up with beat 1 and the groove tempo</span></div>
+    <div class="mzs-sync-modes" role="radiogroup" aria-label="Sync mode">
+      <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="off">Off</button>
+      <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="voice">Match Voice</button>
+      <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="lock">Lock to Beat</button>
+    </div>
+    <p class="mzs-sync-readout" id="mzs-sync-readout" aria-live="polite">Record a take to sync it</p>
+    <label class="mzs-nudge">
+      <span>Timing nudge</span>
+      <input type="range" id="mzs-nudge" min="-100" max="100" step="5" value="0" aria-label="Timing nudge in milliseconds" />
+      <output id="mzs-nudge-val">0 ms</output>
+    </label>
+    <button type="button" class="mzs-btn" id="mzs-realign">Re-align</button>`;
+  return c;
 }
 
 export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meterPercent }) {
@@ -106,6 +128,9 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     harm: $('#mz-harm'),
     voicing: $('#mz-voicing'),
     dbl: $('#mz-dbl'),
+    sync: $('#mz-sync'),
+    syncModes: $('#mz-sync-modes'),
+    syncReadout: $('#mz-sync-readout'),
     key: $('#mz-key'),
     exportOpen: $('#mz-export-open'),
     studioToggle: $('#mz-studio-toggle'),
@@ -238,8 +263,31 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     setSwitch(els.dbl, dblOn);
     els.voicing.classList.toggle('hidden', !harmOn);
     root.querySelectorAll('[data-mz-voicing]').forEach((b) => setRadio(b, b.dataset.mzVoicing === voicingId));
+    syncBeatSync();
     els.key.value = String(engine.bassRootSemis);
     root.querySelectorAll('[data-mz-oct]').forEach((b) => setRadio(b, Number(b.dataset.mzOct) === (engine.bassOctave || 0)));
+  }
+
+  function syncBeatSync() {
+    const sum = engine.syncSummary();
+    const has = engine.syncTrackIndex >= 0 && !!engine.tracks[engine.syncTrackIndex]?.hasRaw;
+    const on = has && engine.beatSync;
+    setSwitch(els.sync, on);
+    els.sync.disabled = !has;
+    els.syncReadout.textContent = has ? (on ? sum.label : 'Off · raw take') : 'Lines your take up with the beat';
+    els.syncModes.classList.toggle('hidden', !on);
+    root.querySelectorAll('[data-mz-sync]').forEach((b) => setRadio(b, on && b.dataset.mzSync === engine.syncMode));
+    const mode = on ? engine.syncMode : 'off';
+    root.querySelectorAll('[data-mzs-sync]').forEach((b) => setRadio(b, b.dataset.mzsSync === mode));
+    const ro = $('#mzs-sync-readout');
+    if (ro) ro.textContent = has ? (on ? sum.label + ' · ' + sum.detail : sum.detail) : 'Record a take to sync it';
+    const nudge = $('#mzs-nudge');
+    if (nudge && document.activeElement !== nudge) nudge.value = String(engine.syncNudgeMs);
+    const nv = $('#mzs-nudge-val');
+    if (nv) nv.textContent = (engine.syncNudgeMs > 0 ? '+' : '') + engine.syncNudgeMs + ' ms';
+    if (nudge) nudge.disabled = !on;
+    const ra = $('#mzs-realign');
+    if (ra) ra.disabled = !has;
   }
 
   function syncAll() {
@@ -373,6 +421,36 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     const b = e.target.closest('[data-mz-voicing]');
     if (!b) return;
     setVoicing(b.dataset.mzVoicing);
+    syncExperiment();
+  });
+
+  els.sync.addEventListener('click', () => {
+    engine.setBeatSync(!engine.beatSync);
+    syncExperiment();
+  });
+  els.syncModes.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mz-sync]');
+    if (!b) return;
+    engine.setSyncMode(b.dataset.mzSync);
+    syncExperiment();
+  });
+  root.querySelector('.mzs-sync-modes')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mzs-sync]');
+    if (!b) return;
+    engine.setSyncMode(b.dataset.mzsSync);
+    syncExperiment();
+  });
+  const nudgeEl = $('#mzs-nudge');
+  nudgeEl?.addEventListener('input', () => {
+    const v = Number(nudgeEl.value);
+    $('#mzs-nudge-val').textContent = (v > 0 ? '+' : '') + v + ' ms';
+  });
+  nudgeEl?.addEventListener('change', () => {
+    engine.setSyncNudge(Number(nudgeEl.value));
+    syncExperiment();
+  });
+  $('#mzs-realign')?.addEventListener('click', () => {
+    engine.realignSync();
     syncExperiment();
   });
 
