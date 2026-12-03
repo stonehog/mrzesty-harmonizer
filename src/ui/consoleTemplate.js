@@ -80,7 +80,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
                 <h1 class="brand-name">MRZESTY</h1>
                 <span class="model-tag">STUDIO VOCAL &amp; STYLE CONSOLE</span>
               </div>
-              <p id="status" class="status-line" role="status">Tap Enable Audio to power up the console.</p>
+              <p id="status" class="status-line" role="status">Ready when you are.</p>
             </div>
           </div>
 
