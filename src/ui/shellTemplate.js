@@ -7,6 +7,7 @@
 
 import { BASS_ROOTS, BASS_OCTAVES, STYLE_PROFILES } from '../audio/kits.js';
 import { SCALE_TYPES, buildConsoleHtml, escapeHtml } from './consoleTemplate.js';
+import { STUDIO_TABS } from './stage.js';
 import { EXPORT_PRESETS, CREDIT_TEXT, VENMO_URL, VENMO_HANDLE } from '../audio/backingTrack.js';
 
 export { VENMO_URL };
@@ -127,16 +128,32 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
 
       <section class="mz-studio-wrap">
         <button type="button" id="mz-studio-toggle" class="mz-studio-toggle" aria-expanded="false" aria-controls="mz-studio">
-          <span>Studio Controls</span><small>Vox 1–3, faders, chords, lyrics, saved ideas</small><i aria-hidden="true">&#9662;</i>
+          <span>Studio Controls</span><small>Drums, bass &amp; chops, harmonizer &amp; effects, vocals &amp; mix</small><i aria-hidden="true">&#9662;</i>
         </button>
         <div id="mz-studio" class="mz-studio hidden" role="region" aria-label="Studio Controls">
-          ${buildConsoleHtml(engine, currentFinish, scaleTypeId)}
+          <div class="mzs">
+            <div class="mzs-top">
+              <div class="mzs-transport" id="mzs-transport" role="group" aria-label="Studio transport"></div>
+              <div class="mzs-status" id="mzs-status"></div>
+            </div>
+            <div class="mzs-tabs" id="mzs-tabs" role="tablist" aria-label="Studio Controls pages">
+              ${STUDIO_TABS.map(
+                (t, i) => `<button type="button" role="tab" class="mzs-tab${i === 0 ? ' active' : ''}" id="mzs-tab-${t.id}" data-mzs-tab="${t.id}" aria-selected="${i === 0}" aria-controls="mzs-panel-${t.id}" tabindex="${i === 0 ? 0 : -1}">${escapeHtml(t.label)}</button>`
+              ).join('')}
+            </div>
+            ${STUDIO_TABS.map(
+              (t, i) => `<div class="mzs-panel${i === 0 ? '' : ' hidden'}" id="mzs-panel-${t.id}" role="tabpanel" aria-labelledby="mzs-tab-${t.id}" data-mzs-panel="${t.id}"></div>`
+            ).join('')}
+            <div class="mzs-legacy hidden" id="mzs-legacy" aria-hidden="true">
+              ${buildConsoleHtml(engine, currentFinish, scaleTypeId)}
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.0</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.1</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

@@ -14,6 +14,7 @@ import {
 } from '../audio/backingTrack.js';
 import {
   stageReducer,
+  STUDIO_TABS,
   initialStageState,
   STAGE_CAPTURE,
   STAGE_EXPERIMENT,
@@ -30,9 +31,56 @@ import { SCALE_TYPES } from './consoleTemplate.js';
  * @param {() => boolean} o.isReady
  * @param {(n: number) => number} o.meterPercent
  */
+/**
+ * Re-home the v0.4.4 console controls into the four Studio pages. Nodes are moved, never
+ * cloned, so every id / data attribute / event handler keeps working.
+ */
+export function buildStudioPages(root) {
+  const q = (s) => root.querySelector(s);
+  const panel = (id) => q(`[data-mzs-panel="${id}"]`);
+  const card = (title, sub, ...nodes) => {
+    const c = document.createElement('section');
+    c.className = 'mzs-card';
+    const h = document.createElement('div');
+    h.className = 'mzs-card-head';
+    h.innerHTML = `<h3>${title}</h3>${sub ? `<span>${sub}</span>` : ''}`;
+    c.appendChild(h);
+    for (const n of nodes.flat()) if (n) c.appendChild(n);
+    return c;
+  };
+  const cards = (nodes) => nodes.filter(Boolean);
+  const drumCards = q('.drawer-grid')?.querySelectorAll('.drawer-card') || [];
+  const labCard = drumCards[0];
+  const ideasCard = drumCards[1];
+  for (const c of [labCard, ideasCard]) c?.querySelector('.drawer-card-head')?.remove();
+
+  q('#mzs-transport')?.append(...cards([q('#btn-play'), q('#btn-stop')]));
+  q('#mzs-status')?.append(...cards([q('#status')]));
+
+  panel('drums')?.append(
+    card('Tempo & feel', 'Speed, loop length and swing', q('.lcd-master')),
+    card('Style', 'A whole groove in one tap', q('.style-master-module'), q('#variation-pills')),
+    card('Drum kit', 'Pick a beat, set the level', q('.drum-module'), q('.step-chaser-strip')),
+    card('Style lab', 'Type a style or mix two', labCard),
+  );
+  panel('bass')?.append(
+    card('Chops & keys', 'Guitar skank, piano stabs, vibes', q('.chop-module')),
+    card('Bass', 'Pattern, key, octave and voice', q('.bass-module')),
+  );
+  panel('fx')?.append(
+    card('Harmonizer & Effects', 'Added after you record. Your original take stays untouched.', q('.harmonizer-rack')),
+  );
+  panel('vocals')?.append(
+    card('Record a take', 'Into the armed Vox lane', q('#btn-rec'), q('#auto-loop')?.closest('label'), q('#metro')?.closest('label'), q('#count-in-toggle')),
+    card('Vox 1–3 & mic', 'Arm a lane, set the mic, watch the pitch', q('.tape-console')),
+    card('Mix & session', 'Master level, saved ideas, export', q('.master-fader-mini'), q('#btn-save-top'), q('#btn-export-top'), q('#dl-link'), q('#btn-reset'), q('#lite-toggle'), ideasCard, q('#save-status')),
+  );
+}
+
 export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meterPercent }) {
   const $ = (s) => root.querySelector(s);
   const mz = $('#mz');
+  buildStudioPages(root);
   // Fixed-position overlays from the console must not live inside the (collapsed) Studio drawer.
   for (const id of ['#count-in-overlay', '#help-overlay']) {
     const el = $(id);
@@ -88,7 +136,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   function dispatch(action) {
     const prev = state;
     state = stageReducer(state, action);
-    if (state.stage !== prev.stage || state.exportOpen !== prev.exportOpen || state.studioOpen !== prev.studioOpen) {
+    if (state.stage !== prev.stage || state.studioTab !== prev.studioTab || state.exportOpen !== prev.exportOpen || state.studioOpen !== prev.studioOpen) {
       renderStage();
     }
     return prev;
@@ -101,6 +149,15 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     els.studio.classList.toggle('hidden', !state.studioOpen);
     els.studioToggle.setAttribute('aria-expanded', state.studioOpen ? 'true' : 'false');
     els.studioToggle.classList.toggle('open', state.studioOpen);
+    root.querySelectorAll('[data-mzs-tab]').forEach((b) => {
+      const on = b.dataset.mzsTab === state.studioTab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    root.querySelectorAll('[data-mzs-panel]').forEach((p) => {
+      p.classList.toggle('hidden', p.dataset.mzsPanel !== state.studioTab);
+    });
     syncAll();
     if (state.exportOpen) els.dl.focus();
   }
@@ -333,6 +390,18 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   );
 
   els.studioToggle.addEventListener('click', () => dispatch({ type: 'TOGGLE_STUDIO' }));
+  $('#mzs-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mzs-tab]');
+    if (b) dispatch({ type: 'STUDIO_TAB', tab: b.dataset.mzsTab });
+  });
+  $('#mzs-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = STUDIO_TABS.findIndex((t) => t.id === state.studioTab);
+    const n = (i + (e.key === 'ArrowRight' ? 1 : STUDIO_TABS.length - 1)) % STUDIO_TABS.length;
+    dispatch({ type: 'STUDIO_TAB', tab: STUDIO_TABS[n].id });
+    $('#mzs-tab-' + STUDIO_TABS[n].id)?.focus();
+    e.preventDefault();
+  });
 
   // ---- Export sheet ----
   function closeSheet() {

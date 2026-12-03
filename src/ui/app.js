@@ -28,7 +28,6 @@ import { helpBodyHtml } from './helpContent.js';
 import { buildShellHtml } from './shellTemplate.js';
 import { mountShell } from './shellController.js';
 
-const FINISH_STORAGE_KEY = 'mrzesty.uiFinish';
 const LITE_STORAGE_KEY = 'mrzesty.lite';
 const COUNT_IN_STORAGE_KEY = 'mrzesty.countIn';
 /** Visual refresh caps (fps). Audio never depends on these. */
@@ -40,15 +39,8 @@ const UI_FPS_LITE = 15;
  * @param {import('../audio/engine.js').SketchpadEngine} engine
  */
 export function mountApp(root, engine) {
-  let currentFinish = 'console';
-  try {
-    const savedFinish = localStorage.getItem(FINISH_STORAGE_KEY);
-    if (savedFinish === 'minimal' || savedFinish === 'console') {
-      currentFinish = savedFinish;
-    }
-  } catch {
-    /* ignore */
-  }
+  // v0.5.1: the whole app uses one light skin; the old Console / Minimal Dark finish switch is retired.
+  const currentFinish = 'light';
 
   let liteMode = false;
   try {
@@ -324,19 +316,8 @@ export function mountApp(root, engine) {
     helpBtn?.focus();
   }
 
-  function setFinish(mode) {
-    currentFinish = mode === 'minimal' ? 'minimal' : 'console';
-    consoleFrame.dataset.finish = currentFinish;
-    consoleFrame.classList.toggle('finish-console', currentFinish === 'console');
-    consoleFrame.classList.toggle('finish-minimal', currentFinish === 'minimal');
-    root.querySelectorAll('[data-finish-mode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.finishMode === currentFinish);
-    });
-    try {
-      localStorage.setItem(FINISH_STORAGE_KEY, currentFinish);
-    } catch {
-      /* ignore */
-    }
+  function setFinish() {
+    /* retired in v0.5.1: single light skin */
     redrawAllWaveforms();
   }
 

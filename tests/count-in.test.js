@@ -107,16 +107,21 @@ test('console renders the COUNT-IN toggle and Help button', () => {
   assert.match(html, /checked/);
 });
 
-test('help walkthrough has ten plain-language steps and a tips section', () => {
-  assert.equal(HELP_STEPS.length, 10);
+test('help walkthrough (v0.5.x) covers the two-stage flow, Studio pages, export and support', () => {
+  assert.equal(HELP_STEPS.length, 12);
   const html = helpBodyHtml();
-  assert.match(html, /Enable Audio/);
+  assert.doesNotMatch(html, /Enable Audio/i);
+  assert.doesNotMatch(html, /Unit 0\d/);
   assert.match(html, /microphone/i);
   assert.match(html, /Count-in/);
+  assert.match(html, /Tap button/);
+  assert.match(html, /Try Demo/);
   assert.match(html, /wired headphones/i);
   assert.match(html, /Lite/);
   assert.match(html, /WAV/);
   const md = helpMarkdown();
   assert.match(md, /^# How to use MrZesty/m);
-  assert.match(md, /## Tips for a better recording/);
-});
+  assert.match(md, /### Tips for a better recording/);
+  assert.doesNotMatch(md, /Enable Audio/i);
+}
+);

@@ -8,8 +8,23 @@
 export const STAGE_CAPTURE = 'capture';
 export const STAGE_EXPERIMENT = 'experiment';
 
+/** Studio Controls pages (v0.5.1). */
+export const STUDIO_TABS = [
+  { id: 'drums', label: 'Drums' },
+  { id: 'bass', label: 'Bass & Chops' },
+  { id: 'fx', label: 'Harmonizer & Effects' },
+  { id: 'vocals', label: 'Vocals & Mix' },
+];
+
 export function initialStageState() {
-  return { stage: STAGE_CAPTURE, capturing: false, hasTake: false, exportOpen: false, studioOpen: false };
+  return {
+    stage: STAGE_CAPTURE,
+    capturing: false,
+    hasTake: false,
+    exportOpen: false,
+    studioOpen: false,
+    studioTab: STUDIO_TABS[0].id,
+  };
 }
 
 /**
@@ -21,6 +36,7 @@ export function initialStageState() {
  *  BACK_TO_TAKE                 capture -> experiment when a take already exists
  *  OPEN_EXPORT / CLOSE_EXPORT   export sheet (only in experiment)
  *  TOGGLE_STUDIO                advanced drawer (only in experiment)
+ *  STUDIO_TAB   { tab }         switch Studio Controls page (ignored for unknown ids)
  */
 export function stageReducer(state, action) {
   switch (action.type) {
@@ -45,6 +61,8 @@ export function stageReducer(state, action) {
       return { ...state, exportOpen: false };
     case 'TOGGLE_STUDIO':
       return state.stage === STAGE_EXPERIMENT ? { ...state, studioOpen: !state.studioOpen } : state;
+    case 'STUDIO_TAB':
+      return STUDIO_TABS.some((t) => t.id === action.tab) ? { ...state, studioTab: action.tab } : state;
     default:
       return state;
   }

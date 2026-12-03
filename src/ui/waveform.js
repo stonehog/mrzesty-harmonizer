@@ -103,6 +103,7 @@ export function drawTrackWaveform(canvas, opts) {
   const w = canvas.width;
   const h = canvas.height;
   const isMinimal = opts.finish === 'minimal';
+  const isLight = opts.finish === 'light';
   const liveRec = !!(opts.isRecording && opts.armed);
   const hasPlayhead =
     typeof opts.playheadRatio === 'number' && opts.playheadRatio >= 0 && opts.playheadRatio <= 1;
@@ -119,7 +120,7 @@ export function drawTrackWaveform(canvas, opts) {
       layer.height = h;
       const lctx = layer.getContext('2d');
       if (!lctx) return;
-      drawStatic(lctx, w, h, dpr, cssW, opts, isMinimal);
+      drawStatic(lctx, w, h, dpr, cssW, opts, isMinimal, isLight);
       entry = { key, samples: opts.samples || null, layer, px: -2 };
       LAYER_CACHE.set(canvas, entry);
     } else if (entry.px === px) {
@@ -128,17 +129,17 @@ export function drawTrackWaveform(canvas, opts) {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(entry.layer, 0, 0);
     entry.px = px;
-    if (px >= 0) drawPlayhead(ctx, px, h, dpr, isMinimal);
+    if (px >= 0) drawPlayhead(ctx, px, h, dpr, isMinimal, isLight);
     return;
   }
 
   LAYER_CACHE.delete(canvas);
-  drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal);
-  if (!liveRec && px >= 0) drawPlayhead(ctx, px, h, dpr, isMinimal);
+  drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal, isLight);
+  if (!liveRec && px >= 0) drawPlayhead(ctx, px, h, dpr, isMinimal, isLight);
 }
 
-function drawPlayhead(ctx, px, h, dpr, isMinimal) {
-  ctx.strokeStyle = isMinimal ? '#38bdf8' : '#ffd166';
+function drawPlayhead(ctx, px, h, dpr, isMinimal, isLight) {
+  ctx.strokeStyle = isLight ? '#e04832' : isMinimal ? '#38bdf8' : '#ffd166';
   ctx.lineWidth = Math.max(1.5, dpr * 1.5);
   ctx.beginPath();
   ctx.moveTo(px, 0);
@@ -146,12 +147,16 @@ function drawPlayhead(ctx, px, h, dpr, isMinimal) {
   ctx.stroke();
 }
 
-function drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal) {
+function drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal, isLight) {
   const midY = h * 0.5;
 
-  const bgColor = isMinimal ? '#10141d' : '#120e0a';
-  const gridColor = isMinimal ? 'rgba(148, 163, 184, 0.11)' : 'rgba(245, 179, 66, 0.12)';
-  const centerLineColor = isMinimal ? 'rgba(148, 163, 184, 0.22)' : 'rgba(245, 179, 66, 0.24)';
+  const bgColor = isLight ? '#f5f4f0' : isMinimal ? '#10141d' : '#120e0a';
+  const gridColor = isLight
+    ? 'rgba(28, 28, 30, 0.07)'
+    : isMinimal ? 'rgba(148, 163, 184, 0.11)' : 'rgba(245, 179, 66, 0.12)';
+  const centerLineColor = isLight
+    ? 'rgba(28, 28, 30, 0.18)'
+    : isMinimal ? 'rgba(148, 163, 184, 0.22)' : 'rgba(245, 179, 66, 0.24)';
 
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = bgColor;
@@ -212,11 +217,15 @@ function drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal) {
 
     const mainFill = opts.mute
       ? 'rgba(138, 145, 158, 0.38)'
+      : isLight
+        ? 'rgba(28, 28, 30, 0.82)'
       : isMinimal
         ? 'rgba(56, 189, 248, 0.82)'
         : 'rgba(245, 179, 66, 0.86)';
     const coreFill = opts.mute
       ? 'rgba(138, 145, 158, 0.55)'
+      : isLight
+        ? '#e04832'
       : isMinimal
         ? '#bae6fd'
         : '#ffe099';
@@ -243,7 +252,7 @@ function drawStatic(ctx, w, h, dpr, cssW, opts, isMinimal) {
     }
   } else {
     // Empty tape lane standby label
-    ctx.fillStyle = isMinimal ? 'rgba(148, 163, 184, 0.42)' : 'rgba(235, 186, 109, 0.42)';
+    ctx.fillStyle = isLight ? 'rgba(28, 28, 30, 0.42)' : isMinimal ? 'rgba(148, 163, 184, 0.42)' : 'rgba(235, 186, 109, 0.42)';
     ctx.font = `${Math.round(10.5 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

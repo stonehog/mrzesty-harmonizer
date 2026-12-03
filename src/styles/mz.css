@@ -680,20 +680,10 @@ body.mz-sheet-open {
 }
 
 .mz-studio {
-  /* The full console wants room: break out of the 980px column on wide screens. */
-  width: min(1640px, calc(100vw - 24px));
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
-  overflow-x: auto;
   margin-top: 12px;
   border-radius: 16px;
   border: 1px solid var(--mz-line);
-  background: #0d0b09;
-}
-
-.mz-studio .console-frame {
-  min-height: 0;
+  background: var(--mz-surface);
 }
 
 .mz-foot {

@@ -6,10 +6,10 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
-## v0.5.0 — two-stage interface
+## v0.5.x — two-stage interface
 
 - **Stage 1 · Capture:** one big Record button, a quiet Count-in toggle and BPM/Tap, plus *Try Demo* / *Open Studio* shortcuts. Nothing else on screen.
-- **Stage 2 · Experiment:** appears right after you stop recording. Play/Pause, New Take, the 8 style pads, one-tap Harmonizer (with a Bright / Moody / Soulful / Open voicing picker) and Doubler, Key, Bass octave (−1 / 0 / +1). The full v0.4.4 console (Vox 1–3, faders, chords, lyric pad, saved ideas) is in the collapsed **Studio Controls** drawer.
+- **Stage 2 · Experiment:** appears right after you stop recording. Play/Pause, New Take, the 8 style pads, one-tap Harmonizer (with a Bright / Moody / Soulful / Open voicing picker) and Doubler, Key, Bass octave (−1 / 0 / +1). The full console is in the collapsed **Studio Controls** drawer (v0.5.1: same light skin, four pages: **Drums**, **Bass & Chops**, **Harmonizer & Effects**, **Vocals & Mix**). The in-app Help and HOW-TO-USE.md describe the whole flow.
 - **Export for TikTok / IG Story:** audio-only backing track (your voice + harmonies/doubler + style band) at 15s / 30s / 60s or a 1x loop. Fixed lengths loop the rendered mix with a 0.4s fade-out; download `mrzesty-<style>-<length>.wav` or Share Audio on phones. *Copy credit* puts `Made with mrzesty.com` on your clipboard.
 - **Donate:** all donate/tip links go to https://www.venmo.com/u/stonehog.
 

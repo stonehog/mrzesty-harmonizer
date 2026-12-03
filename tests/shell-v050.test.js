@@ -243,7 +243,7 @@ test('shell markup: export sheet presets, credit and Venmo only (no PayPal)', ()
   assert.ok(!/paypal/i.test(readFileSync(new URL('../src/ui/shellController.js', import.meta.url), 'utf8')));
 });
 
-test('package version is 0.5.0', () => {
+test('package version is 0.5.1', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '0.5.0');
+  assert.equal(pkg.version, '0.5.1');
 });
