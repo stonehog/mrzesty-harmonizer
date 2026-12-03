@@ -44,9 +44,9 @@ export const SWING_PRESETS = [
  * Groove density / variation modes so any style can be stripped back or pushed harder.
  */
 export const VARIATION_MODES = [
-  { id: 'sparse', label: 'Pocket (Stripped)', short: 'SPARSE' },
-  { id: 'core', label: 'Core Groove', short: 'CORE' },
-  { id: 'busy', label: 'Hype / Dub Fill', short: 'BUSY' },
+  { id: 'sparse', label: 'Sparse: stripped-back roots, open stabs, lots of air', short: 'SPARSE' },
+  { id: 'core', label: 'Normal: the style’s signature groove', short: 'NORMAL' },
+  { id: 'busy', label: 'Dense: octave bass, 16th chops, bar-4 fill', short: 'DENSE' },
 ];
 
 /**
@@ -707,6 +707,83 @@ export const CHOP_PATTERNS = [
     gain: 0.46,
     hp: 220,
     lp: 4800,
+  },
+  {
+    id: 'techno',
+    label: 'Dub Stabs',
+    instrument: 'piano',
+    register: 60,
+    voicings: { 1: [0, 3, 7], 2: [0, 5, 8] },
+    // Dub-techno chord stab on the offbeat, smeared by delay.
+    steps: [
+      0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+      0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0,
+    ],
+    dur: 0.22,
+    gain: 0.24,
+    lp: 2400,
+    rev: 0.35,
+    dly: 0.45,
+  },
+  {
+    id: 'altrock',
+    label: 'Power Chords',
+    instrument: 'eguitar',
+    register: 48,
+    voicings: { 1: [0, 7, 12], 2: [5, 12, 17], 3: [7, 14, 19] },
+    steps: [
+      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+      2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0,
+    ],
+    dur: 0.32,
+    gain: 0.34,
+    lp: 3800,
+  },
+  {
+    id: 'acidjazz',
+    label: 'Rhodes Comp',
+    instrument: 'piano',
+    register: 55,
+    voicings: { 1: [3, 7, 10, 14], 2: [5, 9, 12, 15] },
+    steps: [
+      0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+      0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+    ],
+    dur: 0.4,
+    gain: 0.26,
+    lp: 3000,
+    rev: 0.3,
+  },
+  {
+    id: 'ween',
+    label: 'Wonky Guitar',
+    instrument: 'eguitar',
+    register: 52,
+    voicings: { 1: [0, 4, 7], 2: [10, 14, 17] },
+    steps: [
+      0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+      0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0,
+    ],
+    dur: 0.18,
+    gain: 0.3,
+    lp: 3400,
+    dly: 0.2,
+  },
+  {
+    id: 'byrne',
+    label: 'Scratch Funk',
+    instrument: 'eguitar',
+    register: 55,
+    voicings: { 1: [3, 7, 10], 2: [5, 10, 14] },
+    // Interlocking 16th scratch-guitar figure.
+    steps: [
+      1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0,
+      2, 0, 0, 2, 0, 0, 2, 0, 0, 1, 0, 0, 1, 0, 1, 0,
+    ],
+    dur: 0.08,
+    gain: 0.28,
+    hp: 300,
+    lp: 4200,
   },
 ];
 
@@ -1425,6 +1502,7 @@ export function scheduleStepHits(opts) {
     bassVoice = 'auto',
     variation = 'core',
   } = opts;
+  if (opts.arrangement) return scheduleArrangedStep(opts);
   const useSamples = samplesReady();
 
   const drums = drumDest || kitDest;
@@ -1571,6 +1649,134 @@ export function scheduleStepHits(opts) {
         const freq = 440 * Math.pow(2, (midi - 69) / 12);
         triggerBass(ctx, bass, hitTime, freq, stepSec * gateSteps, vel, bStyle);
       }
+    }
+  }
+
+  if (metronome && metroDest && stepInBar % 4 === 0) {
+    triggerClick(ctx, metroDest, time, stepInBar === 0);
+  }
+}
+
+/**
+ * v0.5.3: play one 16th step of a pre-built arrangement (see groove.js buildArrangement):
+ * groove variation, band feel and Sparse / Normal / Dense already baked into per-step events.
+ * Also plays Auto Lick hits ({ midi, durSec, vel, instrument }) scheduled for this step.
+ */
+export function scheduleArrangedStep(opts) {
+  const {
+    ctx,
+    kitDest,
+    drumDest,
+    bassDest,
+    chopDest,
+    metroDest,
+    time,
+    stepInBar,
+    stepIndex,
+    drumsOn,
+    bassOn,
+    chopsOn,
+    metronome,
+    stepSec,
+    swing = 0,
+    bassRootSemis = 0,
+    bassOctave = 0,
+    bassVoice = 'auto',
+    arrangement: arr,
+    loopSteps,
+    lickHits,
+  } = opts;
+  const useSamples = samplesReady();
+  const drums = drumDest || kitDest;
+  const bass = bassDest || kitDest;
+  const chops = chopDest || kitDest;
+  const globalStep = typeof stepIndex === 'number' ? stepIndex : stepInBar;
+  const hitTime = time + stepSwingOffset(globalStep, stepSec, swing);
+  const inLoop = loopSteps ? globalStep % loopSteps : globalStep;
+  const i = inLoop % arr.steps;
+
+  if (drumsOn && drums) {
+    const d = arr.drums[i];
+    const dStyle = arr.drumStyle;
+    const kit = useSamples ? getStyleKit(dStyle) : null;
+    if (d.k > 0 && !(kit && playLane(ctx, drums, kit.kick, hitTime, d.k, stepSec))) {
+      triggerKick(ctx, drums, hitTime, d.k, dStyle);
+    }
+    if (d.s > 0) {
+      const lane = kit ? (d.s < 0.5 ? kit.ghost : kit.snare) : null;
+      if (!(lane && playLane(ctx, drums, lane, hitTime, d.s < 0.5 ? d.s * 1.6 : d.s, stepSec))) {
+        triggerSnare(ctx, drums, hitTime, d.s, dStyle);
+      }
+    }
+    if (d.h >= 1.5) {
+      if (!(kit && playLane(ctx, drums, kit.open, hitTime, 0.85, stepSec))) triggerOpenHat(ctx, drums, hitTime, 0.85, dStyle);
+    } else if (d.h > 0) {
+      if (!(kit && playLane(ctx, drums, kit.hat, hitTime, d.h * 0.95, stepSec))) triggerHat(ctx, drums, hitTime, d.h * 0.85, dStyle);
+    }
+    if (d.p > 0) {
+      const lane = kit ? (d.p === 2 ? kit.perc2 : kit.perc1) : null;
+      if (!(lane && playLane(ctx, drums, lane, hitTime, 0.9, stepSec))) triggerPerc(ctx, drums, hitTime, d.p, dStyle);
+    }
+  }
+
+  const chopPat = arr.chopPattern;
+  const chopsEnabled = chopsOn == null ? !!drumsOn : !!chopsOn;
+  const c = arr.chops[i];
+  if (chopsEnabled && chopPat && chops && c) {
+    const dur = (chopPat.dur ?? 0.12) * (c.durMul || 1);
+    let played = false;
+    if (useSamples) {
+      for (const iv of c.ivs) {
+        const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
+        const ok = playPitched(ctx, chops, chopPat.instrument, midi, hitTime, {
+          vel: c.vel ?? 0.9,
+          gain: (chopPat.gain ?? 0.4) / Math.max(1, c.ivs.length * 0.72),
+          dur,
+          lowpass: chopPat.lp,
+          highpass: chopPat.hp,
+          reverb: chopPat.rev,
+          delay: chopPat.dly,
+          delayTime: stepSec ? stepSec * 3 : undefined,
+        });
+        if (ok) played = true;
+      }
+    }
+    if (!played) {
+      for (const iv of c.ivs) {
+        const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
+        triggerChop(ctx, chops, hitTime, 440 * Math.pow(2, (midi - 69) / 12), dur, c.vel ?? 0.9, chopPat.instrument);
+      }
+    }
+  }
+
+  const b = arr.bass[i];
+  if (bassOn && bass && b) {
+    const bStyle = arr.bassStyle;
+    const kitBass = getStyleKit(bStyle).bass;
+    const midi = bassMidiFor(b.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
+    let played = false;
+    if (useSamples) {
+      let prev = null;
+      for (let k = 1; k < arr.steps && !prev; k++) prev = arr.bass[(i - k + arr.steps) % arr.steps];
+      const prevMidi = prev ? bassMidiFor(prev.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1) : undefined;
+      played = sampledBassNote(ctx, bass, hitTime, midi, stepSec * b.gate, b.vel, bStyle, bassVoice, prevMidi, stepSec);
+    }
+    if (!played) triggerBass(ctx, bass, hitTime, 440 * Math.pow(2, (midi - 69) / 12), stepSec * b.gate, b.vel, bStyle);
+  }
+
+  if (lickHits && lickHits.length && chops) {
+    for (const h of lickHits) {
+      const ok =
+        useSamples &&
+        playPitched(ctx, chops, h.instrument, h.midi, hitTime, {
+          vel: h.vel,
+          gain: 0.3,
+          dur: h.durSec,
+          reverb: 0.35,
+          delay: 0.18,
+          delayTime: stepSec ? stepSec * 3 : undefined,
+        });
+      if (!ok) triggerChop(ctx, chops, hitTime, 440 * Math.pow(2, (h.midi - 69) / 12), h.durSec, h.vel, h.instrument);
     }
   }
 

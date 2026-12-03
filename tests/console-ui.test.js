@@ -133,7 +133,7 @@ test('Per-style sampled kits: natural bass everywhere except Techno synth and No
   assert.equal(getChopPattern('triphop').instrument, 'vibes');
   assert.equal(getChopPattern('noirrap').instrument, 'piano');
   assert.equal(getChopPattern('ska').instrument, 'eguitar');
-  assert.equal(getChopPattern('techno'), null);
+  assert.equal(getChopPattern('techno').instrument, 'piano'); // v0.5.3: every style now has a chop/keys part
   assert.equal(resolveBassVoice('techno').instrument, 'synth');
   assert.equal(resolveBassVoice('noirrap').instrument, 'sub808');
   assert.equal(resolveBassVoice('noirrap', 'upright').instrument, 'upright');

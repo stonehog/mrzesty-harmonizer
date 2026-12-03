@@ -1,5 +1,5 @@
 /**
- * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.2).
+ * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.3).
  * Written so a non-technical person can follow it, one step at a time.
  */
 
@@ -38,42 +38,47 @@ export const HELP_STEPS = [
   },
   {
     group: 'Step 2 · Experiment',
-    title: '6. Key and Bass octave',
+    title: '6. Feel, New Groove and Auto Lick',
+    body: 'These change the band, never your voice. Feel works like Music Memos: Half makes the band half-time (the snare moves to beat 3, the bass and chords slow down and leave lots of room, great for moody or slow lines), Normal is the style as written, and Double makes it double-time (twice the drum and bass motion, great for upbeat lines). Your singing stays exactly the same speed and in the same place. Every new take also gets its own bassline and chord part, shown as Groove #1 to #8; tap New Groove while the loop plays to hear the next one, and keep the one you like. Auto Lick (off until you turn it on) listens for the quiet gaps and breaths between your phrases and plays a short, soft answer of two to four notes in your key, only where you are not singing. If there are no gaps yet, it plays a small lick at the end of the loop instead.',
+  },
+  {
+    group: 'Step 2 · Experiment',
+    title: '7. Key and Bass octave',
     body: 'Key is the home note for the bass and the harmony, shown as C, D, E and so on. Pick the one that sits comfortably with your voice. Bass octave moves the bass lower (-1), normal (0) or higher (+1).',
   },
   {
     group: 'Studio Controls',
-    title: '7. Open Studio Controls',
+    title: '8. Open Studio Controls',
     body: 'Under the Export button, tap Studio Controls for the full set of controls. They are split into four pages so you only see one thing at a time. Tap a tab at the top to switch pages. Play and Stop stay at the top of every page.',
   },
   {
     group: 'Studio Controls',
-    title: '8. Drums page',
-    body: 'Tempo & feel sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Style repeats the eight style pads, with Sparse, Core or Busy to choose how much is going on. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style lab lets you type a style such as "noir rap" or "ska with trip-hop bass".',
+    title: '9. Drums page',
+    body: 'Tempo & feel sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Style repeats the eight style pads, with Sparse, Normal or Dense to choose how much is going on: Sparse strips the band back to long root notes, one or two open chords per bar and a simple beat, so your voice has lots of air; Normal is each style’s signature groove; Dense is the full band, with octave jumps and passing notes in the bass, quick 16th-note chord figures, busier hi-hats and percussion, and a drum fill with a bass walk in bar 4 that leads back to the top. Band feel sets Half, Normal or Double time. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style lab lets you type a style such as "noir rap" or "ska with trip-hop bass".',
   },
   {
     group: 'Studio Controls',
-    title: '9. Bass & Chops page',
-    body: 'Chops & keys is the guitar, piano or vibes part that plays chords with the band: switch it on or off, mute it, and set its level. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
+    title: '10. Bass & Chops page',
+    body: 'Groove & lick has the same Feel, New Groove and Auto Lick controls as the Experiment screen. Chops & keys is the guitar, piano or vibes part that plays chords with the band: switch it on or off, mute it, and set its level. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
   },
   {
     group: 'Studio Controls',
-    title: '10. Harmonizer & Effects page',
+    title: '11. Harmonizer & Effects page',
     body: 'This is the detailed version of the Harmonizer and Doubler. Engage FX turns them on. Source feed chooses which voice lane (Vox 1, 2, 3, or all) gets the effects. One-tap presets: Double Only, Double + Triad, Harmony Only. The Doubler has a Mix level and a width (Subtle, Classic, Wide). Under Harmony you choose the key and voicing type, balance your Dry lead against the Wet FX, and set up to three harmony voices, each with its own interval, level and pan (left to right).',
   },
   {
     group: 'Studio Controls',
-    title: '11. Vocals & Mix page',
+    title: '12. Vocals & Mix page',
     body: 'Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vocal timing & sync sets Beat Sync to Off, Match Voice or Lock to Beat, shows what it did (for example Trimmed 180ms lead-in · Detected 94 BPM), and has the Timing nudge slider (-100 to +100 ms) and a Re-align button. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.',
   },
   {
     group: 'Share it',
-    title: '12. Export for TikTok / IG Story',
+    title: '13. Export for TikTok / IG Story',
     body: 'Tap Export for TikTok / IG Story. Choose a length: 15s (Story or TikTok quick), 30s (TikTok or Reels), 60s (extended), or 1x Loop (your loop at its original length). For 15, 30 and 60 seconds the music repeats to fill the time and fades out smoothly at the end, so it drops cleanly into TikTok, Instagram or CapCut. It is audio only, and includes your voice, any harmonies and doubling, and the band. Tap Download WAV to save it. On phones that allow it you also see Share Audio, to send it straight to an app. Tap Copy credit to copy "Made with mrzesty.com" and paste it into your post so friends can find the tool.',
   },
   {
     group: 'Share it',
-    title: '13. Support MrZesty',
+    title: '14. Support MrZesty',
     body: 'MrZesty is free. If it helps you make something, you can tip or donate on Venmo to @stonehog. Look for Donate at the top of the page, or Tip @stonehog on Venmo in the export sheet.',
     link: { href: SUPPORT_URL, label: 'venmo.com/u/stonehog' },
   },

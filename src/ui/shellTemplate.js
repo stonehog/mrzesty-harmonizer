@@ -8,6 +8,7 @@
 import { BASS_ROOTS, BASS_OCTAVES, STYLE_PROFILES } from '../audio/kits.js';
 import { SCALE_TYPES, buildConsoleHtml, escapeHtml } from './consoleTemplate.js';
 import { STUDIO_TABS } from './stage.js';
+import { BAND_FEELS } from '../audio/groove.js';
 import { EXPORT_PRESETS, CREDIT_TEXT, VENMO_URL, VENMO_HANDLE } from '../audio/backingTrack.js';
 
 export { VENMO_URL };
@@ -127,6 +128,18 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
               ).join('')}
             </div>
           </div>
+          <div class="mz-row mz-row-feel">
+            <div class="mz-row-text"><strong>Feel</strong><span>Half or double time</span></div>
+            ${bandFeelSegs()}
+          </div>
+          <div class="mz-row">
+            <div class="mz-row-text"><strong>Groove</strong><span class="mz-groove-label">Groove #1</span></div>
+            <button type="button" id="mz-newgroove" class="mz-pillbtn" data-mz-action="newgroove" aria-label="New Groove: next bassline and chops">New Groove</button>
+          </div>
+          <div class="mz-row">
+            <div class="mz-row-text"><strong>Auto Lick</strong><span>Answers your voice in the gaps</span></div>
+            <button type="button" id="mz-autolick" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto Lick" data-mz-action="autolick"><span></span></button>
+          </div>
         </section>
       </div>
 
@@ -161,7 +174,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.2</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.3</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
@@ -193,4 +206,11 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
       </div>
     </div>
   </div>`;
+}
+
+/** Half · Normal · Double segmented pill (shared by Stage 2 and Studio Controls). */
+export function bandFeelSegs() {
+  return `<div class="mz-segs" role="radiogroup" aria-label="Band feel">${BAND_FEELS.map(
+    (f) => `<button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-feel="${f.id}" title="${escapeHtml(f.title)}">${f.label}</button>`
+  ).join('')}</div>`;
 }

@@ -939,3 +939,39 @@ body.mz-sheet-open {
 #mz-sync-readout {
   font-variant-numeric: tabular-nums;
 }
+
+/* v0.5.3 groove controls */
+.mz-pillbtn {
+  appearance: none;
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--mz-line, rgba(28, 28, 30, 0.12));
+  background: var(--mz-card, #fbfaf7);
+  color: var(--mz-ink, #1c1c1e);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(28, 28, 30, 0.08);
+  transition: transform 0.12s ease;
+}
+
+.mz-pillbtn:active {
+  transform: scale(0.97);
+}
+
+.mz-groove-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.mz-row-feel .mz-segs,
+.mzs-line .mz-segs {
+  flex-wrap: nowrap;
+}
+
+.mz-row-feel .mz-seg {
+  min-width: 0;
+  padding: 6px 11px;
+}

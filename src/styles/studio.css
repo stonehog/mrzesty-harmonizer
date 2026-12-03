@@ -1,5 +1,5 @@
 /* ============================================================================
- * MrZesty v0.5.2 — Studio Controls + Help in the same light "Rams / Ive" skin.
+ * MrZesty v0.5.3 — Studio Controls + Help in the same light "Rams / Ive" skin.
  * Replaces the v0.4.4 dark console stylesheet. Loaded before mz.css.
  * Tokens (--mz-*) are defined in mz.css; fallbacks here keep this file standalone.
  * ============================================================================ */
@@ -1536,4 +1536,34 @@ body.help-open {
 .mzs input[type='range']:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* ---- v0.5.3 Band feel / Groove & lick ------------------------------------ */
+.mzs-groove {
+  display: flex;
+  flex-direction: column;
+}
+
+.mzs-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  min-height: 52px;
+}
+
+.mzs-line + .mzs-line {
+  border-top: 1px solid var(--s-line);
+}
+
+.mzs-line > span {
+  color: var(--s-ink-2);
+  font-size: 0.88rem;
+}
+
+.mzs-line small {
+  display: block;
+  color: var(--s-ink-3);
+  font-size: 0.76rem;
 }

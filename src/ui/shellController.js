@@ -21,6 +21,7 @@ import {
   tapTempoBpm,
 } from './stage.js';
 import { SCALE_TYPES } from './consoleTemplate.js';
+import { bandFeelSegs } from './shellTemplate.js';
 
 /**
  * @param {object} o
@@ -49,6 +50,11 @@ export function buildStudioPages(root) {
     return c;
   };
   const cards = (nodes) => nodes.filter(Boolean);
+  const htmlCard = (title, sub, html) => {
+    const c = card(title, sub);
+    c.insertAdjacentHTML('beforeend', html);
+    return c;
+  };
   const drumCards = q('.drawer-grid')?.querySelectorAll('.drawer-card') || [];
   const labCard = drumCards[0];
   const ideasCard = drumCards[1];
@@ -59,11 +65,23 @@ export function buildStudioPages(root) {
 
   panel('drums')?.append(
     card('Tempo & feel', 'Speed, loop length and swing', q('.lcd-master')),
+    htmlCard('Band feel', 'Half-time, normal or double-time. Your vocal stays as sung.', `<div class="mzs-feel">${bandFeelSegs()}</div>`),
     card('Style', 'A whole groove in one tap', q('.style-master-module'), q('#variation-pills')),
     card('Drum kit', 'Pick a beat, set the level', q('.drum-module'), q('.step-chaser-strip')),
     card('Style lab', 'Type a style or mix two', labCard),
   );
   panel('bass')?.append(
+    htmlCard(
+      'Groove & lick',
+      'A new bassline and chops on every take',
+      `<div class="mzs-groove">
+        <div class="mzs-line"><span>Feel</span>${bandFeelSegs()}</div>
+        <div class="mzs-line"><span class="mz-groove-label">Groove #1</span>
+          <button type="button" id="mzs-newgroove" class="mz-pillbtn" data-mz-action="newgroove">New Groove</button></div>
+        <div class="mzs-line"><span>Auto Lick <small>answers your voice in the gaps</small></span>
+          <button type="button" id="mzs-autolick" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto Lick" data-mz-action="autolick"><span></span></button></div>
+      </div>`,
+    ),
     card('Chops & keys', 'Guitar skank, piano stabs, vibes', q('.chop-module')),
     card('Bass', 'Pattern, key, octave and voice', q('.bass-module')),
   );
@@ -266,6 +284,11 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncBeatSync();
     els.key.value = String(engine.bassRootSemis);
     root.querySelectorAll('[data-mz-oct]').forEach((b) => setRadio(b, Number(b.dataset.mzOct) === (engine.bassOctave || 0)));
+    root.querySelectorAll('[data-mz-feel]').forEach((b) => setRadio(b, b.dataset.mzFeel === engine.bandFeel));
+    root.querySelectorAll('.mz-groove-label').forEach((el) => {
+      el.textContent = engine.grooveLabel();
+    });
+    root.querySelectorAll('[data-mz-action="autolick"]').forEach((el) => setSwitch(el, !!engine.autoLick));
   }
 
   function syncBeatSync() {
@@ -459,6 +482,19 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     const sel = $('#bass-root');
     if (sel) sel.value = String(semi);
     engine.setBassRoot(semi);
+  });
+  root.addEventListener('click', (e) => {
+    const feel = e.target.closest('[data-mz-feel]');
+    if (feel) {
+      engine.setBandFeel(feel.dataset.mzFeel);
+      syncExperiment();
+      return;
+    }
+    const act = e.target.closest('[data-mz-action]');
+    if (!act) return;
+    if (act.dataset.mzAction === 'newgroove') engine.newGroove();
+    else if (act.dataset.mzAction === 'autolick') engine.setAutoLick(!engine.autoLick);
+    syncExperiment();
   });
   root.querySelectorAll('[data-mz-oct]').forEach((b) =>
     b.addEventListener('click', () => {

@@ -14,6 +14,7 @@ import {
   STEPS_PER_BAR,
 } from './kits.js';
 import { setFxReturn, setFxLaneLevel } from './sampler.js';
+import { buildArrangement } from './groove.js';
 
 /**
  * @param {object} spec
@@ -38,6 +39,9 @@ import { setFxReturn, setFxLaneLevel } from './sampler.js';
  * @param {number} spec.bpm
  * @param {number} spec.bars
  * @param {boolean} spec.autoLoop
+ * @param {'half'|'normal'|'double'} [spec.bandFeel]
+ * @param {number} [spec.grooveSeed]
+ * @param {Array|null} [spec.lickPlan]  Auto Lick hits per loop step
  * @param {object | null} spec.harmony  { enabled, voices, doubler, masterVolume, sourceSamples, sampleRate }
  * @returns {Promise<{ blob: Blob, durationSec: number, samples: Float32Array, sampleRate: number }>}
  */
@@ -102,6 +106,17 @@ export async function bounceMix(spec) {
   const variation = spec.variation || 'core';
   const bassOctave = spec.bassOctave ?? 0;
   const bassVoice = spec.bassVoice || 'auto';
+  // v0.5.3: same arrangement (groove seed, band feel, density) and Auto Lick plan as live playback.
+  const arrangement = buildArrangement({
+    drumPatternId: spec.drumPatternId,
+    bassPatternId: spec.bassPatternId,
+    variation,
+    bandFeel: spec.bandFeel || 'normal',
+    grooveSeed: spec.grooveSeed || 0,
+    bars: spec.bars,
+  });
+  const loopSteps = Math.max(1, (spec.bars || 4) * STEPS_PER_BAR);
+  const lickPlan = spec.lickPlan || null;
 
   for (let i = 0; i < totalSteps; i++) {
     const time = i * stepSec;
@@ -127,6 +142,9 @@ export async function bounceMix(spec) {
       bassOctave,
       bassVoice,
       variation,
+      arrangement,
+      loopSteps,
+      lickHits: lickPlan ? lickPlan[i % loopSteps] : null,
     });
   }
 

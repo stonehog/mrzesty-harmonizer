@@ -40,6 +40,16 @@ import { loadSampleBank, samplesReady, setFxReturn, setFxEnabled, setFxLaneLevel
 import { buildBackingTrack } from './backingTrack.js';
 import { bounceMix } from './mixdown.js';
 import { syncTake, syncReadout, NUDGE_LIMIT_MS } from './vocal-sync.js';
+import {
+  buildArrangement,
+  buildLick,
+  lickMidi,
+  lickInstrument,
+  grooveLabel,
+  grooveIndex,
+  rollGrooveSeed,
+  GROOVE_COUNT,
+} from './groove.js';
 import { HarmonizerModule } from '../modules/harmonizer.js';
 
 const TRACK_COUNT = 3;
@@ -186,6 +196,115 @@ export class SketchpadEngine {
     this.syncNudgeMs = 0;
     /** Track whose take defines the groove (first take recorded into an empty idea). */
     this.syncTrackIndex = -1;
+
+    /** v0.5.3 band feel: 'half' | 'normal' | 'double' (band only — the vocal is untouched). */
+    this.bandFeel = 'normal';
+    /** v0.5.3 groove variation (0..7 → Groove #1..#8); rolled fresh for every new take. */
+    this.grooveSeed = 0;
+    /** v0.5.3 Auto Lick: short call-and-response phrases in the vocal's quiet gaps. */
+    this.autoLick = false;
+    this._arrCache = null;
+    this._lickCache = null;
+  }
+
+  // ---------------------------------------------------------------- Groove (v0.5.3)
+
+  /** Current band arrangement (memoized; rebuilt when style / feel / density / groove change). */
+  arrangement() {
+    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars)].join('|');
+    if (!this._arrCache || this._arrCache.key !== key) {
+      this._arrCache = buildArrangement({
+        drumPatternId: this.drumPatternId,
+        bassPatternId: this.bassPatternId,
+        variation: this.variation,
+        bandFeel: this.bandFeel,
+        grooveSeed: this.grooveSeed,
+        bars: this.bars,
+      });
+    }
+    return this._arrCache;
+  }
+
+  _lickTrack() {
+    const i = this.syncTrackIndex >= 0 ? this.syncTrackIndex : 0;
+    return this.tracks[i];
+  }
+
+  /**
+   * Auto Lick plan: array indexed by loop step → hits for that step (null when Auto Lick is off).
+   * Rebuilt when the vocal, groove, key, feel, tempo or loop length change.
+   */
+  lickPlan() {
+    if (!this.autoLick) return null;
+    const t = this._lickTrack();
+    const style = this.bassPatternId;
+    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis].join('|');
+    if (this._lickCache && this._lickCache.key === key) return this._lickCache.plan;
+    const events = buildLick({
+      vocal: t?.hasAudio ? t.samples : null,
+      sampleRate: t?.sampleRate || 44100,
+      bpm: this.bpm,
+      bars: this.bars,
+      style,
+      grooveSeed: this.grooveSeed,
+      bandFeel: this.bandFeel,
+    });
+    const stepSec = this.stepSeconds();
+    const loopSteps = this.bars * STEPS_PER_BAR;
+    const plan = Array.from({ length: loopSteps }, () => null);
+    const instrument = lickInstrument(getBassPattern(style).style || style);
+    for (const e of events) {
+      if (e.step < 0 || e.step >= loopSteps) continue;
+      (plan[e.step] ||= []).push({
+        midi: lickMidi(e.semi, this.bassRootSemis),
+        durSec: e.durSteps * stepSec,
+        vel: e.vel,
+        instrument,
+        fallback: !!e.fallback,
+      });
+    }
+    this._lickCache = { key, plan, events };
+    return plan;
+  }
+
+  lickEvents() {
+    this.lickPlan();
+    return this.autoLick && this._lickCache ? this._lickCache.events : [];
+  }
+
+  /** @param {'half'|'normal'|'double'} feel */
+  setBandFeel(feel) {
+    if (!['half', 'normal', 'double'].includes(feel)) return;
+    this.bandFeel = feel;
+    this._status('Band feel: ' + (feel === 'half' ? 'Half-time' : feel === 'double' ? 'Double-time' : 'Normal') + ' · your vocal stays as sung');
+    this._emitState();
+  }
+
+  /** Next groove variation (Groove #1..#8, wraps). */
+  newGroove() {
+    this.grooveSeed = (grooveIndex(this.grooveSeed) + 1) % GROOVE_COUNT;
+    this._status(grooveLabel(this.grooveSeed) + ' · new bassline & chops');
+    this._emitState();
+    return this.grooveSeed;
+  }
+
+  grooveLabel() {
+    return grooveLabel(this.grooveSeed);
+  }
+
+  setAutoLick(on) {
+    this.autoLick = !!on;
+    this._lickCache = null;
+    if (this.autoLick) {
+      const ev = this.lickEvents();
+      const answers = ev.filter((e) => !e.fallback).length;
+      this._status(
+        answers
+          ? 'Auto Lick: ' + answers + ' notes answering your vocal in its gaps'
+          : 'Auto Lick: no clear gaps yet · soft turnaround lick on the last beat',
+      );
+    } else this._status('Auto Lick off');
+    this._emitState();
   }
 
   /** Loop / frame length in seconds: bars × 4 beats × (60 / BPM). */
@@ -1151,6 +1270,10 @@ export class SketchpadEngine {
       track.setRaw(samples);
       track.sampleRate = result.sampleRate;
       let synced = null;
+      if (leadTake) {
+        // Every new take into an empty idea gets its own bassline + chop feel.
+        this.grooveSeed = rollGrooveSeed(this.grooveSeed);
+      }
       if (syncThis) {
         this.syncTrackIndex = this.armedIndex;
         this.syncNudgeMs = 0;
@@ -1296,6 +1419,8 @@ export class SketchpadEngine {
     const chops = getChopPattern(this.drumPatternId);
     const stepSec = this.stepSeconds();
     const stepsInLoop = this.bars * STEPS_PER_BAR;
+    const arrangement = this.arrangement();
+    const lick = this.lickPlan();
 
     const ahead = this.liteMode ? SCHEDULE_AHEAD_LITE : SCHEDULE_AHEAD;
     while (this._nextNoteTime < this.ctx.currentTime + ahead) {
@@ -1322,6 +1447,9 @@ export class SketchpadEngine {
         bassOctave: this.bassOctave,
         bassVoice: this.bassVoice,
         variation: this.variation,
+        arrangement,
+        loopSteps: stepsInLoop,
+        lickHits: lick ? lick[this._currentStep % stepsInLoop] : null,
       });
 
       const bar = Math.floor(this._currentStep / STEPS_PER_BAR) + 1;
@@ -1368,6 +1496,9 @@ export class SketchpadEngine {
       syncMode: this.syncMode,
       syncNudgeMs: this.syncNudgeMs,
       syncTrackIndex: this.syncTrackIndex,
+      bandFeel: this.bandFeel,
+      grooveSeed: this.grooveSeed,
+      autoLick: this.autoLick,
       harmony: {
         enabled: !!this.harmonizer?.enabled,
         source: this.harmonizer?.source || 'track',
@@ -1422,6 +1553,10 @@ export class SketchpadEngine {
     this.syncMode = idea.syncMode === 'lock' ? 'lock' : 'voice';
     this.syncNudgeMs = typeof idea.syncNudgeMs === 'number' ? idea.syncNudgeMs : 0;
     this.syncTrackIndex = typeof idea.syncTrackIndex === 'number' ? idea.syncTrackIndex : -1;
+    this.bandFeel = ['half', 'normal', 'double'].includes(idea.bandFeel) ? idea.bandFeel : 'normal';
+    this.grooveSeed = typeof idea.grooveSeed === 'number' ? grooveIndex(idea.grooveSeed) : 0;
+    this.autoLick = !!idea.autoLick;
+    this._lickCache = null;
 
     this.tracks.forEach((track, i) => {
       const t = (idea.tracks || [])[i];
@@ -1524,6 +1659,9 @@ export class SketchpadEngine {
       bpm: this.bpm,
       bars: this.bars,
       autoLoop: this.autoLoop,
+      bandFeel: this.bandFeel,
+      grooveSeed: this.grooveSeed,
+      lickPlan: this.lickPlan(),
       harmony: this.harmonizer?.enabled
         ? {
             enabled: true,

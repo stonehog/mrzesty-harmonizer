@@ -316,7 +316,7 @@ test('Stage 2 has the Beat Sync pill with Match Voice / Lock to Beat', () => {
   assert.match(html, /id="mz-sync"/);
   assert.match(html, /data-mz-sync="voice"[^>]*>Match Voice/);
   assert.match(html, /data-mz-sync="lock"[^>]*>Lock to Beat/);
-  assert.match(html, /MrZesty v0\.5\.2/);
+  assert.match(html, /MrZesty v0\.5\.3/);
 });
 
 test('Help explains Beat Sync in plain words', () => {

@@ -385,7 +385,7 @@ export function mountApp(root, engine) {
     const isUnified = engine.drumPatternId === engine.bassPatternId;
     const drumStyle = getStyleProfile(engine.drumPatternId);
     const bassStyle = getStyleProfile(engine.bassPatternId);
-    const varUpper = (engine.variation || 'core').toUpperCase();
+    const varUpper = ({ sparse: 'SPARSE', core: 'NORMAL', busy: 'DENSE' })[engine.variation] || 'NORMAL';
     const swingPct = Math.round((engine.swing || 0) * 100);
 
     if (styleLcdMeta) {
