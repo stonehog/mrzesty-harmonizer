@@ -21,7 +21,6 @@ import {
   tapTempoBpm,
 } from './stage.js';
 import { SCALE_TYPES } from './consoleTemplate.js';
-import { bandFeelSegs } from './shellTemplate.js';
 
 /**
  * @param {object} o
@@ -56,33 +55,32 @@ export function buildStudioPages(root) {
     return c;
   };
   const drumCards = q('.drawer-grid')?.querySelectorAll('.drawer-card') || [];
-  const labCard = drumCards[0];
-  const ideasCard = drumCards[1];
-  for (const c of [labCard, ideasCard]) c?.querySelector('.drawer-card-head')?.remove();
+  // v0.5.4: the old text-prompt style interpreter is gone (style pads + drum / bass pickers cover it).
+  const ideasCard = drumCards[0];
+  ideasCard?.querySelector('.drawer-card-head')?.remove();
 
   q('#mzs-transport')?.append(...cards([q('#btn-play'), q('#btn-stop')]));
   q('#mzs-status')?.append(...cards([q('#status')]));
 
   panel('drums')?.append(
-    card('Tempo & feel', 'Speed, loop length and swing', q('.lcd-master')),
-    htmlCard('Band feel', 'Half-time, normal or double-time. Your vocal stays as sung.', `<div class="mzs-feel">${bandFeelSegs()}</div>`),
-    card('Style', 'A whole groove in one tap', q('.style-master-module'), q('#variation-pills')),
+    card('Tempo & swing', 'Speed, loop length and swing', q('.lcd-master')),
+    card('Density', 'Sparse, Normal or Dense: how much the band plays', q('#variation-pills')),
     card('Drum kit', 'Pick a beat, set the level', q('.drum-module'), q('.step-chaser-strip')),
-    card('Style lab', 'Type a style or mix two', labCard),
   );
   panel('bass')?.append(
     htmlCard(
       'Groove & lick',
       'A new bassline and chops on every take',
       `<div class="mzs-groove">
-        <div class="mzs-line"><span>Feel</span>${bandFeelSegs()}</div>
         <div class="mzs-line"><span class="mz-groove-label">Groove #1</span>
           <button type="button" id="mzs-newgroove" class="mz-pillbtn" data-mz-action="newgroove">New Groove</button></div>
         <div class="mzs-line"><span>Auto Lick <small>answers your voice in the gaps</small></span>
           <button type="button" id="mzs-autolick" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto Lick" data-mz-action="autolick"><span></span></button></div>
+        <div class="mzs-line"><span>Voice Key Sync <small id="mzs-keysync-readout">band follows the key you sing in</small></span>
+          <button type="button" id="mzs-keysync" class="mz-switch" role="switch" aria-checked="true" aria-label="Voice Key Sync" data-mz-action="keysync"><span></span></button></div>
       </div>`,
     ),
-    card('Chops & keys', 'Guitar skank, piano stabs, vibes', q('.chop-module')),
+    card('Chops & keys', 'Pick a voice: Rhodes, piano, funk guitar, organ, synth or vibes', q('.chop-module')),
     card('Bass', 'Pattern, key, octave and voice', q('.bass-module')),
   );
   panel('fx')?.append(
@@ -150,6 +148,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncModes: $('#mz-sync-modes'),
     syncReadout: $('#mz-sync-readout'),
     key: $('#mz-key'),
+    keySync: $('#mz-keysync'),
+    keySyncReadout: $('#mz-keysync-readout'),
     exportOpen: $('#mz-export-open'),
     studioToggle: $('#mz-studio-toggle'),
     studio: $('#mz-studio'),
@@ -283,12 +283,21 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     root.querySelectorAll('[data-mz-voicing]').forEach((b) => setRadio(b, b.dataset.mzVoicing === voicingId));
     syncBeatSync();
     els.key.value = String(engine.bassRootSemis);
+    syncKeySync();
     root.querySelectorAll('[data-mz-oct]').forEach((b) => setRadio(b, Number(b.dataset.mzOct) === (engine.bassOctave || 0)));
     root.querySelectorAll('[data-mz-feel]').forEach((b) => setRadio(b, b.dataset.mzFeel === engine.bandFeel));
     root.querySelectorAll('.mz-groove-label').forEach((el) => {
       el.textContent = engine.grooveLabel();
     });
     root.querySelectorAll('[data-mz-action="autolick"]').forEach((el) => setSwitch(el, !!engine.autoLick));
+  }
+
+  function syncKeySync() {
+    const txt = engine.keySyncReadout();
+    root.querySelectorAll('#mz-keysync, #mzs-keysync').forEach((el) => setSwitch(el, !!engine.keySync));
+    if (els.keySyncReadout) els.keySyncReadout.textContent = txt;
+    const small = $('#mzs-keysync-readout');
+    if (small) small.textContent = txt;
   }
 
   function syncBeatSync() {
@@ -477,11 +486,18 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncExperiment();
   });
 
+  els.keySync?.addEventListener('click', () => {
+    engine.setKeySync(!engine.keySync);
+    const sel = $('#bass-root');
+    if (sel) sel.value = String(engine.bassRootSemis);
+    syncExperiment();
+  });
   els.key.addEventListener('change', () => {
     const semi = Number(els.key.value);
     const sel = $('#bass-root');
     if (sel) sel.value = String(semi);
-    engine.setBassRoot(semi);
+    engine.setBassRoot(semi); // manual key → Voice Key Sync off
+    syncExperiment();
   });
   root.addEventListener('click', (e) => {
     const feel = e.target.closest('[data-mz-feel]');
@@ -493,6 +509,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     const act = e.target.closest('[data-mz-action]');
     if (!act) return;
     if (act.dataset.mzAction === 'newgroove') engine.newGroove();
+    else if (act.dataset.mzAction === 'keysync') engine.setKeySync(!engine.keySync);
     else if (act.dataset.mzAction === 'autolick') engine.setAutoLick(!engine.autoLick);
     syncExperiment();
   });

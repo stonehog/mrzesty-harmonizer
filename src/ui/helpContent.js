@@ -1,5 +1,5 @@
 /**
- * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.3).
+ * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.4).
  * Written so a non-technical person can follow it, one step at a time.
  */
 
@@ -34,7 +34,7 @@ export const HELP_STEPS = [
   {
     group: 'Step 2 · Experiment',
     title: '5. Beat Sync (lines your voice up with the beat)',
-    body: 'Did you start a little late, or sing a bit faster or slower than the band? Beat Sync fixes it for you, and it is on by itself after every first take. It finds the moment you start singing, cuts the quiet bit before it, and puts your first word right on beat 1. Then pick how it should fit: Match Voice changes the band to your speed (the readout shows something like Synced · 96 BPM), and Lock to Beat keeps the band at its speed and gently squeezes or stretches your take to fit, without making your voice higher or lower. With Lock to Beat on, changing the style or BPM re-fits your take automatically. Tap Beat Sync off to hear your original take exactly as you sang it; nothing is ever lost. For fine-tuning, open Studio Controls, go to Vocals & Mix, and use Vocal timing & sync: the Timing nudge slider moves your voice up to 100 ms earlier or later, and Re-align starts the detection over.',
+    body: 'Did you start a little late, or sing a bit faster or slower than the band? Beat Sync fixes it for you, and it is on by itself after every first take. It listens for the words you actually sing (breaths, mic bumps and the quiet bit after you tap Stop are ignored), works out your tempo from where every strong word lands, and puts your first strong beat right on beat 1. If you start with a pickup, like “and-a” before the first big word, that pickup plays just before beat 1, the way it would in a real song. Then pick how it should fit: Match Voice changes the band to your speed (the readout shows something like Synced · 96 BPM), and Lock to Beat keeps the band at its speed and gently squeezes or stretches your take to fit, without making your voice higher or lower. With Lock to Beat on, changing the style or BPM re-fits your take automatically. Tap Beat Sync off to hear your original take exactly as you sang it; nothing is ever lost. Voice Key Sync, just below it, listens to the notes you sang and puts the band in your key (the readout shows something like Key Synced · D or Key Synced · A minor). For fine-tuning, open Studio Controls, go to Vocals & Mix, and use Vocal timing & sync: the Timing nudge slider moves your voice up to 100 ms earlier or later, and Re-align starts the detection over.',
   },
   {
     group: 'Step 2 · Experiment',
@@ -44,7 +44,7 @@ export const HELP_STEPS = [
   {
     group: 'Step 2 · Experiment',
     title: '7. Key and Bass octave',
-    body: 'Key is the home note for the bass and the harmony, shown as C, D, E and so on. Pick the one that sits comfortably with your voice. Bass octave moves the bass lower (-1), normal (0) or higher (+1).',
+    body: 'With Voice Key Sync on, the band plays in the key you sang, so you do not have to pick one. If your song is in a minor key and the style is a bright one (or the other way round), the band uses the matching relative key, which has the same notes you sang. You can still pick a Key by hand (C, D, E and so on); doing that turns Voice Key Sync off, and tapping Voice Key Sync back on returns the band to your sung key. Bass octave moves the bass lower (-1), normal (0) or higher (+1).',
   },
   {
     group: 'Studio Controls',
@@ -54,12 +54,12 @@ export const HELP_STEPS = [
   {
     group: 'Studio Controls',
     title: '9. Drums page',
-    body: 'Tempo & feel sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Style repeats the eight style pads, with Sparse, Normal or Dense to choose how much is going on: Sparse strips the band back to long root notes, one or two open chords per bar and a simple beat, so your voice has lots of air; Normal is each style’s signature groove; Dense is the full band, with octave jumps and passing notes in the bass, quick 16th-note chord figures, busier hi-hats and percussion, and a drum fill with a bass walk in bar 4 that leads back to the top. Band feel sets Half, Normal or Double time. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style lab lets you type a style such as "noir rap" or "ska with trip-hop bass".',
+    body: 'Tempo & swing sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Density chooses how much the band plays: Sparse strips the band back to long root notes, one or two open chords per bar and a simple beat, so your voice has lots of air; Normal is each style’s signature groove; Dense is the full band, with octave jumps and passing notes in the bass, quick 16th-note chord figures, busier hi-hats and percussion, and a drum fill with a bass walk in bar 4 that leads back to the top. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style and Half / Normal / Double feel are on the Experiment screen, so they are not repeated here.',
   },
   {
     group: 'Studio Controls',
     title: '10. Bass & Chops page',
-    body: 'Groove & lick has the same Feel, New Groove and Auto Lick controls as the Experiment screen. Chops & keys is the guitar, piano or vibes part that plays chords with the band: switch it on or off, mute it, and set its level. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
+    body: 'Groove & lick has New Groove, Auto Lick and Voice Key Sync. Chops & keys is the chord part that plays with the band: switch it on or off, mute it, set its level, and pick its Voice: Auto (the style’s own sound), Rhodes (warm electric piano), Piano (acoustic stabs), Funk Gtr (clean, short guitar skank), Organ (B3-style drawbar swell), Synth (pad / pluck with a filter sweep) or Vibes (soft mallets). Auto Lick plays in the same voice, and saved ideas, WAV export and TikTok / IG exports all keep it. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
   },
   {
     group: 'Studio Controls',

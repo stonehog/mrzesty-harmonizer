@@ -1,5 +1,5 @@
 /* ============================================================================
- * MrZesty v0.5.3 — Studio Controls + Help in the same light "Rams / Ive" skin.
+ * MrZesty v0.5.4 — Studio Controls + Help in the same light "Rams / Ive" skin.
  * Replaces the v0.4.4 dark console stylesheet. Loaded before mz.css.
  * Tokens (--mz-*) are defined in mz.css; fallbacks here keep this file standalone.
  * ============================================================================ */
@@ -569,6 +569,7 @@ body.help-open {
 .mzs .groove-quick-tags,
 .mzs .bass-oct-group,
 .mzs .bass-voice-group,
+.mzs .chop-voice-group,
 .mzs .note-key-bar {
   display: flex;
   flex-wrap: wrap;
@@ -636,7 +637,8 @@ body.help-open {
 }
 
 .mzs .bass-oct-group .silk-label,
-.mzs .bass-voice-group .silk-label {
+.mzs .bass-voice-group .silk-label,
+.mzs .chop-voice-group .silk-label {
   min-width: 64px;
 }
 
@@ -1566,4 +1568,10 @@ body.help-open {
   display: block;
   color: var(--s-ink-3);
   font-size: 0.76rem;
+}
+
+/* ---- v0.5.4 Chops & Keys voice ------------------------------------------- */
+.mzs .chop-voice-group {
+  margin-top: 14px;
+  gap: 6px;
 }

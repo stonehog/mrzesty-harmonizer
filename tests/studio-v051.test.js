@@ -39,9 +39,9 @@ test('Studio Controls has four pages: Drums, Bass & Chops, Harmonizer & Effects,
 test('every v0.4.4 console control is still in the markup (moved into pages, none dropped)', () => {
   const html = buildShellHtml(engineStub, 'light', 'major');
   const ids = [
-    'bpm', 'bars', 'groove-swing', 'lock-bpm', 'style-pads', 'variation-pills', 'inline-groove-input', 'btn-inline-groove',
+    'bpm', 'bars', 'groove-swing', 'lock-bpm', 'style-pads', 'variation-pills',
     'drums-on', 'drums-mute', 'drum-vol', 'drum-pads', 'chops-on', 'chops-mute', 'chop-vol', 'bass-on', 'bass-mute',
-    'bass-vol', 'bass-pads', 'bass-root-keys', 'groove-prompt-input', 'btn-apply-groove', 'groove-quick-tags',
+    'bass-vol', 'bass-pads', 'bass-root-keys',
     'harm-on', 'harm-source-pills', 'preset-double-only', 'preset-double-triad', 'preset-harmony-only', 'doubler-on',
     'doubler-vol', 'doubler-width-pills', 'harm-key-select', 'harm-scale-type', 'harm-dry-vol', 'harm-vol', 'voices',
     'mic-gain', 'mic-auto-level', 'mic-check', 'mic-meter', 'tracks', 'pitch-note', 'btn-rec', 'auto-loop', 'metro',

@@ -49,41 +49,22 @@ async function blobToSamples(blob) {
  */
 export async function saveIdea(idea) {
   const id = idea.id || crypto.randomUUID();
+  // Keep every engine setting (v0.5.2+ added Beat Sync, groove, key-sync, chops-voice fields);
+  // only the audio is converted to blobs.
+  const { tracks: srcTracks, ...settings } = idea;
   const record = {
+    ...settings,
     id,
     name: idea.name || 'Untitled idea',
     updatedAt: Date.now(),
-    bpm: idea.bpm,
-    bars: idea.bars,
-    autoLoop: idea.autoLoop,
-    metronome: idea.metronome,
-    swing: idea.swing,
-    drumsOn: idea.drumsOn,
-    bassOn: idea.bassOn,
-    chopsOn: idea.chopsOn,
-    drumsMute: idea.drumsMute,
-    bassMute: idea.bassMute,
-    chopsMute: idea.chopsMute,
-    drumVolume: idea.drumVolume,
-    bassVolume: idea.bassVolume,
-    chopVolume: idea.chopVolume,
-    styleId: idea.styleId,
-    drumPatternId: idea.drumPatternId,
-    bassPatternId: idea.bassPatternId,
-    variation: idea.variation,
-    bassRootSemis: idea.bassRootSemis,
-    bassOctave: idea.bassOctave,
-    bassVoice: idea.bassVoice,
-    masterVolume: idea.masterVolume,
-    micGainDb: idea.micGainDb,
-    micAutoLevel: idea.micAutoLevel,
-    harmony: idea.harmony,
-    tracks: (idea.tracks || []).map((t) => ({
+    tracks: (srcTracks || []).map((t) => ({
       name: t.name,
       mute: t.mute,
       volume: t.volume,
       sampleRate: t.sampleRate,
       samples: samplesToBlob(t.samples),
+      rawSamples: samplesToBlob(t.rawSamples),
+      syncInfo: t.syncInfo || null,
     })),
   };
 
@@ -143,6 +124,8 @@ export async function loadIdea(id) {
       volume: t.volume,
       sampleRate: t.sampleRate,
       samples: await blobToSamples(t.samples),
+      rawSamples: await blobToSamples(t.rawSamples || null),
+      syncInfo: t.syncInfo || null,
     });
   }
 

@@ -366,9 +366,10 @@ test('Stage 2 shows Feel (Half · Normal · Double), New Groove and Auto Lick', 
   assert.match(html, /id="mz-newgroove"[^>]*>New Groove/);
   assert.match(html, /Groove #1/);
   assert.match(html, /id="mz-autolick"/);
-  assert.match(html, /MrZesty v0\.5\.3/);
+  assert.match(html, /MrZesty v0\.5\.\d/);
   const ctl = readFileSync(new URL('../src/ui/shellController.js', import.meta.url), 'utf8');
-  assert.match(ctl, /'Band feel'/);
+  // v0.5.4: Feel lives on Stage 2 only (no duplicate Band feel card in Studio Controls).
+  assert.doesNotMatch(ctl, /'Band feel'/);
   assert.match(ctl, /'Groove & lick'/);
   // One delegated click handler (registered once at mount, never inside a re-render).
   assert.equal(ctl.split("root.addEventListener('click'").length - 1, 1);

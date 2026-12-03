@@ -14,11 +14,11 @@ import {
   BASS_ROOTS,
   BASS_OCTAVES,
   BASS_VOICES,
+  CHOP_VOICES,
   SWING_PRESETS,
   STYLE_PROFILES,
   VARIATION_MODES,
 } from '../audio/kits.js';
-import { STYLE_GROOVE_PRESETS } from './groovePrompt.js';
 
 export const COMPACT_INTERVAL_PILLS = [
   { semitones: -12, short: '-Oct', title: 'Octave Down (-12 st)' },
@@ -272,18 +272,6 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
                 }).join('')}
               </div>
 
-              <!-- Inline Quick Style Interpreter Bar -->
-              <div class="inline-style-bar">
-                <input
-                  type="text"
-                  id="inline-groove-input"
-                  placeholder='Style or hybrid: "noir rap", "ska", "2 tone", "trip-hop", "art-funk + acid jazz bass"…'
-                  aria-label="Quick musical style prompt"
-                />
-                <button type="button" id="btn-inline-groove" class="hw-btn hw-btn-amber hw-btn-compact">
-                  APPLY STYLE
-                </button>
-              </div>
             </div>
 
             <!-- 16-STEP LIVE LED CHASER -->
@@ -375,6 +363,18 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
                     <input type="range" id="chop-vol" min="0" max="1" step="0.01" value="${engine.chopVolume ?? 0.85}" aria-label="Chops and keys volume" />
                   </div>
                 </div>
+              </div>
+              <div class="chop-voice-group" id="chop-voice-pills" role="radiogroup" aria-label="Chops and keys voice">
+                <span class="silk-label">VOICE</span>
+                ${CHOP_VOICES.map(
+                  (v) => `
+                  <button type="button"
+                    class="var-pill chop-voice-btn ${v.id === (engine.chopsVoice || 'auto') ? 'active' : ''}"
+                    data-chop-voice="${v.id}"
+                    role="radio"
+                    aria-checked="${v.id === (engine.chopsVoice || 'auto') ? 'true' : 'false'}"
+                    title="${escapeHtml(v.title)}">${escapeHtml(v.label)}</button>`
+                ).join('')}
               </div>
             </div>
 
@@ -693,35 +693,8 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
             </div>
           </div>
 
-          <div id="drawer-content" class="drawer-content hidden" role="region" aria-label="Saved Ideas and Style Lab">
+          <div id="drawer-content" class="drawer-content hidden" role="region" aria-label="Saved Ideas">
             <div class="drawer-grid">
-              <div class="drawer-card">
-                <div class="drawer-card-head">
-                  <h3>INTELLIGENT STYLE INTERPRETER &amp; HYBRID LAB</h3>
-                  <span class="silk-sub">SETS DRUM TIMBRE, BASS SYNTH, SWING &amp; TEMPO</span>
-                </div>
-                <div class="groove-prompt-row">
-                  <input
-                    type="text"
-                    id="groove-prompt-input"
-                    placeholder='Try "noir rap", "ska", "2 tone", "trip-hop", "noir rap drums with trip-hop bass"…'
-                    aria-label="Style groove prompt"
-                  />
-                  <button type="button" id="btn-apply-groove" class="hw-btn hw-btn-amber">
-                    DIAL STYLE
-                  </button>
-                </div>
-                <div class="groove-quick-tags" id="groove-quick-tags">
-                  ${STYLE_GROOVE_PRESETS.map(
-                    (p) =>
-                      `<button type="button" class="groove-tag-pill" data-groove-preset="${p.id}">${escapeHtml(p.shortLabel)}</button>`
-                  ).join('')}
-                </div>
-                <p class="groove-feedback" id="groove-feedback">
-                  Tap any style pad or type a hybrid combination (e.g. "noir rap with trip-hop bass" or "sparse art-funk").
-                </p>
-              </div>
-
               <div class="drawer-card">
                 <div class="drawer-card-head">
                   <h3>SAVED IDEAS LIBRARY (INDEXEDDB)</h3>

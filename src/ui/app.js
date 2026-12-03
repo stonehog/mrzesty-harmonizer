@@ -10,12 +10,12 @@ import {
   BASS_PATTERNS,
   BASS_ROOTS,
   BASS_VOICES,
+  CHOP_VOICES,
   STYLE_PROFILES,
   getStyleProfile,
   getChopPattern,
 } from '../audio/kits.js';
 import { saveIdea, listIdeas, loadIdea, deleteIdea, getLastIdeaId } from '../modules/storage.js';
-import { matchStyleGroove } from './groovePrompt.js';
 import { drawTrackWaveform } from './waveform.js';
 import {
   buildConsoleHtml,
@@ -158,8 +158,6 @@ export function mountApp(root, engine) {
   const styleLcdMeta = $('#style-lcd-meta');
   const styleLcdName = $('#style-lcd-name');
   const styleLcdDesc = $('#style-lcd-desc');
-  const inlineGrooveInput = $('#inline-groove-input');
-  const btnInlineGroove = $('#btn-inline-groove');
   const drumLcdName = $('#drum-lcd-name');
   const drumLcdSub = $('#drum-lcd-sub');
   const drumLcdSwing = $('#drum-lcd-swing');
@@ -202,9 +200,6 @@ export function mountApp(root, engine) {
   const btnDrawerToggle = $('#btn-drawer-toggle');
   const drawerContent = $('#drawer-content');
   const drawerBadge = $('#drawer-summary-badge');
-  const groovePromptInput = $('#groove-prompt-input');
-  const btnApplyGroove = $('#btn-apply-groove');
-  const grooveFeedback = $('#groove-feedback');
   const micGainEl = $('#mic-gain');
   const micGainValEl = $('#mic-gain-val');
   const micAutoLevelEl = $('#mic-auto-level');
@@ -369,6 +364,11 @@ export function mountApp(root, engine) {
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+    root.querySelectorAll('[data-chop-voice]').forEach((btn) => {
+      const on = btn.dataset.chopVoice === (engine.chopsVoice || 'auto');
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
 
     root.querySelectorAll('[data-bass-pad]').forEach((btn) => {
       const on = btn.dataset.bassPad === engine.bassPatternId;
@@ -378,7 +378,8 @@ export function mountApp(root, engine) {
 
     if (chopLcdName) {
       const chopPat = getChopPattern(engine.drumPatternId);
-      chopLcdName.textContent = chopPat ? chopPat.label : '—';
+      const cv = CHOP_VOICES.find((v) => v.id === (engine.chopsVoice || 'auto')) || CHOP_VOICES[0];
+      chopLcdName.textContent = (chopPat ? chopPat.label : '—') + (cv.id === 'auto' ? '' : ' · ' + cv.label);
     }
 
     // Update Master Intelligent Style LCD & 8 Style Pads
@@ -677,7 +678,7 @@ export function mountApp(root, engine) {
     btnLoad.disabled = !ideaListEl.value;
     btnDelete.disabled = !ideaListEl.value;
     drawerBadge.textContent =
-      ideas.length > 0 ? `${ideas.length} Saved · Groove Prompt ▾` : '1-Click Studio Drawer ▾';
+      ideas.length > 0 ? `${ideas.length} Saved · Ideas ▾` : '1-Click Studio Drawer ▾';
   }
 
   function setTransportEnabled(on) {
@@ -998,9 +999,6 @@ export function mountApp(root, engine) {
     const profile = engine.applyStyle(styleId);
     drumPatEl.value = engine.drumPatternId;
     bassPatEl.value = engine.bassPatternId;
-    if (grooveFeedback) {
-      grooveFeedback.textContent = `Style: ${profile.shortName} (${profile.title}) — ${profile.timbreDesc}`;
-    }
     if (uiReady && !engine.playing) {
       try {
         await engine.play();
@@ -1039,6 +1037,13 @@ export function mountApp(root, engine) {
   });
   root.querySelectorAll('[data-bass-voice]').forEach((btn) => {
     btn.addEventListener('click', () => engine.setBassVoice(btn.dataset.bassVoice));
+  });
+  root.querySelectorAll('[data-chop-voice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      engine.setChopsVoice(btn.dataset.chopVoice);
+      // Hear it straight away: picking a keys voice turns the chops lane on.
+      if (!engine.chopsOn) engine.setChopsOn(true);
+    });
   });
 
   drumsMuteEl.addEventListener('change', () => engine.setDrumsMute(drumsMuteEl.checked));
@@ -1209,49 +1214,6 @@ export function mountApp(root, engine) {
 
   btnDrawerToggle.addEventListener('click', () => toggleDrawer());
 
-  function applyGrooveFromPrompt(promptStr) {
-    const matched = matchStyleGroove(promptStr);
-    engine.applyStyle(matched.id, {
-      drumPatternId: matched.drumPatternId,
-      bassPatternId: matched.bassPatternId,
-      swing: matched.swing,
-      bpm: matched.bpm,
-      variation: matched.variation || 'core',
-      enableKits: true,
-    });
-    drumPatEl.value = engine.drumPatternId;
-    bassPatEl.value = engine.bassPatternId;
-    if (inlineGrooveInput && promptStr) inlineGrooveInput.value = promptStr;
-    if (groovePromptInput && promptStr) groovePromptInput.value = promptStr;
-    grooveFeedback.textContent = `Dialed "${matched.label}": ${matched.description}`;
-    statusEl.textContent = `Style set: ${matched.label} (${engine.bpm} BPM)`;
-  }
-
-  btnApplyGroove.addEventListener('click', () => {
-    applyGrooveFromPrompt(groovePromptInput.value);
-  });
-  groovePromptInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      applyGrooveFromPrompt(groovePromptInput.value);
-    }
-  });
-  btnInlineGroove?.addEventListener('click', () => {
-    applyGrooveFromPrompt(inlineGrooveInput.value);
-  });
-  inlineGrooveInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      applyGrooveFromPrompt(inlineGrooveInput.value);
-    }
-  });
-  root.querySelector('#groove-quick-tags').addEventListener('click', (e) => {
-    const tag = e.target.closest('[data-groove-preset]');
-    if (!tag) return;
-    groovePromptInput.value = tag.textContent.trim();
-    applyGrooveFromPrompt(tag.dataset.groovePreset);
-  });
-
   async function handleSaveIdea() {
     if (!uiReady) return;
     saveStatus.textContent = 'Saving…';
@@ -1307,6 +1269,8 @@ export function mountApp(root, engine) {
     engine.setBassRoot(0);
     engine.setBassOctave(0);
     engine.setBassVoice('auto');
+    engine.setChopsVoice('auto');
+    engine.setKeySync(true);
     engine.setMicGainDb(9);
     engine.setMicAutoLevel(true);
     if (engine.harmonizer) {

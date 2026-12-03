@@ -30,7 +30,11 @@ import {
   triggerClick,
   STEPS_PER_BAR,
   BEATS_PER_BAR,
+  CHOP_VOICE_IDS,
+  lickVoiceInstrument,
 } from './kits.js';
+import { detectVoiceKey, bandRootForKey } from './voice-key.js';
+import { STYLE_SCALES } from './groove.js';
 import {
   countInPlan,
   countInNumberAt,
@@ -116,6 +120,13 @@ export class SketchpadEngine {
     this.bassOctave = 0;
     /** Bass voice override: 'auto' | 'upright' | 'electric' | '808' | '808slide' | 'synth' */
     this.bassVoice = 'auto';
+    /** v0.5.4 Chops & Keys voice: 'auto' | 'rhodes' | 'piano' | 'guitar' | 'organ' | 'synth' | 'vibes' */
+    this.chopsVoice = 'auto';
+    /** v0.5.4 Voice Key Sync: band root follows the key you sang in (manual Key turns it off). */
+    this.keySync = true;
+    /** @type {null | { pc: number, mode: string, name: string, label: string, confidence: number, bandPc?: number, bandName?: string, relative?: boolean }} */
+    this.voiceKey = null;
+    this._voiceKeyRev = null;
     /** Sample bank status: 'idle' | 'loading' | 'ready' | 'fallback' */
     this.sampleStatus = 'idle';
     this.masterVolume = 0.7;
@@ -238,7 +249,7 @@ export class SketchpadEngine {
     if (!this.autoLick) return null;
     const t = this._lickTrack();
     const style = this.bassPatternId;
-    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis].join('|');
+    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis, this.chopsVoice].join('|');
     if (this._lickCache && this._lickCache.key === key) return this._lickCache.plan;
     const events = buildLick({
       vocal: t?.hasAudio ? t.samples : null,
@@ -252,7 +263,7 @@ export class SketchpadEngine {
     const stepSec = this.stepSeconds();
     const loopSteps = this.bars * STEPS_PER_BAR;
     const plan = Array.from({ length: loopSteps }, () => null);
-    const instrument = lickInstrument(getBassPattern(style).style || style);
+    const instrument = lickVoiceInstrument(lickInstrument(getBassPattern(style).style || style), this.chopsVoice);
     for (const e of events) {
       if (e.step < 0 || e.step >= loopSteps) continue;
       (plan[e.step] ||= []).push({
@@ -598,6 +609,7 @@ export class SketchpadEngine {
     if (!this.beatSync || !t.syncInfo || t.syncInfo.mode === 'off') {
       return { active: false, label: 'Off · raw take', detail: syncReadout(null) };
     }
+    if (t.syncInfo.silent) return { active: false, label: 'No clear vocal · raw take', detail: syncReadout(t.syncInfo) };
     return { active: true, label: 'Synced · ' + Math.round(this.bpm) + ' BPM', detail: syncReadout(t.syncInfo) };
   }
 
@@ -701,9 +713,79 @@ export class SketchpadEngine {
     this._emitState();
   }
 
-  setBassRoot(semitones) {
+  /**
+   * Manual band key. Picking a key by hand turns Voice Key Sync off (pass { fromKeySync: true }
+   * for the automatic path).
+   */
+  setBassRoot(semitones, opts = {}) {
     this.bassRootSemis = Math.max(-12, Math.min(12, Number(semitones) || 0));
+    if (!opts.fromKeySync) this.keySync = false;
     this._emitState();
+  }
+
+  /** Chops & Keys voice override (live playback, Auto Lick and exports all follow it). */
+  setChopsVoice(voice) {
+    this.chopsVoice = CHOP_VOICE_IDS.includes(voice) ? voice : 'auto';
+    this._lickCache = null;
+    this._emitState();
+  }
+
+  /** The vocal Voice Key Sync listens to: the Beat Sync lead take, else the first take with audio. */
+  _keyTrack() {
+    const lead = this.tracks[this.syncTrackIndex];
+    if (lead?.hasAudio) return lead;
+    return this.tracks.find((t) => t.hasAudio) || null;
+  }
+
+  /** Detect (cached per take) the key of the lead vocal. */
+  analyzeVoiceKey() {
+    const t = this._keyTrack();
+    if (!t) {
+      this.voiceKey = null;
+      this._voiceKeyRev = null;
+      return null;
+    }
+    const raw = t.rawSamples || t.samples;
+    const rev = this.tracks.indexOf(t) + ':' + (t.revision ?? 0) + ':' + (raw?.length || 0);
+    if (this._voiceKeyRev === rev && this.voiceKey) return this.voiceKey;
+    const k = raw && raw.length ? detectVoiceKey(raw, t.sampleRate || 44100) : null;
+    this.voiceKey = k && k.found ? k : null;
+    this._voiceKeyRev = rev;
+    return this.voiceKey;
+  }
+
+  /** Apply the sung key to the band root (relative major/minor when the style needs it). */
+  applyVoiceKey() {
+    if (!this.keySync) return null;
+    const k = this.analyzeVoiceKey();
+    if (!k) return null;
+    const scale = STYLE_SCALES[getBassPattern(this.bassPatternId).style || this.bassPatternId] || 'minor';
+    const band = bandRootForKey(k, scale);
+    k.bandPc = band.pc;
+    k.bandName = band.name;
+    k.relative = band.relative;
+    if (this.bassRootSemis !== band.semis) {
+      this.bassRootSemis = band.semis;
+      this._lickCache = null;
+    }
+    this._emitState();
+    return k;
+  }
+
+  /** Voice Key Sync on/off. Turning it on snaps the band to your sung key right away. */
+  setKeySync(on) {
+    this.keySync = !!on;
+    if (this.keySync) this.applyVoiceKey();
+    this._emitState();
+  }
+
+  /** e.g. "Key Synced · D" / "Key Synced · A minor" / "Band key: E (manual)". */
+  keySyncReadout() {
+    const k = this.voiceKey || (this._keyTrack() ? this.analyzeVoiceKey() : null);
+    if (!this.keySync) return k ? 'You sang in ' + k.label + ' · band key is manual' : 'Band key is manual';
+    if (!this._keyTrack()) return 'Sing a take — the band follows your key';
+    if (!k) return 'No clear key yet — keeping the band key';
+    return 'Key Synced · ' + k.label + (k.relative ? ' (band in ' + k.bandName + ')' : '');
   }
 
   setBassOctave(oct) {
@@ -858,6 +940,8 @@ export class SketchpadEngine {
     if (typeof opts.bassRootSemis === 'number') {
       this.bassRootSemis = Math.max(-12, Math.min(12, opts.bassRootSemis));
     }
+    // A new style may flip major/minor colour: keep the band on your sung key.
+    if (this.keySync && this.hasRecordedVocals()) this.applyVoiceKey();
 
     if (opts.enableKits !== false) {
       this.drumsOn = true;
@@ -1288,6 +1372,7 @@ export class SketchpadEngine {
         track.setSamples(this.ctx, samples, result.sampleRate);
         this._routeHarmonyInput();
       }
+      if (leadTake && this.keySync) this.applyVoiceKey();
       msg =
         'Captured dry ' +
         track.name +
@@ -1446,6 +1531,8 @@ export class SketchpadEngine {
         bassRootSemis: this.bassRootSemis,
         bassOctave: this.bassOctave,
         bassVoice: this.bassVoice,
+        chopsVoice: this.chopsVoice,
+      chopsVoice: this.chopsVoice,
         variation: this.variation,
         arrangement,
         loopSteps: stepsInLoop,
@@ -1489,6 +1576,7 @@ export class SketchpadEngine {
       bassRootSemis: this.bassRootSemis,
       bassOctave: this.bassOctave,
       bassVoice: this.bassVoice,
+      chopsVoice: this.chopsVoice,
       masterVolume: this.masterVolume,
       micGainDb: this.micGainDb,
       micAutoLevel: this.micAutoLevel,
@@ -1498,6 +1586,8 @@ export class SketchpadEngine {
       syncTrackIndex: this.syncTrackIndex,
       bandFeel: this.bandFeel,
       grooveSeed: this.grooveSeed,
+      keySync: this.keySync,
+      voiceKey: this.voiceKey,
       autoLick: this.autoLick,
       harmony: {
         enabled: !!this.harmonizer?.enabled,
@@ -1557,6 +1647,10 @@ export class SketchpadEngine {
     this.grooveSeed = typeof idea.grooveSeed === 'number' ? grooveIndex(idea.grooveSeed) : 0;
     this.autoLick = !!idea.autoLick;
     this._lickCache = null;
+    this.chopsVoice = CHOP_VOICE_IDS.includes(idea.chopsVoice) ? idea.chopsVoice : 'auto';
+    this.keySync = idea.keySync !== false;
+    this.voiceKey = idea.voiceKey && typeof idea.voiceKey.pc === 'number' ? { ...idea.voiceKey } : null;
+    this._voiceKeyRev = null;
 
     this.tracks.forEach((track, i) => {
       const t = (idea.tracks || [])[i];
@@ -1656,6 +1750,7 @@ export class SketchpadEngine {
       bassRootSemis: this.bassRootSemis,
       bassOctave: this.bassOctave,
       bassVoice: this.bassVoice,
+      chopsVoice: this.chopsVoice,
       bpm: this.bpm,
       bars: this.bars,
       autoLoop: this.autoLoop,

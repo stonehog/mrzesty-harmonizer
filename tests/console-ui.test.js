@@ -1,3 +1,4 @@
+import { readFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -30,7 +31,6 @@ import {
   renderOfflineDoubler,
 } from '../src/audio/pitchShiftDsp.js';
 import { INTERVALS } from '../src/audio/harmony.js';
-import { STYLE_GROOVE_PRESETS, matchStyleGroove } from '../src/ui/groovePrompt.js';
 import { computeWaveformPeaks } from '../src/ui/waveform.js';
 import {
   buildConsoleHtml,
@@ -177,41 +177,13 @@ test('Bass key + octave transpose the line and stay in a playable range', () => 
   assert.equal(chopMidiFor(7, 3, 48), 55);
 });
 
-test('Intelligent Style Interpreter resolves the 8 styles and hybrids', () => {
-  assert.ok(STYLE_GROOVE_PRESETS.length >= 8);
-  assert.ok(!STYLE_GROOVE_PRESETS.some((p) => p.id === 'cumbia' || p.id === 'mushroom'));
-
-  const triphop = matchStyleGroove('trip-hop bristol break');
-  assert.equal(triphop.id, 'triphop');
-  assert.equal(triphop.drumPatternId, 'triphop');
-  assert.equal(triphop.bassPatternId, 'triphop');
-
-  const rap = matchStyleGroove('lorde style rap');
-  assert.equal(rap.id, 'noirrap');
-  assert.equal(matchStyleGroove('noir rap').id, 'noirrap');
-  assert.equal(matchStyleGroove('kanye 808').id, 'noirrap');
-
-  const techno = matchStyleGroove('berlin 909 techno');
-  assert.equal(techno.id, 'techno');
-  assert.equal(techno.swing, 0);
-
-  assert.equal(matchStyleGroove('90s pixies alt-rock').id, 'altrock');
-  assert.equal(matchStyleGroove('jamiroquai acid jazz').id, 'acidjazz');
-  assert.equal(matchStyleGroove('ween the mollusk brown mode').id, 'ween');
-  assert.equal(matchStyleGroove('david byrne talking heads remain in light').id, 'byrne');
-  assert.equal(matchStyleGroove('ska').id, 'ska');
-  assert.equal(matchStyleGroove('2 tone skank').id, 'ska');
-  const slowSka = matchStyleGroove('slow ska');
-  assert.equal(slowSka.id, 'ska');
-  assert.equal(slowSka.bpm, 80);
-
-  const hybrid = matchStyleGroove('noir rap drums with trip-hop bass');
-  assert.equal(hybrid.drumPatternId, 'noirrap');
-  assert.equal(hybrid.bassPatternId, 'triphop');
-
-  const sparseByrne = matchStyleGroove('sparse david byrne');
-  assert.equal(sparseByrne.id, 'byrne');
-  assert.equal(sparseByrne.variation, 'sparse');
+test('v0.5.4: Style Lab is gone (the 8 style pads + Studio pickers cover it)', () => {
+  const html = readFileSync(new URL('../src/ui/consoleTemplate.js', import.meta.url), 'utf8');
+  for (const id of ['inline-groove-input', 'btn-inline-groove', 'groove-prompt-input', 'btn-apply-groove', 'groove-quick-tags']) {
+    assert.ok(!html.includes(`id="${id}"`), id + ' should be removed');
+  }
+  assert.ok(!/STYLE INTERPRETER/.test(html));
+  assert.ok(!existsSync(new URL('../src/ui/groovePrompt.js', import.meta.url)));
 });
 
 test('Waveform peak computer calculates accurate min/max envelopes for canvas lanes', () => {
@@ -290,7 +262,6 @@ test('Studio Console template renders 8 Musical Style Pads, Chops lane, Variatio
     assert.ok(html.includes(`data-variation="${vm.id}"`));
   }
 
-  assert.ok(html.includes('id="inline-groove-input"'));
   assert.ok(html.includes('id="step-leds"'));
 
   for (const r of BASS_ROOTS) {

@@ -36,6 +36,7 @@ import { buildArrangement } from './groove.js';
  * @param {number} [spec.bassRootSemis=0]
  * @param {number} [spec.bassOctave=0]   -1 | 0 | +1
  * @param {string} [spec.bassVoice='auto']
+ * @param {string} [spec.chopsVoice='auto']  v0.5.4 Chops & Keys voice
  * @param {number} spec.bpm
  * @param {number} spec.bars
  * @param {boolean} spec.autoLoop
@@ -106,6 +107,7 @@ export async function bounceMix(spec) {
   const variation = spec.variation || 'core';
   const bassOctave = spec.bassOctave ?? 0;
   const bassVoice = spec.bassVoice || 'auto';
+  const chopsVoice = spec.chopsVoice || 'auto';
   // v0.5.3: same arrangement (groove seed, band feel, density) and Auto Lick plan as live playback.
   const arrangement = buildArrangement({
     drumPatternId: spec.drumPatternId,
@@ -141,6 +143,7 @@ export async function bounceMix(spec) {
       bassRootSemis,
       bassOctave,
       bassVoice,
+      chopsVoice,
       variation,
       arrangement,
       loopSteps,

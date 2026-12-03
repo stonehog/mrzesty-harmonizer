@@ -110,12 +110,16 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
             <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="voice" title="The band changes tempo to match how you sang">Match Voice</button>
             <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="lock" title="Keep the band's tempo and gently fit your take to it">Lock to Beat</button>
           </div>
+          <div class="mz-row">
+            <div class="mz-row-text"><strong>Voice Key Sync</strong><span id="mz-keysync-readout">The band plays in the key you sing in</span></div>
+            <button type="button" id="mz-keysync" class="mz-switch" role="switch" aria-checked="true" aria-label="Voice Key Sync"><span></span></button>
+          </div>
         </section>
 
         <section class="mz-card" aria-labelledby="mz-h-band">
           <h3 id="mz-h-band" class="mz-h">The band</h3>
           <div class="mz-row">
-            <div class="mz-row-text"><strong>Key</strong><span>Bass and harmony follow this</span></div>
+            <div class="mz-row-text"><strong>Key</strong><span id="mz-key-sub">Pick one by hand (turns Voice Key Sync off)</span></div>
             <select id="mz-key" class="mz-select" aria-label="Key">
               ${BASS_ROOTS.map((r) => `<option value="${r.semitones}">${escapeHtml(r.id.replace('b', '♭').replace('#', '♯'))}</option>`).join('')}
             </select>
@@ -174,7 +178,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.3</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.4</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

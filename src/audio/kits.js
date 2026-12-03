@@ -90,6 +90,182 @@ export const BASS_VOICES = [
   { id: 'synth', label: 'SYNTH', title: 'Electronic synth bass' },
 ];
 
+/**
+ * v0.5.4 Chops & Keys voice override. 'auto' keeps each style's own chop instrument.
+ * Piano, guitar and vibes use the licensed sample bank; Rhodes, organ and synth are clean
+ * Web Audio synth voices (they render identically live and in offline exports).
+ */
+export const CHOP_VOICES = [
+  { id: 'auto', label: 'AUTO', title: 'Style default' },
+  { id: 'rhodes', label: 'RHODES', title: 'Warm Rhodes electric piano (bell tine + tremolo)' },
+  { id: 'piano', label: 'PIANO', title: 'Acoustic piano stabs' },
+  { id: 'guitar', label: 'FUNK GTR', title: 'Clean funk guitar skank' },
+  { id: 'organ', label: 'ORGAN', title: 'B3-style drawbar organ swell' },
+  { id: 'synth', label: 'SYNTH', title: 'Synth pad / pluck (detuned saws, filter sweep)' },
+  { id: 'vibes', label: 'VIBES', title: 'Soft vibraphone mallets' },
+];
+export const CHOP_VOICE_IDS = CHOP_VOICES.map((v) => v.id);
+
+const SYNTH_KEYS = { rhodes: 1, organ: 1, synth: 1 };
+
+/**
+ * Resolve the chop/keys patch for a pattern + voice override.
+ * @returns {{ instrument: string, synth: boolean, register: number, dur: number, gain: number, lp?: number, hp?: number, rev?: number, dly?: number }}
+ */
+export function resolveChopVoice(pat, voice = 'auto') {
+  const base = pat || { instrument: 'piano', register: 52, dur: 0.3, gain: 0.3 };
+  const d = base.dur ?? 0.12;
+  const v = CHOP_VOICE_IDS.includes(voice) ? voice : 'auto';
+  if (v === 'auto') {
+    return { instrument: base.instrument, synth: false, register: base.register ?? 48, dur: d, gain: base.gain ?? 0.4, lp: base.lp, hp: base.hp, rev: base.rev, dly: base.dly };
+  }
+  const patches = {
+    rhodes: { instrument: 'rhodes', register: 55, dur: Math.max(0.35, d * 1.2), gain: 0.3, lp: 3600, rev: 0.35, dly: base.dly ?? 0.15 },
+    piano: { instrument: 'piano', register: 52, dur: Math.min(0.7, Math.max(0.22, d)), gain: 0.32, lp: 4200, rev: 0.3, dly: base.dly },
+    guitar: { instrument: 'eguitar', register: 52, dur: Math.min(0.16, Math.max(0.07, d)), gain: 0.42, hp: 260, lp: 5000, rev: 0.15 },
+    organ: { instrument: 'organ', register: 55, dur: Math.max(0.2, d * 1.4), gain: 0.22, lp: 5200, rev: 0.3 },
+    synth: { instrument: 'synth', register: 55, dur: Math.max(0.3, d * 1.5), gain: 0.24, lp: 6000, rev: 0.45, dly: 0.25 },
+    vibes: { instrument: 'vibes', register: 64, dur: Math.max(0.5, d), gain: 0.24, rev: 0.5, dly: 0.25 },
+  };
+  return { synth: !!SYNTH_KEYS[v], ...patches[v] };
+}
+
+/** Auto Lick instrument: follows the Chops & Keys voice when one is picked. */
+export function lickVoiceInstrument(styleInstrument, voice = 'auto') {
+  if (!voice || voice === 'auto') return styleInstrument;
+  return resolveChopVoice(null, voice).instrument;
+}
+
+export function isSynthKeys(instrument) {
+  return !!SYNTH_KEYS[instrument];
+}
+
+/**
+ * Clean synth keys voices (Rhodes, B3 organ, synth pad/pluck). Pure Web Audio nodes so they
+ * play the same in live playback and OfflineAudioContext exports.
+ */
+export function playKeysSynth(ctx, dest, kind, midi, time, o = {}) {
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const vel = Math.max(0.15, Math.min(1.2, o.vel ?? 0.9));
+  const dur = Math.max(0.06, o.dur ?? 0.3);
+  const peak = (o.gain ?? 0.3) * vel;
+  const out = ctx.createGain();
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(o.lowpass || 6000, time);
+  lp.connect(out);
+  out.connect(dest);
+  const oscs = [];
+  const osc = (type, freq, gain, target = lp) => {
+    const n = ctx.createOscillator();
+    n.type = type;
+    n.frequency.setValueAtTime(freq, time);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, time);
+    n.connect(g);
+    g.connect(target);
+    oscs.push(n);
+    return { n, g };
+  };
+  const end = time + dur;
+  let stopAt = end + 0.1;
+  if (kind === 'rhodes') {
+    // FM tine: modulator at 1× with a decaying index, plus a soft 2nd partial and tremolo.
+    const car = osc('sine', f, 0.85);
+    const mod = ctx.createOscillator();
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(f, time);
+    const idx = ctx.createGain();
+    idx.gain.setValueAtTime(f * 1.6 * vel, time);
+    idx.gain.exponentialRampToValueAtTime(Math.max(1, f * 0.12), time + 0.25);
+    mod.connect(idx);
+    idx.connect(car.n.frequency);
+    oscs.push(mod);
+    osc('sine', f * 2, 0.12);
+    const trem = ctx.createOscillator();
+    trem.type = 'sine';
+    trem.frequency.setValueAtTime(4.8, time);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0.12 * peak, time);
+    trem.connect(tg);
+    tg.connect(out.gain);
+    oscs.push(trem);
+    out.gain.setValueAtTime(0.0001, time);
+    out.gain.linearRampToValueAtTime(peak, time + 0.004);
+    out.gain.exponentialRampToValueAtTime(peak * 0.45, time + Math.min(dur, 0.35));
+    out.gain.setTargetAtTime(0.0001, end, 0.12);
+    stopAt = end + 0.6;
+  } else if (kind === 'organ') {
+    // Drawbars ~ 88 8600 000 + 3rd-harmonic percussion click, with a slow Leslie-ish wobble.
+    const bars = [
+      [0.5, 0.55],
+      [1, 1],
+      [1.5, 0.5],
+      [2, 0.45],
+      [3, 0.18],
+      [4, 0.14],
+    ];
+    const vib = ctx.createOscillator();
+    vib.type = 'sine';
+    vib.frequency.setValueAtTime(6.2, time);
+    const vg = ctx.createGain();
+    vg.gain.setValueAtTime(f * 0.003, time);
+    vib.connect(vg);
+    oscs.push(vib);
+    for (const [r, g] of bars) {
+      const o2 = osc('sine', f * r, g / 2.8);
+      vg.connect(o2.n.frequency);
+    }
+    const perc = osc('sine', f * 3, 0.0);
+    perc.g.gain.setValueAtTime(0.25, time);
+    perc.g.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
+    out.gain.setValueAtTime(0.0001, time);
+    out.gain.linearRampToValueAtTime(peak, time + 0.012);
+    out.gain.setValueAtTime(peak, end);
+    out.gain.linearRampToValueAtTime(0.0001, end + 0.05);
+    stopAt = end + 0.08;
+  } else {
+    // Synth pad / pluck: two detuned saws + square sub, resonant low-pass sweep.
+    osc('sawtooth', f * Math.pow(2, 7 / 1200), 0.4);
+    osc('sawtooth', f * Math.pow(2, -7 / 1200), 0.4);
+    osc('square', f / 2, 0.12);
+    lp.Q.setValueAtTime(3, time);
+    lp.frequency.setValueAtTime(Math.min(9000, f * 10), time);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 2.2), time + Math.min(dur, 0.3));
+    out.gain.setValueAtTime(0.0001, time);
+    out.gain.linearRampToValueAtTime(peak * 0.95, time + 0.012);
+    out.gain.exponentialRampToValueAtTime(peak * 0.55, time + Math.min(dur, 0.25));
+    out.gain.setTargetAtTime(0.0001, end, 0.15);
+    stopAt = end + 0.8;
+  }
+  for (const n of oscs) {
+    n.start(time);
+    n.stop(stopAt);
+  }
+  return true;
+}
+
+/** One chop/keys note through the chosen voice (samples → synth fallback). */
+export function playChopNote(ctx, dest, patch, midi, time, o = {}) {
+  if (patch.synth) {
+    return playKeysSynth(ctx, dest, patch.instrument, midi, time, { vel: o.vel, gain: o.gain ?? patch.gain, dur: o.dur ?? patch.dur, lowpass: patch.lp });
+  }
+  const ok =
+    o.useSamples &&
+    playPitched(ctx, dest, patch.instrument, midi, time, {
+      vel: o.vel ?? 0.9,
+      gain: o.gain ?? patch.gain,
+      dur: o.dur ?? patch.dur,
+      lowpass: patch.lp,
+      highpass: patch.hp,
+      reverb: o.reverb ?? patch.rev,
+      delay: o.delay ?? patch.dly,
+      delayTime: o.delayTime,
+    });
+  if (!ok) triggerChop(ctx, dest, time, 440 * Math.pow(2, (midi - 69) / 12), o.dur ?? patch.dur, o.vel ?? 0.9, patch.instrument);
+  return true;
+}
+
 /** Root-key helper: MIDI note for bass root (A = MIDI 45 at octave 0 before voice offset). */
 export function bassRootLabel(semis) {
   const r = BASS_ROOTS.find((x) => x.semitones === Number(semis));
@@ -1682,6 +1858,7 @@ export function scheduleArrangedStep(opts) {
     bassRootSemis = 0,
     bassOctave = 0,
     bassVoice = 'auto',
+    chopsVoice = 'auto',
     arrangement: arr,
     loopSteps,
     lickHits,
@@ -1723,29 +1900,17 @@ export function scheduleArrangedStep(opts) {
   const chopsEnabled = chopsOn == null ? !!drumsOn : !!chopsOn;
   const c = arr.chops[i];
   if (chopsEnabled && chopPat && chops && c) {
-    const dur = (chopPat.dur ?? 0.12) * (c.durMul || 1);
-    let played = false;
-    if (useSamples) {
-      for (const iv of c.ivs) {
-        const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
-        const ok = playPitched(ctx, chops, chopPat.instrument, midi, hitTime, {
-          vel: c.vel ?? 0.9,
-          gain: (chopPat.gain ?? 0.4) / Math.max(1, c.ivs.length * 0.72),
-          dur,
-          lowpass: chopPat.lp,
-          highpass: chopPat.hp,
-          reverb: chopPat.rev,
-          delay: chopPat.dly,
-          delayTime: stepSec ? stepSec * 3 : undefined,
-        });
-        if (ok) played = true;
-      }
-    }
-    if (!played) {
-      for (const iv of c.ivs) {
-        const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
-        triggerChop(ctx, chops, hitTime, 440 * Math.pow(2, (midi - 69) / 12), dur, c.vel ?? 0.9, chopPat.instrument);
-      }
+    const patch = resolveChopVoice(chopPat, chopsVoice);
+    const dur = patch.dur * (c.durMul || 1);
+    for (const iv of c.ivs) {
+      const midi = chopMidiFor(iv, bassRootSemis, patch.register);
+      playChopNote(ctx, chops, patch, midi, hitTime, {
+        useSamples,
+        vel: c.vel ?? 0.9,
+        gain: patch.gain / Math.max(1, c.ivs.length * 0.72),
+        dur,
+        delayTime: stepSec ? stepSec * 3 : undefined,
+      });
     }
   }
 
@@ -1766,6 +1931,10 @@ export function scheduleArrangedStep(opts) {
 
   if (lickHits && lickHits.length && chops) {
     for (const h of lickHits) {
+      if (isSynthKeys(h.instrument)) {
+        playKeysSynth(ctx, chops, h.instrument, h.midi, hitTime, { vel: h.vel, gain: 0.26, dur: h.durSec });
+        continue;
+      }
       const ok =
         useSamples &&
         playPitched(ctx, chops, h.instrument, h.midi, hitTime, {
