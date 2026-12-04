@@ -67,6 +67,8 @@ export const SCHEDULE_AHEAD_LITE = 0.2;
 const HARMONY_RERENDER_DEBOUNCE_MS = 400;
 /** Never compensate more than this much output latency on a take (s). */
 const MAX_LATENCY_COMP = 0.3;
+/** v0.5.5: pre-roll kept before beat 1 in click takes (Beat Sync wraps it as a pickup). */
+const CLICK_LEAD_SEC = 0.15;
 const PHRASE_MAX_SEC = 60;
 
 export class SketchpadEngine {
@@ -663,7 +665,7 @@ export class SketchpadEngine {
     const sr = t.sampleRate;
     const prevBpm = this.bpm;
     const prevBars = this.bars;
-    let samples = t.rawSamples;
+    let samples = t.playRaw;
     let info = { mode: 'off' };
     if (this.beatSync) {
       // Match Voice detects the tempo; once matched (nudge, bars, re-entry) we only fine-fit.
@@ -674,6 +676,9 @@ export class SketchpadEngine {
         bars: this.bars,
         nudgeMs: this.syncNudgeMs,
         fixedBars: opts.fixedBars || (opts.keepBars ? this.bars : undefined),
+        clickBpm: t.clickBpm || undefined,
+        clickBars: t.clickBars || undefined,
+        clickLeadSec: t.clickLead ? t.clickLead / sr : undefined,
       });
       if (!res.info.silent) res.info = { ...res.info, mode: this.syncMode };
       samples = res.samples;
@@ -1338,7 +1343,11 @@ export class SketchpadEngine {
     const syncThis = this.beatSync && leadTake;
     const trim = this.autoLoop && !syncThis ? Math.floor(this.loopSeconds() * this.ctx.sampleRate) : 0;
     const usedClick = this.countInBars > 0 || this.metronome || this.drumsOn;
-    const result = this.capture.stop(trim, this._takeOffsetSamples(this.capture));
+    // Click takes into Beat Sync keep up to 150 ms before beat 1, so a "one" sung a hair early
+    // keeps its attack (Beat Sync knows exactly where beat 1 is and wraps it as a pickup).
+    const takeOffset = this._takeOffsetSamples(this.capture);
+    const clickLead = syncThis && usedClick ? Math.min(takeOffset, Math.round(CLICK_LEAD_SEC * this.ctx.sampleRate)) : 0;
+    const result = this.capture.stop(trim, takeOffset - clickLead);
     this.recording = false;
     this.capture = null;
     this._recAlignTime = 0;
@@ -1351,7 +1360,9 @@ export class SketchpadEngine {
       // Auto-level the finished take so harmonizer / doubler analysis see a loud, even signal.
       if (this.micAutoLevel) peakNormalize(samples, AUTO_LEVEL_TARGET_DBFS);
       const track = this.tracks[this.armedIndex];
-      track.setRaw(samples);
+      // v0.5.5: remember the click this take was sung against. Beat Sync then keeps that
+      // tempo and grid instead of re-guessing it from the voice (which drifted on counts).
+      track.setRaw(samples, usedClick ? { bpm: this.bpm, bars: this.autoLoop ? this.bars : 0, lead: clickLead } : {});
       track.sampleRate = result.sampleRate;
       let synced = null;
       if (leadTake) {
@@ -1665,6 +1676,9 @@ export class SketchpadEngine {
         track.setSamples(this.ctx, t.samples, t.sampleRate || this.ctx.sampleRate);
         track.rawSamples = t.rawSamples && t.rawSamples.length ? t.rawSamples : t.samples;
         track.syncInfo = t.syncInfo || null;
+        track.clickBpm = Number(t.clickBpm) > 0 ? Number(t.clickBpm) : 0;
+        track.clickBars = Number(t.clickBars) > 0 ? Number(t.clickBars) : 0;
+        track.clickLead = Number(t.clickLead) > 0 ? Math.round(Number(t.clickLead)) : 0;
       } else {
         track.clear();
       }

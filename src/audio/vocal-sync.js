@@ -1,5 +1,5 @@
 /**
- * Vocal-to-tempo sync (v0.5.2, retuned for real voices in v0.5.4) — pure DSP, no Web Audio.
+ * Vocal-to-tempo sync (v0.5.2, retuned for real voices in v0.5.4, click-locked in v0.5.5) — pure DSP, no Web Audio.
  *
  * v0.5.4: onsets come from analyzeVoice() (vocal-band energy flux + pitch/voicing gate with
  * hysteresis), the voiced span ends at the last sung release (stop-button lag and room tone
@@ -20,7 +20,8 @@ export const MIN_SYNC_BPM = 70;
 export const MAX_SYNC_BPM = 145;
 export const MIN_STRETCH = 0.7;
 export const MAX_STRETCH = 1.4;
-export const PREROLL_MS = 15;
+export const CLICK_OFFSET_LIMIT = 0.12;
+const PREROLL_MS = 15;
 export const NUDGE_LIMIT_MS = 100;
 import { analyzeVoice } from './voice-analysis.js';
 
@@ -194,8 +195,12 @@ export function fitTempoGrid(onsets, opts = {}) {
   return { bpm: 60 / P, phase: phases[0] + t0, confidence: Math.max(0, Math.min(1, conf)), groupPhases, groupOf: raw.map((o) => o.g) };
 }
 
-/** Tag each onset with its phrase: a new phrase starts after ≥ 0.45 s of silence. */
-export function tagPhrases(analysis, minGapSec = 0.45) {
+/**
+ * Tag each onset with its phrase: a new phrase starts after ≥ PHRASE_GAP_SEC of silence.
+ * (v0.5.5: was 0.45 s, which split a plain "1, 2, 3, 4" count into one phrase per word.)
+ */
+export const PHRASE_GAP_SEC = 0.8;
+export function tagPhrases(analysis, minGapSec = PHRASE_GAP_SEC) {
   const { notes, onsets, hopSec } = analysis;
   const starts = [];
   let g = 0;
@@ -243,11 +248,21 @@ export function estimateTempo(x, sr, opts = {}) {
   const start = opts.start ?? (v.found ? v.voicedStart : 0);
   const end = opts.end ?? (v.found ? v.voicedEnd : x.length);
   const phraseSec = Math.max(0, (end - start) / sr);
-  if (v.found) tagPhrases(v);
-  const grid = v.found ? fitTempoGrid(v.onsets, { minBpm, maxBpm }) : null;
+  let grid = null;
+  if (v.found) {
+    tagPhrases(v);
+    // One shared grid first. Separate per-phrase phases are only used when they fit clearly
+    // better (a singer who paused off the beat) — on a steady count they just add freedom
+    // that bends the tempo estimate (v0.5.5).
+    const single = fitTempoGrid(v.onsets.map((o) => ({ ...o, group: 0 })), { minBpm, maxBpm });
+    const grouped = new Set(v.onsets.map((o) => o.group)).size > 1 ? fitTempoGrid(v.onsets, { minBpm, maxBpm }) : null;
+    grid = grouped && (!single || grouped.confidence > single.confidence + 0.1) ? grouped : single;
+  }
   if (!grid || grid.confidence < 0.2) {
-    const bpm = fitBpmToBars(phraseSec, 96, minBpm, maxBpm);
-    return { bpm, confidence: grid ? grid.confidence * 0.5 : 0, phraseSec, bars: nearestBars(phraseSec, bpm) };
+    // Not confident: estimate from the spacing between syllables, never from the phrase length
+    // divided into bars (v0.5.4 bug: N·4/phraseSec drifts whenever the take has a tail).
+    const bpm = v.found ? ioiTempo(v.onsets, minBpm, maxBpm) : 0;
+    return { bpm, confidence: grid ? grid.confidence * 0.5 : 0, phraseSec, bars: nearestBars(phraseSec, bpm || 96) };
   }
   return {
     bpm: Math.round(grid.bpm * 10) / 10,
@@ -257,6 +272,21 @@ export function estimateTempo(x, sr, opts = {}) {
     phase: grid.phase,
     grid,
   };
+}
+
+/** Median inter-onset interval, octave-folded into range. 0 if there is too little to go on. */
+export function ioiTempo(onsets, minBpm = MIN_SYNC_BPM, maxBpm = MAX_SYNC_BPM) {
+  const iois = [];
+  for (let i = 1; i < onsets.length; i++) {
+    const d = onsets[i].time - onsets[i - 1].time;
+    if (d > 0.12 && d < 1.5) iois.push(d);
+  }
+  if (iois.length < 3) return 0;
+  iois.sort((a, b) => a - b);
+  let bpm = 60 / iois[iois.length >> 1];
+  while (bpm > maxBpm) bpm /= 2;
+  while (bpm < minBpm) bpm *= 2;
+  return bpm;
 }
 
 function barSeconds(bpm) {
@@ -384,16 +414,25 @@ export function snapPhrases(raw, sr, analysis, grid) {
   const half = 30 / grid.bpm;
   const moves = [];
   const edits = [];
-  for (const [g, phase] of grid.groupPhases) {
-    if (!gaps.has(g)) continue;
+  // Every edit shifts all later audio, so each later phrase only needs the *remaining*
+  // correction. v0.5.4 applied each phrase's full offset on top of the earlier edits, so the
+  // corrections piled up phrase after phrase — the vocal slid late against the band.
+  let moved = 0; // seconds of shift already applied to everything after the last edit
+  const ordered = [...grid.groupPhases].filter(([g]) => gaps.has(g)).sort((a, b) => gaps.get(a[0])[0] - gaps.get(b[0])[0]);
+  for (const [g, phase] of ordered) {
     let d = (phase - grid.phase) % half;
     if (d > half / 2) d -= half;
     if (d < -half / 2) d += half;
+    // Desired total displacement of this phrase is −d; earlier edits already moved it by `moved`.
+    let need = (-d - moved) % half;
+    if (need > half / 2) need -= half;
+    if (need < -half / 2) need += half;
     const [gs, ge] = gaps.get(g);
-    if (Math.abs(d) < 0.004 || ge - gs < Math.abs(d) + 0.1) continue;
-    // d > 0: phrase is late → remove d seconds of silence; d < 0: pad |d| seconds.
-    edits.push({ at: Math.round(((gs + ge) / 2) * sr), n: Math.round(d * sr) });
-    moves.push(Math.round(-d * 1000));
+    if (Math.abs(need) < 0.004 || ge - gs < Math.abs(need) + 0.1) continue;
+    // need < 0: phrase is late → remove silence; need > 0: pad silence.
+    edits.push({ at: Math.round(((gs + ge) / 2) * sr), n: Math.round(-need * sr) });
+    moved += -Math.round(-need * sr) / sr;
+    moves.push(Math.round(need * 1000));
   }
   if (!edits.length) return null;
   edits.sort((a, b) => a.at - b.at);
@@ -420,6 +459,160 @@ export function snapPhrases(raw, sr, analysis, grid) {
     o += p.length;
   }
   return { samples: out, moves };
+}
+
+/**
+ * End of the sung content for bar fitting. A syllable that only starts in the last 0.3 s of the
+ * take was cut off by the stop button (or is the next bar's "one" bleeding in): it must not
+ * double the loop length — it is faded out at the loop end instead.
+ */
+function contentEnd(analysis, len, sr) {
+  const { notes, hopSec } = analysis;
+  if (!notes || !notes.length) return analysis.voicedEnd;
+  const cut = len / sr - 0.3;
+  let end = 0;
+  for (const n of notes) if (n.start * hopSec < cut) end = Math.max(end, Math.round(n.end * hopSec * sr));
+  return end > 0 ? Math.min(end, analysis.voicedEnd) : analysis.voicedEnd;
+}
+
+/** Fraction of an onset's 8th-grid residual (seconds, in (−half/2, half/2]). */
+function gridResidual(t, phase, half) {
+  let d = (t - phase) % half;
+  if (d > half / 2) d -= half;
+  if (d <= -half / 2) d += half;
+  return d;
+}
+
+/**
+ * Take recorded against the click (metronome, band or count-in): the capture already starts on
+ * beat 1 of the record frame and the tempo is known. Keep the click tempo exactly — no tempo
+ * detection, no phrase snapping, no pickup reinterpretation — and only remove one constant
+ * offset (mic/latency or the singer sitting a hair behind). Returns null when the voice clearly
+ * did not follow the click (count-in only, then the singer drifted): the free path handles it.
+ */
+function clickSync(raw, sr, analysis, onset, opts, mode, nudgeMs) {
+  const clickBpm = opts.clickBpm;
+  const bpmIn = opts.bpm || clickBpm;
+  // Beat 1 of the record frame sits `lead` seconds into the take (a short pre-roll is kept so a
+  // "one" sung a hair early keeps its attack; it wraps to the loop end as a pickup).
+  const lead = Math.max(0, Number(opts.clickLeadSec) || 0);
+  const P = 60 / clickBpm;
+  const half = P / 2;
+  const strong = analysis.onsets.filter((o) => o.w >= 0.25);
+  const pts = strong.length >= 3 ? strong : analysis.onsets;
+  // Verify the take actually follows the click.
+  const free = pts.length >= 4 ? fitTempoGrid(pts.map((o) => ({ ...o, group: 0 }))) : null;
+  if (free && free.confidence >= 0.35) {
+    let r = free.bpm / clickBpm;
+    while (r > Math.SQRT2) r /= 2;
+    while (r < Math.SQRT1_2) r *= 2;
+    if (Math.abs(r - 1) > 0.04) return null;
+  }
+  // One global offset: weighted median of the residuals against the click's 8th grid.
+  let offset = 0;
+  if (pts.length) {
+    const rs = pts.map((o) => ({ d: gridResidual(o.time, lead, half), q: gridResidual(o.time, lead, P), w: o.w })).sort((a, b) => a.d - b.d);
+    const wt = rs.reduce((a, q) => a + q.w, 0);
+    let acc = 0;
+    for (const q of rs) {
+      acc += q.w;
+      if (acc >= wt / 2) {
+        offset = q.d;
+        break;
+      }
+    }
+    offset = Math.max(-CLICK_OFFSET_LIMIT, Math.min(CLICK_OFFSET_LIMIT, offset));
+    const within = rs.filter((q) => Math.abs(q.d - offset) < 0.06).reduce((a, q) => a + q.w, 0);
+    if (pts.length >= 4 && within < 0.5 * wt) return null;
+    // Words that sit on the click's off-beats (half a beat away) did not follow the click.
+    const onBeat = rs.filter((q) => Math.abs(q.q - offset) < 0.06).reduce((a, q) => a + q.w, 0);
+    if (pts.length >= 4 && onBeat < within - onBeat) return null;
+  }
+
+  let ratio;
+  let bpm;
+  if (mode === 'voice') {
+    bpm = clickBpm;
+    ratio = 1;
+  } else {
+    bpm = bpmIn;
+    let r = clickBpm / bpmIn;
+    while (r > Math.SQRT2) r /= 2;
+    while (r < Math.SQRT1_2) r *= 2;
+    ratio = clampRatio(r);
+  }
+  // Bars: the record frame, re-expressed at the output tempo (half/double-time folds).
+  // Phrase take (no fixed frame): the smallest bar count that holds the sung content.
+  const sungSec = contentEnd(analysis, raw.length, sr) / sr - lead - offset;
+  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * 4 * P >= sungSec - 0.3 * P) || 8;
+  let bars = opts.fixedBars;
+  if (!bars) {
+    const want = (frameBars * ratio * bpm) / clickBpm;
+    bars = BAR_CHOICES.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), BAR_CHOICES[0]);
+  }
+  const loopLen = Math.round(bars * barSeconds(bpm) * sr);
+  const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(raw, sr, Math.round(raw.length * ratio)) : Float32Array.from(raw);
+  const shift = Math.round((nudgeMs / 1000 - (lead + offset) * ratio) * sr);
+  const out = placeLoop(body, loopLen, shift, sr, false);
+  return {
+    samples: out,
+    bpm,
+    bars,
+    info: {
+      mode,
+      clickLocked: true,
+      clickBpm,
+      attackSample: onset.attackSample,
+      downbeatSample: 0,
+      trimMs: 0,
+      offsetMs: Math.round(offset * 1000),
+      pickupMs: 0,
+      detectedBpm: clickBpm,
+      detectedBpmExact: free ? Math.round(free.bpm * 100) / 100 : clickBpm,
+      confidence: free ? Math.round(free.confidence * 100) / 100 : 1,
+      ratio: Math.round(ratio * 1000) / 1000,
+      nudgeMs,
+      bars,
+      bpm,
+      phraseSec: Math.round((raw.length / sr) * 100) / 100,
+      phrasesSnapped: 0,
+    },
+  };
+}
+
+/**
+ * Lay `body` into a loop of loopLen samples starting at `shift`. Audio before 0 wraps to the
+ * loop end (pickups); audio past the loop end is cut with a short fade. Optional fade-in.
+ */
+function placeLoop(body, loopLen, shift, sr, fadeHead = true) {
+  if (fadeHead) {
+    const fadeIn = Math.min(body.length, Math.round((sr * PREROLL_MS) / 1000));
+    for (let i = 0; i < fadeIn; i++) body[i] *= i / fadeIn;
+  }
+  const fadeOut = Math.min(body.length, Math.round(sr * 0.04));
+  for (let i = 0; i < fadeOut; i++) body[body.length - 1 - i] *= i / fadeOut;
+  const out = new Float32Array(loopLen);
+  let truncated = false;
+  let lastIdx = loopLen;
+  for (let j = 0; j < body.length; j++) {
+    const idx = j + shift;
+    if (idx < 0) continue;
+    if (idx >= loopLen) {
+      truncated = true;
+      break;
+    }
+    out[idx] = body[j];
+    lastIdx = idx;
+  }
+  if (truncated) {
+    const f = Math.min(lastIdx + 1, Math.round(sr * 0.02));
+    for (let i = 0; i < f; i++) out[lastIdx - i] *= i / f;
+  }
+  for (let j = 0; j < body.length && j + shift < 0; j++) {
+    const idx = j + shift + loopLen;
+    if (idx >= 0 && idx < loopLen) out[idx] += body[j];
+  }
+  return out;
 }
 
 /**
@@ -452,6 +645,12 @@ export function syncTake(raw, sr, opts) {
       info: { mode, trimMs: 0, detectedBpm: 0, ratio: 1, nudgeMs, confidence: 0, silent: true },
     };
   }
+  if (opts.clickBpm > 0) {
+    const locked = clickSync(raw, sr, analysis, onset, opts, mode, nudgeMs);
+    if (locked) return locked;
+    // The voice did not follow the click: analyse it freely, but keep the record frame's bars.
+    if (opts.clickBars && !opts.fixedBars) opts = { ...opts, fixedBars: opts.clickBars };
+  }
   const end = Math.max(onset.attackSample + 1, detectLastOffset(raw, sr, { analysis }));
   const tempo = estimateTempo(raw, sr, { analysis, start: onset.attackSample, end });
   const confident = !!tempo.grid;
@@ -463,12 +662,15 @@ export function syncTake(raw, sr, opts) {
   }
   // Beat 1 = first strong downbeat on the sung grid (pickups play before it, wrapped).
   const downbeatSec = confident ? chooseDownbeat(analysis.onsets, tempo.grid) : onset.attackSample / sr;
-  const downbeat = Math.max(onset.onsetSample, Math.min(end - 1, Math.round(downbeatSec * sr)));
+  // Beat 1 may sit a little before the first audible onset (a word cut at the capture start or a
+  // late first syllable): keep the grid point and pad, rather than dragging the grid onto the
+  // late syllable (v0.5.4 clamped it, which shifted every later beat early).
+  const downbeat = Math.max(onset.onsetSample - Math.round(0.25 * sr), Math.min(end - 1, Math.round(downbeatSec * sr)));
   const pickupSec = Math.max(0, (downbeat - onset.onsetSample) / sr);
   const phraseSec = (end - onset.onsetSample) / sr;
   // What must fit in the loop: the sung part after beat 1 (to the last clean release) plus the
   // pickup that wraps in front of it. Release tails may overlap the pickup a little.
-  const afterDownSec = Math.max(0, (analysis.voicedEnd - downbeat) / sr);
+  const afterDownSec = Math.max(0, (contentEnd(analysis, raw.length, sr) - downbeat) / sr);
   const aligned = raw.subarray(onset.onsetSample, end);
   const fits = (b, beatSec, r) => b * 4 * beatSec >= (afterDownSec + pickupSec) * r - 0.3 * beatSec;
 
@@ -476,7 +678,8 @@ export function syncTake(raw, sr, opts) {
   let bars;
   let ratio;
   if (mode === 'voice') {
-    const detected = confident ? tempo.grid.bpm : fitBpmToBars(phraseSec, 96, MIN_SYNC_BPM, MAX_SYNC_BPM);
+    // Not confident: syllable spacing, else keep the groove tempo — never phrase length ÷ bars.
+    const detected = confident ? tempo.grid.bpm : tempo.bpm || bpmIn;
     bpm = Math.max(MIN_SYNC_BPM, Math.min(MAX_SYNC_BPM, Math.round(detected)));
     // The groove runs at a whole BPM: nudge the vocal by the tiny difference so it never drifts.
     ratio = detected / bpm;
@@ -488,7 +691,8 @@ export function syncTake(raw, sr, opts) {
     // Octave-fold so we never time-stretch by ~2× (half/double-time feel).
     while (r > Math.SQRT2) r /= 2;
     while (r < Math.SQRT1_2) r *= 2;
-    if (!confident) r = chooseBars(phraseSec, bpmIn).ratio;
+    // Not confident: no stretch at all (v0.5.4 stretched the phrase span to fill whole bars,
+    // which slowed a take with a tail and slid every later beat late).
     ratio = clampRatio(r);
     if (opts.fixedBars) bars = opts.fixedBars;
     else bars = BAR_CHOICES.find((b) => fits(b, 60 / bpmIn, ratio)) || 8;
@@ -498,37 +702,11 @@ export function syncTake(raw, sr, opts) {
   const stretchedLen = Math.round(aligned.length * ratio);
   const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(aligned, sr, stretchedLen) : Float32Array.from(aligned);
 
-  // Fade in across the pre-roll and out across the release so the cuts never click.
-  const fadeIn = Math.min(body.length, Math.round((sr * PREROLL_MS) / 1000));
-  for (let i = 0; i < fadeIn; i++) body[i] *= i / fadeIn;
-  const fadeOut = Math.min(body.length, Math.round(sr * 0.04));
-  for (let i = 0; i < fadeOut; i++) body[body.length - 1 - i] *= i / fadeOut;
-
   // Place the downbeat on beat 1: pre-roll, pickup notes (and any negative nudge) wrap to
   // the very end of the loop, where they play as a pickup into the next downbeat.
-  const out = new Float32Array(loopLen);
   const preSamples = Math.round((downbeat - onset.onsetSample) * ratio);
   const shift = Math.round((nudgeMs / 1000) * sr) - preSamples;
-  let truncated = false;
-  let lastIdx = loopLen;
-  for (let j = 0; j < body.length; j++) {
-    const idx = j + shift;
-    if (idx < 0) continue;
-    if (idx >= loopLen) {
-      truncated = true;
-      break;
-    }
-    out[idx] = body[j];
-    lastIdx = idx;
-  }
-  if (truncated) {
-    const f = Math.min(lastIdx + 1, Math.round(sr * 0.02));
-    for (let i = 0; i < f; i++) out[lastIdx - i] *= i / f;
-  }
-  for (let j = 0; j < body.length && j + shift < 0; j++) {
-    const idx = j + shift + loopLen;
-    if (idx >= 0 && idx < loopLen) out[idx] += body[j];
-  }
+  const out = placeLoop(body, loopLen, shift, sr, true);
 
   return {
     samples: out,
@@ -557,6 +735,13 @@ export function syncTake(raw, sr, opts) {
 export function syncReadout(info) {
   if (!info || info.mode === 'off') return 'Raw take — sync is off';
   if (info.silent) return 'No clear vocal found — kept raw take';
+  if (info.clickLocked) {
+    const p = ['Locked to your click · ' + info.clickBpm + ' BPM'];
+    if (Math.abs(info.offsetMs || 0) >= 5) p.push('mic offset ' + (info.offsetMs > 0 ? '−' : '+') + Math.abs(info.offsetMs) + 'ms');
+    if (Math.abs(info.ratio - 1) > 0.005) p.push('stretch ' + info.ratio.toFixed(2) + '×');
+    if (info.nudgeMs) p.push('nudge ' + (info.nudgeMs > 0 ? '+' : '') + info.nudgeMs + 'ms');
+    return p.join(' · ');
+  }
   const parts = ['Trimmed ' + info.trimMs + 'ms lead-in', 'Detected ' + info.detectedBpm + ' BPM'];
   if (info.mode === 'lock' && Math.abs(info.ratio - 1) > 0.005) parts.push('stretch ' + info.ratio.toFixed(2) + '×');
   if (info.nudgeMs) parts.push('nudge ' + (info.nudgeMs > 0 ? '+' : '') + info.nudgeMs + 'ms');

@@ -22,6 +22,12 @@ export class VocalTrack {
     this.rawSamples = null;
     /** Last Beat Sync result info (null = raw take in use). */
     this.syncInfo = null;
+    /** v0.5.5: tempo of the click/groove the take was sung against (0 = sung freely). */
+    this.clickBpm = 0;
+    /** v0.5.5: bars in the record frame when the click was running (0 = phrase take). */
+    this.clickBars = 0;
+    /** v0.5.5: samples of pre-roll kept before beat 1 in a click take's raw capture. */
+    this.clickLead = 0;
   }
 
   get hasRaw() {
@@ -33,9 +39,18 @@ export class VocalTrack {
    * this raw take or the beat-synced version.
    * @param {Float32Array} samples
    */
-  setRaw(samples) {
+  setRaw(samples, click = {}) {
     this.rawSamples = samples;
     this.syncInfo = null;
+    this.clickBpm = Number(click.bpm) > 0 ? Number(click.bpm) : 0;
+    this.clickBars = Number(click.bars) > 0 ? Number(click.bars) : 0;
+    this.clickLead = Number(click.lead) > 0 ? Math.round(Number(click.lead)) : 0;
+  }
+
+  /** The take as heard with Beat Sync off: beat 1 at sample 0. */
+  get playRaw() {
+    if (!this.rawSamples) return this.rawSamples;
+    return this.clickLead ? this.rawSamples.subarray(Math.min(this.clickLead, this.rawSamples.length)) : this.rawSamples;
   }
 
   get hasAudio() {
@@ -69,6 +84,9 @@ export class VocalTrack {
     this.samples = null;
     this.rawSamples = null;
     this.syncInfo = null;
+    this.clickBpm = 0;
+    this.clickBars = 0;
+    this.clickLead = 0;
     this.buffer = null;
     this.sampleRate = 44100;
     this.revision += 1;
@@ -86,6 +104,9 @@ export class VocalTrack {
       samples: this.samples,
       rawSamples: this.rawSamples && this.rawSamples !== this.samples ? this.rawSamples : null,
       syncInfo: this.syncInfo,
+      clickBpm: this.clickBpm || 0,
+      clickBars: this.clickBars || 0,
+      clickLead: this.clickLead || 0,
     };
   }
 }

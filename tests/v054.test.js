@@ -318,7 +318,7 @@ test('Stage 2 has Voice Key Sync under Beat Sync; Key picker stays', () => {
   assert.ok(html.indexOf('id="mz-sync"') < html.indexOf('id="mz-keysync"'));
   assert.match(html, /<strong>Voice Key Sync<\/strong>/);
   assert.match(html, /id="mz-key"/);
-  assert.match(html, /MrZesty v0\.5\.4/);
+  assert.match(html, /MrZesty v0\.5\.[45]/);
   // Chops & Keys voice pills mirror the Bass voice picker.
   for (const v of CHOP_VOICE_IDS) assert.match(html, new RegExp(`data-chop-voice="${v}"`));
   assert.match(html, /data-bass-voice="auto"/);

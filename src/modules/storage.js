@@ -65,6 +65,9 @@ export async function saveIdea(idea) {
       samples: samplesToBlob(t.samples),
       rawSamples: samplesToBlob(t.rawSamples),
       syncInfo: t.syncInfo || null,
+      clickBpm: t.clickBpm || 0,
+      clickBars: t.clickBars || 0,
+      clickLead: t.clickLead || 0,
     })),
   };
 
@@ -126,6 +129,9 @@ export async function loadIdea(id) {
       samples: await blobToSamples(t.samples),
       rawSamples: await blobToSamples(t.rawSamples || null),
       syncInfo: t.syncInfo || null,
+      clickBpm: t.clickBpm || 0,
+      clickBars: t.clickBars || 0,
+      clickLead: t.clickLead || 0,
     });
   }
 
