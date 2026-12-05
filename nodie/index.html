@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Nodie · Your rifle's sweet-spot speed</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>" />
+<style>
+  :root {
+    --bg: #0b0b0c; --card: #161618; --card2: #1d1d20; --line: #2a2a2e;
+    --ink: #f4f4f5; --muted: #a1a1aa; --accent: #7aa2ff; --accent-ink: #0b0b0c;
+    --good: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.5px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 40px; }
+  .paw { width: 38px; height: 38px; color: var(--accent); flex: none; }
+  .tagline { font-size: 21px; font-weight: 600; margin: 0 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 32px; font-size: 19px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px; margin-bottom: 20px; }
+  .step { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; font-size: 21px; font-weight: 650; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 17px; font-weight: 800; flex: none; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .help { display: block; color: var(--muted); font-size: 15px; font-weight: 400; margin-top: 2px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; font: inherit; color: var(--ink); background: var(--card2); border: 1px solid #3a3a40; border-radius: 12px; padding: 13px 14px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(122,162,255,.25); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 16px; }
+  .drop { display: block; border: 2px dashed #3f3f46; border-radius: 16px; padding: 34px 20px; text-align: center; cursor: pointer; transition: .15s; background: var(--card2); margin: 0; font-weight: 400; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #1a1f2c; }
+  .drop .big { font-size: 20px; font-weight: 650; }
+  .drop .fname { color: var(--accent); margin-top: 8px; font-weight: 600; }
+  .drop input { display: none; }
+  .seg { display: flex; background: var(--card2); border: 1px solid #3a3a40; border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg label { flex: 1; margin: 0; text-align: center; padding: 10px; border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--muted); }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { font: inherit; font-size: 15px; background: transparent; color: var(--muted); border: 1px solid #3a3a40; border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+  .chip:hover { color: var(--ink); border-color: var(--accent); }
+  details.more { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--accent); list-style: none; padding: 6px 0; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "＋ "; }
+  details[open] > summary::before { content: "－ "; }
+  .sub { color: var(--muted); font-size: 15px; margin-top: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .go { display: block; width: 100%; font: inherit; font-size: 20px; font-weight: 700; padding: 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-ink); cursor: pointer; margin: 8px 0 12px; }
+  .go:hover { filter: brightness(1.08); }
+  .go:disabled { opacity: .6; cursor: wait; }
+  .samples { text-align: center; color: var(--muted); font-size: 15px; }
+  .samples button { font: inherit; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; text-decoration: underline; }
+  .err { display: none; background: #2a1414; border: 1px solid #7f1d1d; color: #fecaca; border-radius: 14px; padding: 14px 18px; margin: 12px 0; }
+  #results { display: none; margin-top: 44px; }
+  .rtitle { font-size: 28px; margin: 0 0 4px; }
+  .rsub { color: var(--muted); margin: 0 0 20px; font-size: 16px; }
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .picks.three { grid-template-columns: 1fr 1fr 1fr; }
+  .picks.three .pick .speed { font-size: 42px; }
+  .pick.fuel { border-color: #c2410c; }
+  .pick .warn-box { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(251,146,60,.12); color: #fdba74; font-size: 14px; }
+  .pick { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+  .pick .kind { font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .7px; }
+  .pick .speed { font-size: 52px; font-weight: 750; line-height: 1.05; margin: 10px 0 2px; letter-spacing: -1px; }
+  .pick .speed small { font-size: 20px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+  .pick .at { color: var(--muted); font-size: 15px; }
+  .pick .line { margin-top: 14px; font-size: 16px; }
+  .pick .charge { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 16px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-size: 15px; font-weight: 650; margin-top: 12px; }
+  .pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .pill.good { color: var(--good); background: rgba(74,222,128,.1); }
+  .pill.warn { color: var(--warn); background: rgba(251,191,36,.1); }
+  .pill.bad { color: var(--bad); background: rgba(248,113,113,.1); }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 8px; }
+  .sdnote { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .stat .l { color: var(--muted); font-size: 14px; }
+  .stat .v { font-size: 22px; font-weight: 700; }
+  .badge { display: inline-block; font-size: 14px; padding: 4px 12px; border-radius: 999px; background: rgba(122,162,255,.14); color: var(--accent); font-weight: 600; }
+  h3 { font-size: 21px; margin: 0 0 6px; }
+  .note { color: var(--muted); font-size: 15px; margin: 0 0 14px; }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 92px; align-items: center; gap: 12px; font-size: 16px; }
+  .bar .track { height: 26px; background: var(--card2); border-radius: 8px; position: relative; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 8px; }
+  .bar .fps { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .bar.off { opacity: .45; }
+  .bar.off .name { text-decoration: line-through; }
+  .bar .tag { position: absolute; left: 10px; top: 2px; font-size: 13px; font-weight: 700; color: #0b0b0c; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 16px; }
+  .tbl th { text-align: left; color: var(--muted); font-weight: 600; font-size: 14px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .scroll { overflow-x: auto; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 20px; }
+  .btn2 { font: inherit; font-size: 16px; padding: 10px 16px; border-radius: 12px; border: 1px solid #3a3a40; background: var(--card); color: var(--ink); cursor: pointer; }
+  .btn2:hover { border-color: var(--accent); }
+  .warnings { border-color: #3b3320; }
+  .warnings h3 { margin-bottom: 14px; }
+  .wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .wlist li { padding: 12px 14px; border-radius: 12px; background: var(--card2); font-size: 16px; border-left: 4px solid var(--muted); }
+  .wlist li.bad { border-left-color: var(--bad); }
+  .wlist li.warn { border-left-color: var(--warn); }
+  .wlist li.info { border-left-color: var(--accent); }
+  .wlist b { display: block; margin-bottom: 2px; }
+  .disclaimer { margin-top: 16px; padding: 16px; border-radius: 12px; background: #1f1a10; color: #fde68a; font-size: 16px; }
+  .chartbox { overflow-x: auto; }
+  .chartbox svg { display: block; width: 100%; min-width: 560px; height: auto; border-radius: 12px; }
+  .chartbox + .chartbox { margin-top: 18px; }
+  .tbl td.rt, .tbl th.rt { text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl tr.sub td { color: var(--muted); }
+  .dim { opacity: .55; }
+  .tip { border-bottom: 1px dotted var(--muted); cursor: help; }
+  .muted { color: var(--muted); }
+  @media (max-width: 640px) {
+    .wrap { padding: 26px 16px 60px; }
+    h1 { font-size: 28px; }
+    .card { padding: 20px; border-radius: 18px; }
+    .row, .row3, .picks, .picks.three { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .tbl.fixed td, .tbl.fixed th { padding: 8px 6px; }
+    .pick .speed { font-size: 46px; }
+    .bar { grid-template-columns: 82px 1fr 74px; font-size: 15px; }
+  }
+  @media print {
+    body { background: #fff; color: #000; font-size: 13px; }
+    .card, .pick, .stat { background: #fff; border: 1px solid #999; }
+    #form, .actions, .samples { display: none !important; }
+    .muted, .note, .pick .at, .stat .l { color: #333; }
+    .chartbox svg { filter: invert(1) hue-rotate(180deg); }
+    .sdnote { color: #333; }
+  }
+  .ta { position: relative; }
+  .ta-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 6px; list-style: none;
+    background: var(--card2); border: 1px solid #3a3a40; border-radius: 12px; max-height: min(55vh, 380px); overflow-y: auto;
+    box-shadow: 0 12px 32px rgba(0,0,0,.45); -webkit-overflow-scrolling: touch; }
+  .ta-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 12px; min-height: 44px;
+    border-radius: 9px; cursor: pointer; font-size: 17px; }
+  .ta-list li.on, .ta-list li:hover { background: #262a36; }
+  .ta-list .alias { color: var(--muted); font-size: 14px; }
+  .ta-list .tag { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; }
+  .tag.cal { color: var(--good); background: rgba(74,222,128,.1); } .tag.full { color: var(--accent); background: rgba(122,162,255,.12); }
+  .tag.basic, .tag.custom { color: var(--muted); background: rgba(161,161,170,.12); }
+  .ta-list li.empty { color: var(--muted); cursor: default; }
+  .cart-status { margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .cart-status b { color: var(--ink); font-weight: 600; }
+  .cart-legal { margin: 10px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .basic-note { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--muted); font-size: 16px; }
+  .legal { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
+  .legal a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="brand"><svg class="paw" viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><ellipse cx="32" cy="43" rx="14" ry="12"/><ellipse cx="14" cy="27" rx="6" ry="8" transform="rotate(-20 14 27)"/><ellipse cx="25" cy="15" rx="6" ry="8.5"/><ellipse cx="39" cy="15" rx="6" ry="8.5"/><ellipse cx="50" cy="27" rx="6" ry="8" transform="rotate(20 50 27)"/></g></svg>Nodie</h1>
+  <p class="tagline">Nodie sniffs out your rifle's sweet-spot speed.</p>
+  <p class="lead">Drop in your chronograph file, tell us the basics, and Nodie will show up to three speeds, all taken from what you actually fired: a Daily Driver, a Sports Car, and a Top Fuel only when your data and the pressure limit allow it.</p>
+
+  <form id="form" onsubmit="submitForm(event)">
+    <input type="hidden" id="sample_preset" name="sample_preset" value="" />
+
+    <div class="card">
+      <div class="step"><span class="num">1</span>Add your chronograph file</div>
+      <label class="drop" id="drop" for="chrono_file">
+        <div class="big">Drop your file here, or tap to choose</div>
+        <div class="muted" style="font-size:15px">Garmin Xero <b>.fit</b> or a chronograph <b>.csv</b></div>
+        <div class="fname" id="fname"></div>
+        <input type="file" id="chrono_file" name="chrono_file" accept=".fit,.csv,.txt" />
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">2</span>The basics</div>
+      <div class="row">
+        <div>
+          <label for="cartridge_q">Cartridge <span class="help">Type to search, e.g. 6.5 PRC, 300 WM, 6 BR.</span></label>
+          <div class="ta" id="cartTA">
+            <input type="text" id="cartridge_q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cartList" placeholder="Start typing a cartridge…" />
+            <input type="hidden" id="cartridge" name="cartridge" />
+            <ul id="cartList" class="ta-list" role="listbox" hidden></ul>
+          </div>
+          <div class="cart-status" id="cartStatus"></div>
+          <p class="cart-legal">Reference only, not load data. Max pressures are industry limits, not targets. Always use published load manuals and work up safely.</p>
+        </div>
+        <div>
+          <label for="bullet_weight_gr">Bullet weight (grains)</label>
+          <input type="number" id="bullet_weight_gr" name="bullet_weight_gr" step="0.5" min="20" max="400" required />
+        </div>
+      </div>
+      <div class="chips" id="bulletPills"></div>
+
+      <label>What did you shoot?</label>
+      <div class="seg">
+        <label><input type="radio" name="ammo_type" value="factory" checked onchange="toggleAmmoMode()" />Factory ammo</label>
+        <label><input type="radio" name="ammo_type" value="handload" onchange="toggleAmmoMode()" />My handloads</label>
+      </div>
+
+      <div id="factoryFields">
+        <label for="factory_label">Ammo brand / box name <span class="help">Optional — just for your records.</span></label>
+        <input type="text" id="factory_label" name="factory_label" placeholder="e.g. Hornady Outfitter 160 gr CX" />
+      </div>
+
+      <div id="handloadFields" style="display:none">
+        <label for="powder_name">Powder</label>
+        <input type="text" id="powder_name" name="powder_name" placeholder="e.g. Vihtavuori N150" />
+        <label for="charges_text">Powder charges, in the order you shot them
+          <span class="help">One per shot, separated by commas. Or fill in start + step below for a ladder (each shot a little more powder).</span></label>
+        <input type="text" id="charges_text" name="charges_text" placeholder="e.g. 38.0, 38.2, 38.4, 38.6" />
+        <div class="row">
+          <div><label for="start_charge_gr">Ladder start (gr)</label><input type="number" id="start_charge_gr" name="start_charge_gr" step="0.1" placeholder="38.0" /></div>
+          <div><label for="step_charge_gr">Step each shot (gr)</label><input type="number" id="step_charge_gr" name="step_charge_gr" step="0.05" placeholder="0.2" /></div>
+        </div>
+      </div>
+
+      <label for="where_when">Where &amp; when you shot <span class="help">Optional. We look up the air temperature for you (free weather records).</span></label>
+      <input type="text" id="where_when" name="where_when" placeholder="2pm in Langley, WA on 10/1/2026" />
+      <div id="wxResult" class="help" style="margin-top:6px"></div>
+
+      <details class="more" id="moreDetails">
+        <summary>More details (optional, makes results more accurate)</summary>
+
+        <div class="sub">Rifle</div>
+        <div class="row">
+          <div>
+            <label for="barrel_length_in">Barrel length (inches) <span class="help">Muzzle to bolt face.</span></label>
+            <input type="number" id="barrel_length_in" name="barrel_length_in" step="0.25" min="6" max="36" value="24" />
+          </div>
+          <div>
+            <label for="barrel_contour">Barrel thickness <span class="help">Thicker barrels vibrate a bit differently.</span></label>
+            <select id="barrel_contour" name="barrel_contour"><option value="">Not sure (medium)</option><option value="light">Light hunting barrel</option><option value="medium">Medium / sporter</option><option value="heavy">Heavy varmint / bull</option></select>
+          </div>
+        </div>
+        <div class="row">
+          <div><label for="rifle_name">Rifle name <span class="help">Just for your range file.</span></label><input type="text" id="rifle_name" name="rifle_name" placeholder="e.g. T/C LRR 24&quot;" /></div>
+          <div><label for="twist_rate">Twist rate <span class="help">Just for your range file.</span></label><input type="text" id="twist_rate" name="twist_rate" placeholder="e.g. 1:8" /></div>
+        </div>
+
+        <div class="sub">Weather</div>
+        <div class="row">
+          <div><label for="session_temp_f">Temperature when you shot (°F) <span class="help">Overrides the weather lookup.</span></label><input type="number" id="session_temp_f" name="session_temp_f" step="1" /></div>
+          <div><label for="shoot_temp_f">Temperature you'll hunt/shoot in (°F) <span class="help">Powder runs faster when warm. Blank = same day.</span></label><input type="number" id="shoot_temp_f" name="shoot_temp_f" step="1" /></div>
+        </div>
+        <label for="temp_coef_fps_per_f">Powder temperature change (fps per °F) <span class="help">From the powder maker if known. We assume 1.5 if blank.</span></label>
+        <input type="number" id="temp_coef_fps_per_f" name="temp_coef_fps_per_f" step="0.1" />
+
+        <div class="sub">Brass &amp; cartridge</div>
+        <div class="row">
+          <div><label for="case_h2o_override_gr">Fired case water capacity (gr of water) <span class="help">Fill a fired case with water and weigh it. Sharpens the pressure guess.</span></label><input type="number" id="case_h2o_override_gr" name="case_h2o_override_gr" step="0.01" /></div>
+          <div><label for="coal_in">Overall cartridge length, COAL (inches) <span class="help">Base to bullet tip of a loaded round.</span></label><input type="number" id="coal_in" name="coal_in" step="0.001" /></div>
+        </div>
+
+        <div class="sub">Load details &amp; notes <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">(saved to your range file)</span></div>
+        <div class="row">
+          <div><label for="bullet_name">Bullet make &amp; model</label><input type="text" id="bullet_name" name="bullet_name" placeholder="e.g. Sierra 144 MatchKing" /></div>
+          <div><label for="brass">Brass</label><input type="text" id="brass" name="brass" placeholder="e.g. Lapua, 2x fired" /></div>
+        </div>
+        <div class="row">
+          <div><label for="primer">Primer</label><input type="text" id="primer" name="primer" placeholder="e.g. CCI BR-2" /></div>
+          <div><label for="cbto_in">CBTO (inches) <span class="help">Case base to bullet ogive.</span></label><input type="number" id="cbto_in" name="cbto_in" step="0.001" /></div>
+        </div>
+        <label for="seating_depth">Seating depth <span class="help">Jump or jam, however you track it. e.g. 0.020 off the lands</span></label>
+        <input type="text" id="seating_depth" name="seating_depth" placeholder="e.g. 0.020 off lands" />
+        <label for="notes">Notes <span class="help">Wind, mirage, fouling, anything you want filed with this session.</span></label>
+        <textarea id="notes" name="notes" rows="2" placeholder="e.g. Switchy 5 mph wind, barrel cold-bore shot first"></textarea>
+
+        <div class="sub">Pressure limits</div>
+        <div class="row3">
+          <div><label for="max_psi">Max pressure (PSI) <span class="help">Blank = industry max.</span></label><input type="number" id="max_psi" name="max_psi" step="500" /></div>
+          <div><label>Everyday range (% of max)</label><div class="row" style="gap:0 8px"><input type="number" name="daily_lo_pct" placeholder="85" /><input type="number" name="daily_hi_pct" placeholder="90" /></div></div>
+          <div><label for="hunting_max_pct">Sports Car cap (% of max)</label><input type="number" id="hunting_max_pct" name="hunting_max_pct" placeholder="95" /></div>
+        </div>
+        <label for="book_max_charge_gr">Book max charge (gr) <span class="help">Optional. The top charge in your published load data for this powder and bullet. Top Fuel is never shown above it. Leave blank and Nodie will remind you to check your book.</span></label>
+        <input type="number" id="book_max_charge_gr" name="book_max_charge_gr" step="0.1" placeholder="e.g. 67.5" style="max-width:220px" />
+
+        <div class="sub">Several ladders in one file</div>
+        <p class="note" style="margin-top:6px">Only if you took turns between different bullets in one session (round-robin).</p>
+        <label for="multi_ladders">One ladder per line <span class="help">name, bullet gr, start charge, step, shots — optionally slowest &amp; fastest speed seen</span></label>
+        <textarea id="multi_ladders" name="multi_ladders" rows="4" placeholder="140 MK, 140, 38.0, 0.2, 12&#10;144 MK, 144, 37.2, 0.2, 12, 2670.1, 2776.5"></textarea>
+        <div class="row">
+          <div><label for="multi_order">Order each round</label><select id="multi_order" name="multi_order"><option value="serpentine">Forward or reversed (auto)</option><option value="fixed">Always the same order</option><option value="any">Any order (auto)</option></select></div>
+          <div><label for="sighter_fps">Warm-up / sighter shots to skip <span class="help">Their speeds, comma separated.</span></label><input type="text" id="sighter_fps" name="sighter_fps" placeholder="2687.9, 2697.5" /></div>
+        </div>
+        <label for="multi_overrides">Fix a shot's ladder <span class="help">shot#=ladder#, or shot#=x to drop it. e.g. 45=3, 47=x</span></label>
+        <input type="text" id="multi_overrides" name="multi_overrides" placeholder="45=3, 47=x" />
+      </details>
+    </div>
+
+    <button type="submit" class="go" id="goBtn">Find my sweet spots</button>
+    <div class="samples">No file handy? Try an example:
+      <button type="button" onclick="runPreset('roundrobin_65cm_4ladder')">6.5 CM, 4 ladders</button>·
+      <button type="button" onclick="runPreset('ladder_7prc_195eol_n565')">7 PRC ladder</button>·
+      <button type="button" onclick="runPreset('factory_7prc_160cx')">7 PRC factory</button>·
+      <button type="button" onclick="runPreset('csv_308_ladder')">.308 CSV</button>
+    </div>
+  </form>
+
+  <div class="err" id="errorBox"></div>
+
+  <section id="results">
+    <h2 class="rtitle" id="resTitle"></h2>
+    <p class="rsub" id="resSub"></p>
+
+    <div id="picks"></div>
+    <div id="ladderPicks"></div>
+
+    <div class="stats">
+      <div class="stat"><div class="l">Shots</div><div class="v" id="statShots"></div></div>
+      <div class="stat"><div class="l">Average speed</div><div class="v" id="statAvg"></div></div>
+      <div class="stat"><div class="l"><span class="tip" title="Extreme Spread: fastest shot minus slowest shot. Smaller = more consistent.">Spread (ES)</span></div><div class="v" id="statES"></div></div>
+      <div class="stat"><div class="l"><span class="tip" title="Standard deviation of the shot speeds (sample SD, n−1). Needs a lot more than 3–5 shots to mean much.">Std dev (SD)</span></div><div class="v" id="statSD"></div></div>
+      <div class="stat"><div class="l">Slowest / fastest</div><div class="v" id="statMinMax" style="font-size:16px"></div></div>
+    </div>
+    <p class="sdnote" id="sdNote1"></p>
+
+    <div class="card" id="graphCard">
+      <h3>Velocity graph</h3>
+      <p class="note">Each dot is an average, with a bar from your slowest to fastest shot (the ES).<span id="graphWinNote"> Shaded bands are the node windows for your barrel; labelled bands are your picks.</span></p>
+      <div id="charts"></div>
+      <h3 style="margin:22px 0 6px">Velocity by charge</h3>
+      <p class="note" id="statsNote"></p>
+      <div class="scroll" id="statsTable"></div>
+    </div>
+
+    <div class="card" id="ballCard">
+      <h3>Ballistics chart <span class="badge">Estimate</span></h3>
+      <p class="note">Flies the speed you pick with your bullet's BC and the air from this session. It's an estimate from a standard point-mass model — confirm it on paper at distance before you rely on it.</p>
+      <div class="row3">
+        <div><label for="b_speed">Speed to use</label><select id="b_speed" onchange="onBallSpeed()"></select></div>
+        <div><label for="b_bc">Ballistic coefficient (BC) <span class="help">From your bullet maker's box or website.</span></label><input type="number" id="b_bc" step="0.001" min="0.05" max="1.5" placeholder="e.g. 0.310" onchange="runBallistics()" /></div>
+        <div><label for="b_model">BC type <span class="help">Use G7 if the maker lists it; otherwise G1.</span></label><select id="b_model" onchange="runBallistics()"><option value="G7">G7 (preferred)</option><option value="G1">G1</option></select></div>
+      </div>
+      <div class="row3" id="b_customRow" style="display:none">
+        <div><label for="b_mv">Your speed (fps)</label><input type="number" id="b_mv" step="1" onchange="runBallistics()" /></div>
+      </div>
+      <div class="row3">
+        <div><label for="b_wt">Bullet weight (gr)</label><input type="number" id="b_wt" step="0.1" onchange="runBallistics()" /></div>
+        <div><label for="b_zero">Zero (yd)</label><input type="number" id="b_zero" value="100" step="25" onchange="runBallistics()" /></div>
+        <div><label for="b_sh">Sight height (in) <span class="help">Center of scope to center of bore.</span></label><input type="number" id="b_sh" value="1.5" step="0.05" onchange="runBallistics()" /></div>
+      </div>
+      <label style="font-weight:500;display:flex;gap:10px;align-items:center"><input type="checkbox" id="b_expert" style="width:auto" onchange="onBallExpert()" /> Expert mode: out to 1,000 yd, and let me change the air</label>
+      <div class="row3" id="b_airRow" style="display:none">
+        <div><label for="b_temp">Temperature (°F)</label><input type="number" id="b_temp" step="1" placeholder="59 (standard day)" onchange="runBallistics()" /></div>
+        <div><label for="b_press">Station pressure (inHg) <span class="help">The real pressure where you shot, not sea-level adjusted.</span></label><input type="number" id="b_press" step="0.01" placeholder="29.92 (sea level)" onchange="runBallistics()" /></div>
+        <div><label for="b_rh">Humidity (%)</label><input type="number" id="b_rh" step="1" placeholder="0" onchange="runBallistics()" /></div>
+      </div>
+      <div class="actions" style="margin-top:16px"><button type="button" class="btn2" id="b_go" onclick="runBallistics(true)">Show ballistics</button></div>
+      <p class="note" id="b_msg"></p>
+      <div id="b_chart"></div>
+      <div class="scroll" id="b_table"></div>
+    </div>
+
+    <div class="card" id="nodesCard">
+      <h3>Sweet-spot speeds for your barrel<span class="muted" style="font-size:15px;font-weight:400" id="chartFor"></span></h3>
+      <p class="note">A barrel whips a little as the bullet travels. At these speeds the bullet leaves at a calm moment, so groups tend to tighten. Faded rows are over the pressure limit — skip them.</p>
+      <div class="bars" id="bars"></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Comfortable</span><span><i style="background:var(--warn)"></i>Near the limit</span><span><i style="background:var(--bad)"></i>Over the limit</span><span>▲ your average</span></div>
+      <p class="note" style="margin:14px 0 0">How sure are we? <span class="badge" id="accBadge"></span> <span id="accHelp"></span></p>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn2" id="xlsxBtn" onclick="downloadRangeXlsx()">Download range file (.xlsx)</button>
+      <button type="button" class="btn2" id="csvBtn" onclick="downloadShotsCsv()">Download CSV</button>
+      <button type="button" class="btn2" onclick="window.print()">Print range card</button>
+      <button type="button" class="btn2" onclick="downloadGrtload()">Download GRT file</button>
+    </div>
+
+    <details class="card" id="detailBox">
+      <summary>Shot-by-shot details</summary>
+      <div id="fitLine" class="note" style="margin-top:12px"></div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Speed</th><th>Charge</th><th>Near sweet spot</th><th>Notes</th></tr></thead><tbody id="shotBody"></tbody></table></div>
+      <div id="multiDetail"></div>
+      <div id="powderBox" class="note" style="margin-top:14px"></div>
+    </details>
+
+    <div class="card warnings">
+      <h3>Warnings &amp; notes</h3>
+      <ul class="wlist" id="wlist"></ul>
+      <div class="disclaimer"><b>Please read:</b> every pressure number here is an <b>estimate</b> worked out from speed — not a measurement. This tool does not give load recipes. Always follow published load data from the powder and bullet makers, start low, work up slowly, and stop at the first sign of pressure (hard bolt lift, flattened primers, ejector marks).</div>
+    </div>
+  </section>
+  <p class="legal">Nodie is open source under the <a href="LICENSE">MIT License</a>. © 2026 Brian Hanson.</p>
+</div>
+
+<script src="rangefile.js"></script>
+<script src="shim.js"></script>
+<script>
+let CARTRIDGE_DB = {}, SAMPLES = {}, LAST_RESULT = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => Number(n).toLocaleString();
+
+async function initApp() {
+  const data = await (await fetch('/api/cartridges')).json();
+  CARTRIDGE_DB = data.cartridges; SAMPLES = data.samples;
+  buildCartIndex();
+  setCartridge('6.5 Creedmoor');
+}
+
+// ---- Cartridge type-ahead (works with touch; no <select>) ----
+const CUSTOM_PREFIX = 'Other: ';
+const normC = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+let CART_INDEX = [], TA_ITEMS = [], TA_ON = -1;
+function buildCartIndex() {
+  CART_INDEX = Object.entries(CARTRIDGE_DB).map(([k, c]) => ({ key: k, label: c.label, status: c.status || 'full', cal: !!c.calibrated,
+    names: [k, c.label, ...(c.aliases || [])].map(a => ({ raw: a, n: normC(a) })) }));
+}
+function cartTag(c) {
+  if (c.cal) return '<span class="tag cal">Calibrated</span>';
+  return c.status === 'full' ? '<span class="tag full">Full</span>' : `<span class="tag basic">Basic${CARTRIDGE_DB[c.key].standard === 'CIP' ? ' · CIP' : ''}</span>`;
+}
+function searchCarts(q) {
+  const n = normC(q), toks = String(q).toLowerCase().split(/\s+/).map(normC).filter(Boolean);
+  if (!n) return CART_INDEX.filter(c => c.cal || c.status === 'full').sort((a, b) => (b.cal - a.cal) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const out = [];
+  for (const c of CART_INDEX) {
+    let best = 9, hit = null;
+    for (const nm of c.names) {
+      const sc = nm.n === n ? 0 : nm.n.startsWith(n) ? 1 : nm.n.includes(n) ? 2 : (toks.length > 1 && toks.every(t => nm.n.includes(t))) ? 3 : 9;
+      if (sc < best) { best = sc; hit = nm.raw; }
+    }
+    if (best < 9) out.push({ ...c, score: best, hit });
+  }
+  const rank = s => s === 'full' ? 0 : 1;
+  return out.sort((a, b) => (a.score - b.score) || (b.cal - a.cal) || (rank(a.status) - rank(b.status)) || a.label.localeCompare(b.label, undefined, { numeric: true })).slice(0, 12);
+}
+function renderCartList() {
+  const q = $('cartridge_q').value.trim(), list = $('cartList');
+  TA_ITEMS = searchCarts(q);
+  const exact = TA_ITEMS.some(c => c.score === 0);
+  let h = TA_ITEMS.map((c, i) => `<li role="option" id="ta${i}" data-i="${i}" class="${i === TA_ON ? 'on' : ''}"><span>${esc(c.label)}${c.hit && normC(c.hit) !== normC(c.label) && normC(c.hit) !== normC(c.key) ? ` <span class="alias">(${esc(c.hit)})</span>` : ''}</span>${cartTag(c)}</li>`).join('');
+  if (q && !exact) h += `<li role="option" data-custom="1" class="${TA_ON === TA_ITEMS.length ? 'on' : ''}"><span>Use “${esc(q)}” <span class="alias">not in our list, stats only</span></span><span class="tag custom">Other</span></li>`;
+  if (!h) h = '<li class="empty">No match.</li>';
+  list.innerHTML = h; list.hidden = false; $('cartridge_q').setAttribute('aria-expanded', 'true');
+}
+function closeCartList() { $('cartList').hidden = true; $('cartridge_q').setAttribute('aria-expanded', 'false'); TA_ON = -1; }
+function setCartridge(key) {
+  key = String(key || '').trim(); if (!key) return;
+  let k = CARTRIDGE_DB[key] ? key : null;
+  if (!k && !key.startsWith(CUSTOM_PREFIX)) { const n = normC(key); const c = CART_INDEX.find(c => c.names.some(x => x.n === n)); if (c) k = c.key; }
+  if (k) { $('cartridge').value = k; $('cartridge_q').value = CARTRIDGE_DB[k].label; }
+  else { const lbl = key.startsWith(CUSTOM_PREFIX) ? key.slice(CUSTOM_PREFIX.length) : key; $('cartridge').value = CUSTOM_PREFIX + lbl; $('cartridge_q').value = lbl; }
+  closeCartList(); onCartridgeChange();
+}
+function pickTA(i) {
+  if (i === TA_ITEMS.length) setCartridge(CUSTOM_PREFIX + $('cartridge_q').value.trim());
+  else if (TA_ITEMS[i]) setCartridge(TA_ITEMS[i].key);
+}
+(function wireCartTA() {
+  const q = $('cartridge_q'), list = $('cartList');
+  q.addEventListener('focus', () => { q.select(); TA_ON = -1; renderCartList(); });
+  q.addEventListener('input', () => { TA_ON = q.value.trim() ? 0 : -1; renderCartList(); });
+  q.addEventListener('keydown', e => {
+    const n = TA_ITEMS.length + (list.querySelector('[data-custom]') ? 1 : 0);
+    if (e.key === 'ArrowDown') { e.preventDefault(); TA_ON = Math.min(n - 1, TA_ON + 1); renderCartList(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); TA_ON = Math.max(0, TA_ON - 1); renderCartList(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (TA_ON >= 0) pickTA(TA_ON); else if (q.value.trim()) setCartridge(q.value); q.blur(); }
+    else if (e.key === 'Escape') { closeCartList(); q.blur(); }
+  });
+  // pointerdown (not click) so the pick lands before the input's blur closes the list
+  list.addEventListener('pointerdown', e => {
+    const li = e.target.closest('li'); if (!li || li.classList.contains('empty')) return;
+    e.preventDefault(); li.dataset.custom ? pickTA(TA_ITEMS.length) : pickTA(+li.dataset.i); q.blur();
+  });
+  q.addEventListener('blur', () => setTimeout(() => {
+    if (list.hidden) return;
+    const typed = q.value.trim(), cur = $('cartridge').value;
+    const curLabel = CARTRIDGE_DB[cur] ? CARTRIDGE_DB[cur].label : cur.replace(CUSTOM_PREFIX, '');
+    if (!typed) { setCartridge(cur); return; }
+    if (typed === curLabel) { closeCartList(); return; }
+    // Phone "Done" and click-away: keep the highlighted suggestion (first match while typing,
+    // or the "Use …" row if that's what's highlighted). Don't turn a partial query like "300 w"
+    // into a custom cartridge.
+    if (TA_ON >= 0) { pickTA(TA_ON); return; }
+    setCartridge(typed);
+  }, 120));
+})();
+
+function cartStatusHTML(spec, key) {
+  if (!spec) return `<b>Not in our list.</b> Speed stats, graph, range file and ballistics work. No pressure estimates or sweet-spot tiers.`;
+  const cite = (spec.citations || []).filter(c => c.page).slice(0, 2).map(c => `p${c.page}`).join(', ');
+  if (spec.calibrated) return `<b>Calibrated</b> from your rifles' data · sweet spots + pressure estimates.`;
+  if (spec.status === 'full') return `<b>Full</b> · sweet spots + pressure estimates from the cited reference load (${fmt(spec.ref_bullet_gr)} gr at ${fmt(spec.ref_vel_24in_fps)} fps, ${fmt(spec.saami_max_psi)} psi max). Leans cautious. Figures cited from ANSI/SAAMI Z299.4-2025${cite ? ' ' + cite : ''}.`;
+  const std = spec.standard === 'CIP' ? 'Figures cited from C.I.P. TDCC' : 'Figures cited from ANSI/SAAMI Z299.4-2025' + (cite ? ' ' + cite : '');
+  return `<b>Basic</b> · speed stats, graph, range file and ballistics. No pressure estimates or sweet-spot tiers for this one. ${std}.`;
+}
+
+function onCartridgeChange() {
+  const key = $('cartridge').value, spec = CARTRIDGE_DB[key];
+  $('cartStatus').innerHTML = cartStatusHTML(spec, key);
+  const pills = $('bulletPills'); pills.innerHTML = '';
+  if (!spec) {
+    $('bullet_weight_gr').value = ''; $('barrel_length_in').value = 24;
+    for (const id of ['case_h2o_override_gr', 'coal_in']) { $(id).disabled = true; $(id).value = ''; $(id).placeholder = 'Not used for this cartridge'; }
+    $('max_psi').placeholder = '—'; return;
+  }
+  $('bullet_weight_gr').value = spec.default_bullet_gr ?? '';
+  $('barrel_length_in').value = spec.default_barrel_in;
+  const cap = !!spec.case_h2o_gr;  // case capacity isn't in SAAMI, so only the calibrated originals have it
+  for (const id of ['case_h2o_override_gr', 'coal_in']) { $(id).disabled = !cap; if (!cap) $(id).value = ''; }
+  $('case_h2o_override_gr').placeholder = cap ? `Typical: ${spec.case_h2o_gr}` : 'Not used for this cartridge';
+  $('coal_in').placeholder = cap ? `Typical: ${spec.coal_in.toFixed(3)}` : (spec.coal_in ? `Cited max ${spec.coal_in.toFixed(3)} · not used` : 'Not used for this cartridge');
+  $('max_psi').placeholder = spec.saami_max_psi ? fmt(spec.saami_max_psi) : '—';
+  $('max_psi').disabled = spec.status !== 'full';
+  for (const w of spec.common_bullets_gr || []) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = `${w} gr`;
+    b.onclick = () => { $('bullet_weight_gr').value = w; }; pills.appendChild(b);
+  }
+}
+
+function toggleAmmoMode() {
+  const hl = document.querySelector('input[name="ammo_type"]:checked').value === 'handload';
+  $('factoryFields').style.display = hl ? 'none' : 'block';
+  $('handloadFields').style.display = hl ? 'block' : 'none';
+}
+
+// Drop zone
+const drop = $('drop'), fileIn = $('chrono_file');
+fileIn.addEventListener('change', () => { $('sample_preset').value = ''; $('fname').textContent = fileIn.files[0] ? '✓ ' + fileIn.files[0].name : ''; });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) { fileIn.files = e.dataTransfer.files; fileIn.dispatchEvent(new Event('change')); } });
+
+async function runPreset(id) {
+  const p = SAMPLES[id]; if (!p) return;
+  fileIn.value = ''; $('sample_preset').value = id; $('fname').textContent = '✓ Example: ' + p.filename;
+  setCartridge(p.cartridge);
+  $('bullet_weight_gr').value = p.bullet_weight_gr; $('barrel_length_in').value = p.barrel_length_in;
+  document.querySelectorAll('input[name="ammo_type"]').forEach(r => { r.checked = (r.value === p.ammo_type); }); toggleAmmoMode();
+  $('factory_label').value = p.factory_label || ''; $('powder_name').value = p.powder_name || '';
+  $('charges_text').value = p.charges_text || '';
+  $('start_charge_gr').value = p.start_charge_gr ?? ''; $('step_charge_gr').value = p.step_charge_gr ?? '';
+  $('multi_ladders').value = p.multi_ladders || ''; $('sighter_fps').value = p.sighter_fps || '';
+  $('session_temp_f').value = p.session_temp_f ?? '';
+  await sendAnalyzeRequest(new FormData($('form')));
+}
+
+async function submitForm(e) { e.preventDefault(); await sendAnalyzeRequest(new FormData($('form'))); }
+
+async function sendAnalyzeRequest(fd) {
+  const err = $('errorBox'), btn = $('goBtn'); err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Working…';
+  try {
+    const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok || data.error) throw new Error(data.error || 'Something went wrong.');
+    LAST_RESULT = data; renderResults(data); setupBallistics(data);
+  } catch (e) { err.textContent = e.message; err.style.display = 'block'; }
+  finally { btn.disabled = false; btn.textContent = 'Find my sweet spots'; }
+}
+
+function level(pct, over) {
+  if (over || pct > 100) return ['bad', 'Over the limit'];
+  if (pct >= 90) return ['warn', 'Near the limit'];
+  return ['good', 'Comfortable pressure'];
+}
+const nodeName = n => String(n).replace(' (Half)', '½').replace('.5½', '½');
+
+// Your own tested step nearest a target speed (from your data, not a recipe).
+function nearestStep(points, fps) {
+  let best = null;
+  for (const p of points || []) {
+    if (p.charge_gr == null) continue;
+    const d = Math.abs(p.velocity_fps - fps);
+    if (!best || d < best.d) best = { d, ...p };
+  }
+  return best && best.d <= 30 ? best : null;
+}
+
+function pickCard(kind, blurb, r, note, points) {
+  if (!r) return `<div class="pick"><div class="kind">${kind}</div><div class="line">${esc(note || 'No safe sweet spot found.')}</div></div>`;
+  const [cls, txt] = level(r.pct_of_limit, r.over_limit);
+  const t = r.shoot_temp_f == null ? r.target_fps_59f : r.target_fps_at_temp;
+  const at = r.shoot_temp_f == null ? 'at 59 °F (standard day)' : `at ${r.shoot_temp_f} °F · ${r.target_fps_59f} fps at 59 °F`;
+  const st = nearestStep(points, t);
+  const charge = st ? `Your closest tested charge: <b>${st.charge_gr} gr</b> (${st.velocity_fps} fps, shot ${st.shot_num})`
+                    : `Charge: work up from published data until you reach this speed.`;
+  return `<div class="pick"><div class="kind">${kind}</div>
+    <div class="speed">${fmt(t)} <small>fps</small></div><div class="at">${at} · ${esc(nodeName(r.node))}</div>
+    <span class="pill ${cls}">${txt} · ~${Math.round(r.pct_of_limit)}% of max</span>
+    <div class="line">${blurb}</div><div class="charge">${charge}</div></div>`;
+}
+
+function topFuelCard(r) {
+  const [cls, txt] = level(r.pct_of_limit, r.over_limit);
+  const t = r.window_center_fps;
+  const at = r.shoot_temp_f == null ? 'at 59 °F (standard day)' : `at ${r.shoot_temp_f} °F · ${r.target_fps_59f} fps at 59 °F`;
+  const book = r.book_max_checked ? `At or under your book max (${r.book_max_gr} gr).` : `You didn't enter a book max charge, so check your published load data before loading this.`;
+  return `<div class="pick fuel"><div class="kind">Top Fuel</div>
+    <div class="speed">${fmt(t)} <small>fps</small></div><div class="at">${at} · ${esc(nodeName(r.node))}</div>
+    <span class="pill ${cls}">${txt} · ~${Math.round(r.pct_of_limit)}% of max</span>
+    <div class="line">Fastest sweet spot you actually reached that still estimates under the limit.</div>
+    <div class="charge">Charge you fired: <b>${r.tested_charge_gr} gr</b> (${r.tested_fps} fps, ~${Math.round(r.tested_pct_of_limit)}% of max)<br><span class="muted">${esc(book)}</span></div>
+    <div class="warn-box"><b>Watch for pressure signs.</b> ${esc(r.warning)}</div></div>`;
+}
+
+// One row of tier cards. Top Fuel only appears when select_top_fuel() found a qualifying fired charge.
+function tierRow(pk, points) {
+  if (pk.basic_note) return `<p class="basic-note">${esc(pk.basic_note)}</p>`;  // basic cartridge: no tiers, never Top Fuel
+  const dd = pickCard('Daily Driver', 'Easy on brass and barrel. Great for practice.', pk.daily_driver, pk.daily_note, points);
+  const sc = pickCard('Sports Car', 'Fastest sweet spot that stays under the Sports Car cap.', pk.hunting, pk.hunting_note, points);
+  if (pk.top_fuel) return `<div class="picks three">${dd}${sc}${topFuelCard(pk.top_fuel)}</div>`;
+  return `<div class="picks">${dd}${sc}</div>`;  // Top Fuel is omitted entirely when it doesn't qualify
+}
+
+function renderResults(d) {
+  $('results').style.display = 'block';
+  const inp = d.inputs, ch = d.chrono, vt = d.velocity_targets;
+  const what = inp.ammo_type === 'Handloads' ? (inp.powder_name || 'Handloads') : (inp.factory_label || 'Factory ammo');
+  $('resTitle').textContent = d.multi ? `${inp.cartridge_label} · ${d.multi.ladders.length} ladders · ${inp.barrel_length_in}" barrel`
+                                       : `${inp.cartridge_label} · ${inp.bullet_weight_gr} gr · ${inp.barrel_length_in}" barrel`;
+  document.querySelector('.stats').style.display = d.multi ? 'none' : '';
+  $('chartFor').textContent = d.multi ? ` (shown for ${inp.bullet_weight_gr} gr — each ladder's own picks are above)` : '';
+  $('resSub').textContent = `${what} · ${ch.session_datetime || ''}`;
+
+  // Points (charge, speed) from your own data for "closest tested charge"
+  const mainPts = d.ladder_fit ? d.ladder_fit.points.map(p => ({ shot_num: p.shot_num, charge_gr: p.charge_gr, velocity_fps: p.velocity_fps }))
+                               : ch.shots.filter(s => s.charge_gr != null).map(s => ({ shot_num: s.shot_num, charge_gr: s.charge_gr, velocity_fps: s.velocity_fps }));
+  const pk = vt.picks;
+  const multi = d.multi;
+  if (multi) {
+    $('picks').innerHTML = '';
+    let h = '';
+    for (const l of multi.ladders) {
+      h += `<h3 style="margin:8px 0 12px">${esc(l.name)} <span class="muted" style="font-weight:400;font-size:16px">· ${l.shots_used} shots</span></h3>` +
+        tierRow(l.picks, l.points);
+    }
+    $('ladderPicks').innerHTML = h;
+  } else {
+    $('ladderPicks').innerHTML = '';
+    $('picks').innerHTML = tierRow(pk, mainPts);
+  }
+
+  $('statShots').textContent = ch.shot_count;
+  $('statAvg').textContent = `${ch.avg_fps.toFixed(0)} fps`;
+  $('statES').textContent = `${ch.es_fps.toFixed(0)} fps`;
+  const ov = d.export && d.export.overall;
+  $('statSD').textContent = !ov || ov.sd_fps == null ? '—' : `${ov.sd_fps.toFixed(1)} fps`;
+  $('sdNote1').textContent = d.export ? d.export.sd_note : '';
+  $('graphCard').style.display = $('xlsxBtn').style.display = $('csvBtn').style.display = d.export ? '' : 'none';
+  $('statMinMax').textContent = `${ch.min_fps.toFixed(0)} / ${ch.max_fps.toFixed(0)} fps`;
+
+  // Node chart (basic cartridges have no nodes / pressure: hide the card quietly)
+  $('nodesCard').style.display = $('graphWinNote').style.display = vt.targets.length ? '' : 'none';
+  const rows = [...vt.targets].sort((a, b) => b.target_fps_59f - a.target_fps_59f);
+  const showRows = rows.filter(r => !r.over_limit || r.pct_of_limit < 130);
+  const fpsOf = r => r.shoot_temp_f == null ? r.target_fps_59f : r.target_fps_at_temp;
+  const vals = showRows.map(fpsOf), lo = Math.min(...vals, ch.avg_fps) - 120, hi = Math.max(...vals, ch.avg_fps) + 40;
+  const pos = v => Math.max(4, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const ddN = pk.daily_driver && pk.daily_driver.node, huN = pk.hunting && pk.hunting.node, tfN = pk.top_fuel && pk.top_fuel.node;
+  $('bars').innerHTML = showRows.map(r => {
+    const [cls] = level(r.pct_of_limit, r.over_limit);
+    const tag = r.node === tfN ? 'Top Fuel' : (r.node === huN ? 'Sports Car' : (r.node === ddN ? 'Daily Driver' : ''));
+    return `<div class="bar ${r.over_limit ? 'off' : ''}" title="Est. ${fmt(r.est_psi)} PSI (${r.pct_of_limit}% of max)">
+      <div class="name">${esc(nodeName(r.node))}</div>
+      <div class="track"><div class="fill" style="width:${pos(fpsOf(r))}%;background:var(--${cls})"></div>${tag ? `<span class="tag">${tag}</span>` : ''}
+        <div style="position:absolute;top:0;bottom:0;left:calc(${pos(ch.avg_fps)}% - 1px);width:2px;background:#fff;opacity:.7"></div></div>
+      <div class="fps">${fmt(fpsOf(r))}</div></div>`;
+  }).join('') + `<div class="bar"><div class="name muted">You</div><div class="track" style="background:none"><div style="position:absolute;left:calc(${pos(ch.avg_fps)}% - 7px);top:3px;color:#fff">▲</div></div><div class="fps muted">${ch.avg_fps.toFixed(0)}</div></div>`;
+
+  const accWords = { Basic: 'Good start — add details below to sharpen it.', Improved: 'Better — a few more details would sharpen it further.', Best: 'Very good — you gave us the details that matter most.' };
+  $('accBadge').textContent = vt.accuracy_level;
+  $('accHelp').textContent = accWords[vt.accuracy_level] || '';
+
+  // Weather line under the field
+  if (d.weather) $('wxResult').textContent = d.weather.ok ? `Found: ${d.weather.label}${d.weather.used_for_session_temp ? ' — used for your results' : ' — your typed temperature was kept'}` : `Couldn't look up weather: ${d.weather.reason}`;
+  else $('wxResult').textContent = '';
+  const ww = $('where_when'), sd = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(ch.session_mid_local || ch.session_datetime || '');
+  if (!ww.value && sd) { const hh = +sd[4]; ww.placeholder = `e.g. ${(hh % 12) || 12}:${sd[5]}${hh >= 12 ? 'pm' : 'am'} in Your Town, ST on ${+sd[2]}/${+sd[3]}/${sd[1]}`; }
+
+  // Details
+  $('fitLine').textContent = d.ladder_fit ? `Ladder fit: ${d.ladder_fit.verdict} (R² ${d.ladder_fit.r_squared.toFixed(3)}, +${d.ladder_fit.slope_fps_per_gr.toFixed(1)} fps per grain).` : '';
+  $('shotBody').innerHTML = ch.shots.map(s => `<tr><td>${s.shot_num}</td><td><b>${s.velocity_fps.toFixed(1)}</b></td><td>${s.charge_gr != null ? s.charge_gr.toFixed(1) + ' gr' : '—'}</td><td>${esc(s.near_obt_node) || '—'}</td><td>${esc(s.notes) || ''}</td></tr>`).join('');
+  if (multi) {
+    const dl = multi.deinterleave;
+    $('multiDetail').innerHTML = `<h3 style="margin:20px 0 8px">Ladders side by side</h3><div class="scroll"><table class="tbl"><thead><tr><th>Ladder</th><th>Shots</th><th><span class="tip" title="How steadily speed rose with each step (1.0 = perfectly steady)">Steadiness R²</span></th><th>fps per grain</th><th><span class="tip" title="Steps where speed barely changed — often a forgiving load">Flat spots</span></th></tr></thead><tbody>` +
+      multi.ladders.map(l => `<tr><td>${esc(l.name)}</td><td>${l.shots_used}</td><td>${l.r_squared}</td><td>${l.slope_fps_per_gr}</td><td>${l.flat_spots.map(esc).join('<br>') || '—'}</td></tr>`).join('') + '</tbody></table></div>' +
+      '<h3 style="margin:20px 0 8px">Which shot went with which ladder</h3><div class="note">' + dl.assignments.map(a => `#${a.shot_num} ${a.velocity_fps} → ${esc(a.ladder_name)} ${a.charge_gr ?? ''} gr${a.excluded ? ' (skipped)' : ''}${a.override ? ' (you set this)' : ''}`).join('<br>') + '</div>';
+  } else $('multiDetail').innerHTML = '';
+  $('powderBox').innerHTML = d.candidate_powders.length ? '<b>Powders that often work here:</b> ' + d.candidate_powders.map(p => esc(p.name)).join(', ') : '';
+
+  if (d.export) renderRange(d.export);
+  renderWarnings(d);
+  $('results').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderWarnings(d) {
+  const W = [], add = (cls, title, body) => W.push(`<li class="${cls}"><b>${title}</b>${body}</li>`);
+  const vt = d.velocity_targets, a = vt.assumptions, pl = d.pressure_limit, pr = d.pressure;
+  if (d.multi) {
+    for (const l of d.multi.ladders) if (l.over_limit_steps_gr.length)
+      add('bad', `${esc(l.name)}: top steps likely over max pressure`, `Charges ${l.over_limit_steps_gr.join(', ')} gr are estimated above ${fmt(pl.max_psi)} PSI. Don't load these.`);
+    const dl = d.multi.deinterleave;
+    for (const f of dl.flags) add('warn', `Check shot ${f.shot_num} (${f.velocity_fps} fps)`, `We matched it to ${esc(f.ladder_name)} at ${f.charge_gr} gr, but ${esc(f.flags.join('; ').replace('outside user min/max bounds', "it's outside the slowest/fastest speeds you entered"))}. If it belongs elsewhere, fix it under "Fix a shot's ladder".`);
+    const cm = Object.entries(dl.count_mismatch || {});
+    if (cm.length) add('info', 'Shot counts differ from your plan', cm.map(([k, v]) => `${esc(k)}: ${v[0]} of ${v[1]}`).join(', ') + '.');
+  } else if (!pr) {
+    // basic / custom cartridge: no pressure estimate to warn about
+  } else if (pr.percent_of_saami_max >= 100) {
+    add('bad', 'Your fastest shot looks over max pressure', `Estimated peak ~${fmt(pr.estimated_peak_shot_psi)} PSI vs ${fmt(pr.saami_max_psi)} PSI max. Check brass for pressure signs and back off.`);
+  } else if (pr.color === 'yellow') {
+    add('warn', 'Your fastest shot is near max pressure', `Estimated peak ~${fmt(pr.estimated_peak_shot_psi)} PSI vs ${fmt(pr.saami_max_psi)} PSI max.`);
+  }
+  if (pl && pl.over_limit_count) add('info', `${pl.over_limit_count} faster sweet spots hidden`, `They're estimated above ${fmt(pl.max_psi)} PSI (${esc(pl.source)}), so they're faded out and never suggested.`);
+  const pk = vt.picks;
+  if (pk.daily_note && !d.multi) add('info', 'Daily Driver', esc(pk.daily_note));
+  if (pk.hunting_note && !d.multi) add('info', 'Sports Car', esc(pk.hunting_note));
+  if (a.temp_coef_is_assumption) add('info', 'Temperature adjustment is a general rule', `Speeds are adjusted ${a.temp_coef_fps_per_f} fps per °F — a typical value, not your powder's exact number.`);
+  if (!vt.inputs_used.temperature) add('info', 'No temperature given', 'Speeds are shown for a standard 59 °F day. Add where & when you shot for better numbers.');
+  if (vt.inputs_used.barrel_contour) add('info', 'Barrel thickness adjustment is approximate', 'Our own small correction (about ±1.5%), not part of the published sweet-spot model.');
+  if (vt.next_improvements.length) add('info', 'To sharpen these results', vt.next_improvements.map(esc).join(' '));
+  if (d.weather && d.weather.ok) add('info', 'Weather source', `${esc(d.weather.source)} (reading at ${esc(d.weather.obs_time_local)}). Thanks to the Iowa Environmental Mesonet / Open-Meteo for free weather records.`);
+  else if (d.weather) add('warn', 'Weather lookup failed', esc(d.weather.reason));
+  const inp = d.inputs;
+  if (inp.pressure_model) add('info', 'Where the sweet spots come from', 'Chris Long\'s Optimal Barrel Time idea, scaled to your barrel length. Pressure is estimated from speed, bullet weight and case size.');
+  if (inp.pressure_model && inp.cartridge_status === 'full' && !inp.case_capacity_in_table)
+    add('info', 'Pressure uses the cited reference load', 'It treats the listed factory load (figures cited from ANSI/SAAMI Z299.4-2025) as if it were at max pressure and assumes a short barrel loses a lot of speed, so the estimate leans high (cautious). Case water capacity isn\'t in that standard, so water capacity and COAL aren\'t used for this cartridge.');
+  if (!inp.pressure_model) add('info', 'Cartridge data', esc(inp.source_note));
+  $('wlist').innerHTML = W.join('');
+}
+
+// ---------------------------------------------------------------------------
+// Range file: velocity graph (plain SVG), stats table, xlsx + CSV export (all client-side)
+// ---------------------------------------------------------------------------
+function renderRange(ex) {
+  $('charts').innerHTML = ex.charts.map(c => `<div class="chartbox">${buildChartSVG(c, 'dark')}</div>`).join('');
+  const multi = ex.charts.length > 1, rows = ex.stats;
+  const f1 = v => v == null ? '<span class="muted">—</span>' : numFmt1(v);
+  $('statsNote').textContent = `${ex.es_sd_definition} ${ex.sd_note}`;
+  $('statsTable').innerHTML = `<table class="tbl"><thead><tr>${multi ? '<th>Ladder</th>' : ''}<th class="rt">Charge (gr)</th><th class="rt">n</th><th class="rt">Average</th><th class="rt"><span class="tip" title="Extreme spread: fastest minus slowest">ES</span></th><th class="rt"><span class="tip" title="Sample standard deviation (n−1). Mostly noise on 3–5 shots.">SD</span></th><th class="rt">Min</th><th class="rt">Max</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.charge_gr === 'All shots' ? 'sub' : ''}">${multi ? `<td>${esc(r.ladder)}</td>` : ''}<td class="rt">${typeof r.charge_gr === 'number' ? r.charge_gr.toFixed(1) : (r.charge_gr ? esc(r.charge_gr) : 'All shots')}</td><td class="rt">${r.n}</td><td class="rt">${f1(r.avg_fps)}</td><td class="rt">${f1(r.es_fps)}</td><td class="rt">${f1(r.sd_fps)}</td><td class="rt">${f1(r.min_fps)}</td><td class="rt">${f1(r.max_fps)}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function downloadShotsCsv() {
+  if (!LAST_RESULT || !LAST_RESULT.export) return;
+  saveBlob(new Blob([LAST_RESULT.export.csv], { type: 'text/csv;charset=utf-8' }), LAST_RESULT.export.filename_base + '_shots.csv');
+}
+
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => {
+    if (loadScriptOnce.done[src]) return res();
+    const s = document.createElement('script'); s.src = src;
+    s.onload = () => { loadScriptOnce.done[src] = true; res(); };
+    s.onerror = () => rej(new Error('Could not load ' + src));
+    document.head.appendChild(s);
+  });
+}
+loadScriptOnce.done = {};
+
+
+// ---- Phase 3: ballistics chart (estimate) ----
+let BALLISTICS = null;
+function ballOpts() { return (LAST_RESULT && LAST_RESULT.export && LAST_RESULT.export.ballistics_options) || []; }
+function setupBallistics(d) {
+  const ex = d.export; BALLISTICS = null;
+  $('ballCard').style.display = ex ? '' : 'none';
+  if (!ex) return;
+  const sel = $('b_speed'), prev = sel.value, opts = ex.ballistics_options || [];
+  let groups = {}, h = '';
+  for (const o of opts) (groups[o.ladder] = groups[o.ladder] || []).push(o);
+  const many = Object.keys(groups).length > 1;
+  for (const [lad, os] of Object.entries(groups)) {
+    const inner = os.map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+    h += many ? `<optgroup label="${esc(lad)}">${inner}</optgroup>` : inner;
+  }
+  sel.innerHTML = h + '<option value="custom">Type a speed…</option>';
+  const def = opts.find(o => o.id === prev) || opts.find(o => o.default) || opts[0];
+  sel.value = prev === 'custom' ? 'custom' : (def ? def.id : 'custom');
+  const a = ex.ballistics_air || {};
+  $('b_temp').value = a.temp_f ?? ''; $('b_press').value = a.pressure_inhg ?? ''; $('b_rh').value = a.humidity_pct ?? '';
+  onBallSpeed(true);
+}
+function onBallSpeed(quiet) {
+  const o = ballOpts().find(x => x.id === $('b_speed').value);
+  $('b_customRow').style.display = o ? 'none' : '';
+  if (o) $('b_wt').value = o.weight_gr;
+  else if (!$('b_wt').value && LAST_RESULT) $('b_wt').value = LAST_RESULT.inputs.bullet_weight_gr;
+  if ($('b_bc').value) runBallistics(); else if (!quiet) runBallistics(true);
+  else { $('b_chart').innerHTML = $('b_table').innerHTML = ''; $('b_msg').textContent = "Enter your bullet's BC to see drop, wind drift, speed and energy."; }
+}
+function onBallExpert() { $('b_airRow').style.display = $('b_expert').checked ? '' : 'none'; runBallistics(); }
+async function runBallistics(force) {
+  const msg = $('b_msg');
+  if (!LAST_RESULT || !LAST_RESULT.export) return;
+  if (!$('b_bc').value) { if (force) msg.textContent = "Enter your bullet's BC first (from the maker's box or website)."; return; }
+  const o = ballOpts().find(x => x.id === $('b_speed').value);
+  const a = LAST_RESULT.export.ballistics_air || {}, ex = $('b_expert').checked;
+  const pick = (id, fallback) => ex && $(id).value !== '' ? $(id).value : (fallback ?? '');
+  const body = {
+    mv_fps: o ? o.fps : $('b_mv').value, label: o ? o.label : `Your speed — ${$('b_mv').value} fps`,
+    bc: $('b_bc').value, drag_model: $('b_model').value, weight_gr: $('b_wt').value,
+    zero_yd: $('b_zero').value, sight_height_in: $('b_sh').value, expert: ex,
+    temp_f: pick('b_temp', a.temp_f), pressure_inhg: pick('b_press', a.pressure_inhg), humidity_pct: pick('b_rh', a.humidity_pct),
+  };
+  msg.textContent = 'Working…';
+  try {
+    const resp = await fetch('/api/ballistics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const b = await resp.json();
+    if (!resp.ok || b.error) throw new Error(b.error || 'Ballistics failed.');
+    BALLISTICS = b; renderBallistics(b);
+  } catch (e) { BALLISTICS = null; $('b_chart').innerHTML = $('b_table').innerHTML = ''; msg.textContent = e.message; }
+}
+function renderBallistics(b) {
+  const i = b.inputs, f1 = v => v == null ? '—' : Number(v).toFixed(1), f2 = v => v == null ? '—' : Number(v).toFixed(2);
+  $('b_msg').innerHTML = `<b>${esc(b.label)}</b> · BC ${i.bc} ${esc(i.drag_model)} · ${i.weight_gr} gr · zero ${i.zero_yd} yd · sight ${i.sight_height_in} in · ` +
+    `${i.temp_f} °F, ${i.pressure_inhg} inHg, ${i.humidity_pct}% RH<br>${esc(b.note)} ${esc(b.wind_note)}` +
+    (b.air_notes.length ? '<br>' + b.air_notes.map(esc).join(' ') : '');
+  $('b_chart').innerHTML = `<div class="chartbox">${buildDropSVG(b.chart, 'dark')}</div>`;
+  $('b_table').innerHTML = `<table class="tbl"><thead><tr><th class="rt">Range (yd)</th><th class="rt">Drop (in)</th><th class="rt">Drop (MOA)</th><th class="rt">Drop (MIL)</th><th class="rt">Wind 10 mph (in)</th><th class="rt">Wind (MOA)</th><th class="rt">Wind (MIL)</th><th class="rt">Velocity (fps)</th><th class="rt">Energy (ft-lb)</th></tr></thead><tbody>` +
+    b.rows.map(r => `<tr${r.zone ? ' title="' + (r.zone === 'subsonic' ? 'Below the speed of sound' : 'Near the speed of sound (least reliable)') + '" style="color:var(--warn)"' : ''}><td class="rt">${r.range_yd}</td><td class="rt">${f1(r.drop_in)}</td><td class="rt">${f2(r.drop_moa)}</td><td class="rt">${f2(r.drop_mil)}</td><td class="rt">${f1(r.wind_in)}</td><td class="rt">${f2(r.wind_moa)}</td><td class="rt">${f2(r.wind_mil)}</td><td class="rt">${fmt(r.velocity_fps)}</td><td class="rt">${fmt(r.energy_ftlb)}</td></tr>`).join('') +
+    `</tbody></table>`;
+}
+
+function chartToPng(c, W = 720, Hh = 380, scale = 2) {
+  return new Promise((res, rej) => {
+    if (c.kind === 'drop') Hh = 300;
+    const svg = chartSVG(c, 'light', W, Hh);
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = W * scale; cv.height = Hh * scale;
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/png'));
+    };
+    img.onerror = () => rej(new Error('Could not draw the chart image'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+
+async function downloadRangeXlsx() {
+  if (!LAST_RESULT || !LAST_RESULT.export) return;
+  const btn = $('xlsxBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Building…';
+  try {
+    await loadScriptOnce('vendor/js/exceljs.min.js');
+    const wb = await buildRangeWorkbook(withBallistics(LAST_RESULT.export, BALLISTICS), { ExcelJS, chartToPng });
+    const buf = await wb.xlsx.writeBuffer();
+    saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), LAST_RESULT.export.filename_base + '.xlsx');
+  } catch (e) { const err = $('errorBox'); err.textContent = 'Range file failed: ' + e.message; err.style.display = 'block'; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
+function downloadGrtload() {
+  if (!LAST_RESULT || !LAST_RESULT.grtload_xml) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([LAST_RESULT.grtload_xml], { type: 'application/xml' }));
+  a.download = `${LAST_RESULT.inputs.cartridge.replace(/[^a-zA-Z0-9]/g, '_')}_${LAST_RESULT.inputs.bullet_weight_gr}gr_NodeFinder.grtload`;
+  a.click();
+}
+
+initApp();
+</script>
+</body>
+</html>
