@@ -220,7 +220,7 @@ for (const bpm of [85, 100, 120]) {
 test('footer shows MrZesty v0.5.5+ and Help explains click takes', async () => {
   const { buildShellHtml } = await import('../src/ui/shellTemplate.js');
   const { helpMarkdown } = await import('../src/ui/helpContent.js');
-  assert.match(buildShellHtml(new SketchpadEngine(), 'light', 'major'), /MrZesty v0\.5\.[5678]/);
+  assert.match(buildShellHtml(new SketchpadEngine(), 'light', 'major'), /MrZesty v0\.5\.[56789]/);
   assert.match(helpMarkdown(), /Locked to your click/);
 });
 

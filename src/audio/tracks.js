@@ -36,6 +36,14 @@ export class VocalTrack {
     this.gridLoop = 0;
     /** v0.5.8: what Auto-align vocal did to this take (null = nothing / off). */
     this.alignInfo = null;
+    /** v0.5.9 Vocal timing: lossless per-lane nudge in ms (-300..+300), reset by a new take. */
+    this.timingMs = 0;
+    /** The timing already baked into `samples` (so the original can always be rebuilt). */
+    this.timingBakedMs = 0;
+    /** `samples` before Vocal timing (a reference, not a copy; rebuilt on demand after a load). */
+    this.preTiming = null;
+    /** v0.5.9: round-trip latency (ms) that placed this take (so a new Sync check can re-fit it). */
+    this.compMs = null;
   }
 
   get hasRaw() {
@@ -55,6 +63,10 @@ export class VocalTrack {
     this.clickLead = Number(click.lead) > 0 ? Math.round(Number(click.lead)) : 0;
     this.gridLoop = Number(click.loop) > 0 ? Math.round(Number(click.loop)) : 0;
     this.alignInfo = null;
+    this.timingMs = 0;
+    this.timingBakedMs = 0;
+    this.preTiming = null;
+    this.compMs = null;
   }
 
   /** The take as heard with Beat Sync off: beat 1 at sample 0. */
@@ -101,6 +113,10 @@ export class VocalTrack {
     this.clickLead = 0;
     this.gridLoop = 0;
     this.alignInfo = null;
+    this.timingMs = 0;
+    this.timingBakedMs = 0;
+    this.preTiming = null;
+    this.compMs = null;
     this.buffer = null;
     this.sampleRate = 44100;
     this.revision += 1;
@@ -122,6 +138,8 @@ export class VocalTrack {
       clickBars: this.clickBars || 0,
       clickLead: this.clickLead || 0,
       gridLoop: this.gridLoop || 0,
+      timingMs: this.timingMs || 0,
+      compMs: Number.isFinite(this.compMs) ? this.compMs : null,
     };
   }
 }

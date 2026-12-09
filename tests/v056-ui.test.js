@@ -82,7 +82,7 @@ test('style picker: originals, the twelve new beats, and My Beat', () => {
   const iNew = html.indexOf('New beats');
   assert.ok(iOrig < html.indexOf('data-mz-style="ska"') && html.indexOf('data-mz-style="ska"') < iNew);
   assert.ok(iNew < html.indexOf('data-mz-style="trap"'));
-  assert.match(html, /MrZesty v0\.5\.[678]/);
+  assert.match(html, /MrZesty v0\.5\.[6789]/);
 });
 
 test('Beat Pad card: 7 rows × 16 steps, kits, live pads, use / save controls', () => {

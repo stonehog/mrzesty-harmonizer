@@ -61,6 +61,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <svg class="mz-ico mz-ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
           <span class="mz-theme-label">Auto</span>
         </button>
+        <span class="mz-navitem"><button type="button" id="mz-sync-open" class="mz-link">Sync check</button>${tip('syncCheck')}</span>
         <button type="button" id="mz-help" class="mz-link">Help</button>
         ${DONATE_LINK}
       </nav>
@@ -114,6 +115,13 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <button type="button" id="mz-back-take" class="mz-link hidden">Back to your take</button>
       </div>
       <div class="mz-lane-note" id="mz-lane-note" role="status" aria-live="polite"></div>
+      <div class="mz-sync-nudge hidden" id="mz-sync-nudge" role="note">
+        <p id="mz-sync-nudge-text"></p>
+        <div class="mz-sync-nudge-actions">
+          <button type="button" id="mz-sync-nudge-run" class="mz-pillbtn">Run Sync check</button>
+          <button type="button" id="mz-sync-nudge-off" class="mz-link">Not now</button>
+        </div>
+      </div>
       <div class="mz-session mz-session-capture hidden" id="mz-capture-session" role="group" aria-label="Takes and session">
         <button type="button" id="mz-redo-capture" class="mz-pillbtn" data-mz-redo>&#8634; Redo last take</button>${tip('redo')}
         <span class="mz-session-gap" aria-hidden="true"></span>
@@ -179,6 +187,20 @@ ${beatPadHtml()}
             <div class="mz-row-text"><strong>Auto-align vocal ${tip('autoAlign')}</strong><span id="mz-align-readout">Off — your take stays exactly where you sang it against the beat</span></div>
             <button type="button" id="mz-align-undo" class="mz-link hidden">Undo</button>
             <button type="button" id="mz-align" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto-align vocal"><span></span></button>
+          </div>
+          <div class="mz-row mz-row-timing" id="mz-timing-row">
+            <div class="mz-row-text"><strong>Vocal timing ${tip('vocalTiming')}</strong><span id="mz-timing-readout">Record a take to nudge it earlier or later</span></div>
+            <select id="mz-timing-lane" class="mz-select hidden" aria-label="Which take to nudge"></select>
+            <button type="button" id="mz-timing-reset" class="mz-link hidden">Reset</button>
+          </div>
+          <div class="mz-timing-slider" id="mz-timing-slider">
+            <span aria-hidden="true">Earlier</span>
+            <input type="range" id="mz-timing" min="-300" max="300" step="5" value="0" disabled aria-label="Vocal timing in milliseconds, negative is earlier" />
+            <span aria-hidden="true">Later</span>
+          </div>
+          <div class="mz-row" id="mz-sync-row">
+            <div class="mz-row-text"><strong>Sync check ${tip('syncCheck')}</strong><span id="mz-sync-cal-readout">Not run yet. Fixes off-beat takes on Bluetooth headphones.</span></div>
+            <button type="button" id="mz-sync-run" class="mz-pillbtn">Run</button>
           </div>
           <div class="mz-row">
             <div class="mz-row-text"><strong>Voice Key Sync ${tip('keySync')}</strong><span id="mz-keysync-readout">The band plays in the key you sing in</span></div>
@@ -258,9 +280,39 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.8</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.9</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
+
+    <div class="mz-sheet-backdrop hidden" id="mz-sync-sheet" role="dialog" aria-modal="true" aria-labelledby="mz-sync-title">
+      <div class="mz-sheet">
+        <div class="mz-sheet-head">
+          <h2 id="mz-sync-title">Sync check</h2>
+          <button type="button" id="mz-sync-close" class="mz-link" aria-label="Close Sync check">Close</button>
+        </div>
+        <p class="mz-sheet-lead" id="mz-sync-lead">Takes can land late when your headphones (especially Bluetooth or AirPods) delay the sound. This 10-second test measures that delay so your takes line up with what you hear.</p>
+        <div id="mz-sync-pick">
+          <div class="mz-sync-picker" role="radiogroup" aria-label="How to check">
+            <button type="button" class="mz-preset active" role="radio" aria-checked="true" data-mz-syncmode="sing"><strong>Sing “ta”</strong><span>Best. Also measures your mic’s delay.</span></button>
+            <button type="button" class="mz-preset" role="radio" aria-checked="false" data-mz-syncmode="tap"><strong>Tap the screen</strong><span>No mic needed.</span></button>
+            <button type="button" class="mz-preset" role="radio" aria-checked="false" data-mz-syncmode="listen"><strong>Speakers: listen</strong><span>Stay quiet. The mic hears the clicks.</span></button>
+          </div>
+          <p class="mz-sync-route" id="mz-sync-route"></p>
+        </div>
+        <div class="mz-sync-live hidden" id="mz-sync-live" aria-live="polite">
+          <p class="mz-sync-count" id="mz-sync-count">Get ready…</p>
+          <button type="button" id="mz-sync-tap" class="mz-sync-tap hidden">Tap on each click</button>
+        </div>
+        <div class="mz-sync-result hidden" id="mz-sync-result" role="status" aria-live="polite"></div>
+        <div class="mz-sheet-actions" id="mz-sync-actions">
+          <button type="button" id="mz-sync-start" class="mz-primary">Start Sync check</button>
+          <button type="button" id="mz-sync-apply" class="mz-secondary hidden">Move my current take to match</button>
+          <button type="button" id="mz-sync-skip" class="mz-secondary hidden">Skip for now</button>
+          <button type="button" id="mz-sync-clear" class="mz-link hidden">Use my browser’s value instead</button>
+        </div>
+        <p class="mz-sheet-status" id="mz-sync-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
 
     <div class="mz-sheet-backdrop hidden" id="mz-sheet" role="dialog" aria-modal="true" aria-labelledby="mz-sheet-title">
       <div class="mz-sheet">

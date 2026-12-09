@@ -69,6 +69,8 @@ export async function saveIdea(idea) {
       clickBars: t.clickBars || 0,
       clickLead: t.clickLead || 0,
       gridLoop: t.gridLoop || 0,
+      timingMs: t.timingMs || 0,
+      compMs: Number.isFinite(t.compMs) ? t.compMs : null,
     })),
   };
 
@@ -134,6 +136,8 @@ export async function loadIdea(id) {
       clickBars: t.clickBars || 0,
       clickLead: t.clickLead || 0,
       gridLoop: t.gridLoop || 0,
+      timingMs: t.timingMs || 0,
+      compMs: Number.isFinite(t.compMs) ? t.compMs : null,
     });
   }
 

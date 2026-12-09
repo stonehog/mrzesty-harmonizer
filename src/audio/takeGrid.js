@@ -30,10 +30,14 @@ const clampLat = (v, max = MAX_LATENCY_SEC) => {
  * Samples between the first captured sample and the take's sample 0 (the heard downbeat plus
  * the input delay). Negative when the capture started after that moment (slow mic start).
  */
-export function takeHeadSamples({ sampleRate, captureStartSec, downbeatSec, outputLatencySec = 0, inputLatencySec = 0 }) {
+export function takeHeadSamples({ sampleRate, captureStartSec, downbeatSec, outputLatencySec = 0, inputLatencySec = 0, maxLatencySec = MAX_LATENCY_SEC }) {
   const sr = Number(sampleRate) || 0;
   if (sr <= 0) return 0;
-  const head = (Number(downbeatSec) || 0) + clampLat(outputLatencySec) + clampLat(inputLatencySec) - (Number(captureStartSec) || 0);
+  const head =
+    (Number(downbeatSec) || 0) +
+    clampLat(outputLatencySec, maxLatencySec) +
+    clampLat(inputLatencySec, maxLatencySec) -
+    (Number(captureStartSec) || 0);
   return Math.round(head * sr);
 }
 
@@ -95,6 +99,31 @@ export function rotateLoop(x, shift) {
   out.set(x.subarray(n - s), 0);
   out.set(x.subarray(0, n - s), s);
   return out;
+}
+
+/**
+ * v0.5.9 Vocal timing: move a loop earlier (negative) or later (positive) by `n` samples.
+ * In a loop the shift is a circular rotation (nothing lost, exactly reversible); outside a loop
+ * the take slides with silence filling in. Same length out as in, so it can always be undone
+ * from the unshifted original.
+ */
+export function shiftTake(x, n, circular = true) {
+  const len = x.length;
+  const s = Math.round(n) | 0;
+  if (!len || s === 0) return x;
+  if (circular) return rotateLoop(x, s);
+  const out = new Float32Array(len);
+  if (s > 0) out.set(x.subarray(0, Math.max(0, len - s)), Math.min(s, len));
+  else out.set(x.subarray(Math.min(-s, len)), 0);
+  return out;
+}
+
+/** Vocal timing range (ms) and step. */
+export const TIMING_LIMIT_MS = 300;
+export const TIMING_STEP_MS = 5;
+export function clampTimingMs(ms) {
+  const v = Math.round((Number(ms) || 0) / TIMING_STEP_MS) * TIMING_STEP_MS;
+  return Math.max(-TIMING_LIMIT_MS, Math.min(TIMING_LIMIT_MS, v));
 }
 
 /**

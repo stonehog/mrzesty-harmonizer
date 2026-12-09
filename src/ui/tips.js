@@ -31,6 +31,8 @@ export const TIPS = {
   doubler: ['Doubler', 'Copies your voice slightly off so it sounds like you sang it twice, the way studio vocals often are.'],
   beatSync: ['Beat Sync', 'Fits your take to the band’s beat and tempo. It places your take from the count-in, so it never guesses when you started singing.'],
   autoAlign: ['Auto-align vocal', 'Off, your take sits exactly where you sang it against the count-in, so a late start stays late. On, it nudges the take up to 75 ms so your first strong word lands on the nearest step, trimming nothing (Undo reverts).'],
+  syncCheck: ['Sync check', 'Bluetooth headphones play sound a moment late, and their mic is late too, so a take can land off the beat even when you sing in time. This 10-second test measures that delay; re-run it when you change headphones.'],
+  vocalTiming: ['Vocal timing', 'Slide your take earlier or later in 5 ms steps, up to 300 ms, and hear it right away while it loops. Nothing is cut, and Reset puts it back exactly as recorded.'],
   syncModes: ['Match Voice / Lock to Beat', 'Match Voice moves the band to your speed. Lock to Beat keeps the band’s speed and gently squeezes your take to fit.'],
   keySync: ['Voice Key Sync', 'Listens to the notes you sang and makes the band play in the same key, so it doesn’t clash. Leave it on.'],
   key: ['Key', 'The musical home note the band plays in. Only change it if the band sounds off with your voice; it turns Voice Key Sync off.'],

@@ -4,6 +4,7 @@
  * engine directly or "press" the matching console control.
  */
 
+import { mountSyncCheck } from './syncCheckUi.js';
 import { BASS_ROOTS, getStyleProfile } from '../audio/kits.js';
 import {
   getExportPreset,
@@ -170,6 +171,10 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     sync: $('#mz-sync'),
     syncModes: $('#mz-sync-modes'),
     syncReadout: $('#mz-sync-readout'),
+    timing: $('#mz-timing'),
+    timingReadout: $('#mz-timing-readout'),
+    timingReset: $('#mz-timing-reset'),
+    timingLane: $('#mz-timing-lane'),
     align: $('#mz-align'),
     alignReadout: $('#mz-align-readout'),
     alignUndo: $('#mz-align-undo'),
@@ -251,6 +256,64 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
       `Records one ${engine.bars}-bar loop (about ${Math.round(engine.loopSeconds())} seconds), then you pick a style.`,
     ];
   }
+
+  // ---- v0.5.9 Vocal timing (per lane, lossless, heard right away) ----
+  let syncUi = null;
+  let timingPick = -1;
+  function timingTarget() {
+    if (timingPick >= 0 && engine.tracks[timingPick]?.hasAudio) return timingPick;
+    return engine.timingLane();
+  }
+  function syncTiming() {
+    if (!els.timing) return;
+    const lanes = engine.tracks.map((t, i) => (t.hasAudio ? i : -1)).filter((i) => i >= 0);
+    const lane = timingTarget();
+    const t = lane >= 0 ? engine.tracks[lane] : null;
+    els.timing.disabled = !t;
+    els.timingLane.classList.toggle('hidden', lanes.length < 2);
+    if (lanes.length >= 2) {
+      els.timingLane.innerHTML = lanes.map((i) => `<option value="${i}"${i === lane ? ' selected' : ''}>${engine.tracks[i].name}</option>`).join('');
+    }
+    const ms = t ? t.timingMs || 0 : 0;
+    if (document.activeElement !== els.timing) els.timing.value = String(ms);
+    els.timingReset.classList.toggle('hidden', !ms);
+    els.timingReadout.textContent = !t
+      ? 'Record a take to nudge it earlier or later'
+      : ms === 0
+        ? 'As recorded' + (Number.isFinite(t.compMs) ? ' · placed with ' + t.compMs + ' ms delay compensation' : '')
+        : (ms < 0 ? 'Earlier by ' : 'Later by ') + Math.abs(ms) + ' ms';
+  }
+  let timingRaf = 0;
+  let timingLast = 0;
+  function applyTimingNow() {
+    timingRaf = 0;
+    const lane = timingTarget();
+    if (lane < 0) return;
+    timingLast = performance.now();
+    engine.setLaneTiming(lane, Number(els.timing.value));
+    syncTiming();
+  }
+  els.timing?.addEventListener('input', () => {
+    const ms = Number(els.timing.value);
+    els.timingReadout.textContent = ms === 0 ? 'As recorded' : (ms < 0 ? 'Earlier by ' : 'Later by ') + Math.abs(ms) + ' ms';
+    // throttle: rebuilding + restarting the loop every pixel of drag is wasteful (~12 per second is plenty)
+    if (timingRaf) return;
+    const wait = Math.max(0, 80 - (performance.now() - timingLast));
+    timingRaf = setTimeout(applyTimingNow, wait);
+  });
+  els.timing?.addEventListener('change', () => {
+    clearTimeout(timingRaf);
+    applyTimingNow();
+  });
+  els.timingReset?.addEventListener('click', () => {
+    const lane = timingTarget();
+    if (lane >= 0) engine.resetLaneTiming(lane);
+    syncAll();
+  });
+  els.timingLane?.addEventListener('change', () => {
+    timingPick = Number(els.timingLane.value);
+    syncTiming();
+  });
 
   function syncCapture() {
     const b = busy();
@@ -357,6 +420,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
 
   function syncBeatSync() {
     syncAutoAlign();
+    syncTiming();
+    syncUi?.refresh();
     const sum = engine.syncSummary();
     const has = engine.syncTrackIndex >= 0 && !!engine.tracks[engine.syncTrackIndex]?.hasRaw;
     const on = has && engine.beatSync;
@@ -417,6 +482,11 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     try {
       pending = true;
       if (!isReady()) await powerUp();
+      // v0.5.9: offer the Sync check the first time someone records (once; Skip carries on).
+      if (!busy() && syncUi && engine.shouldOfferSyncCheck()) {
+        const choice = await syncUi.offer();
+        if (choice !== 'skip') return;
+      }
       if (!busy()) dispatch({ type: 'RECORD_START' });
       await toggleRecord();
     } catch (err) {
@@ -488,6 +558,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   root.querySelectorAll('[data-mz-redo]').forEach((b) => b.addEventListener('click', redoLastTake));
   $('#mz-scratch')?.addEventListener('click', startFromScratch);
   root.querySelectorAll('[data-mz-scratch]').forEach((b) => b.addEventListener('click', startFromScratch));
+
+  syncUi = mountSyncCheck({ root, engine, onChange: () => syncAll() });
 
   // v0.5.6 Beat Pad card + "My Beat" chip.
   padUi = mountBeatPad({ root, engine, powerUp, onChange: () => syncExperiment() });

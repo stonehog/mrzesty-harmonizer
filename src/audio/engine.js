@@ -17,7 +17,23 @@ import {
   autoAlignNudge,
   AUTO_ALIGN_WINDOW_SEC,
   DEFAULT_INPUT_LATENCY_SEC,
+  shiftTake,
+  clampTimingMs,
 } from './takeGrid.js';
+import {
+  MAX_ROUND_TRIP_SEC,
+  routeKey,
+  looksBluetooth,
+  latencyWarning,
+  lookupCalibration,
+  saveCalibration,
+  clearCalibration,
+  wasOffered,
+  markOffered,
+  isNudgeDismissed,
+  dismissNudge,
+  calibrationFromOffset,
+} from './syncCal.js';
 import { PAD_ID, PAD_SWING, normalizePad, quantizeTap } from './beatPad.js';
 
 /** v0.5.7 click loudness levels (metro bus gain). "Normal" is louder than v0.5.6's fixed 0.55. */
@@ -30,6 +46,14 @@ const CLICK_LEVEL_KEY = 'mz-click-level';
 export function clickLevelGain(id) {
   return (CLICK_LEVELS.find((l) => l.id === id) || CLICK_LEVELS[1]).gain;
 }
+/** iOS browsers (Safari, Brave, Chrome…) all run on WebKit; so does desktop Safari. */
+export function isWebKitBrowser(nav) {
+  const ua = String(nav?.userAgent || '');
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  if (/Macintosh/.test(ua) && Number(nav?.maxTouchPoints) > 1) return true;
+  return /AppleWebKit/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua);
+}
+
 const AUTO_ALIGN_KEY = 'mz-auto-align';
 function loadAutoAlign() {
   try {
@@ -282,6 +306,194 @@ export class SketchpadEngine {
     /** v0.5.8 Auto-align vocal (off by default, remembered in this browser). */
     this.autoAlign = loadAutoAlign();
     this._draining = false;
+    /** v0.5.9: which headphones / speakers + mic are in use (labels appear after mic permission). */
+    this.route = { key: 'default', outputLabel: '', inputLabel: '', bluetooth: false };
+  }
+
+  // ---------------------------------------------------------------- Sync check (v0.5.9)
+
+  /** Look at the output / input device labels (needs mic permission once) and remember the route. */
+  async refreshRoute() {
+    let outputLabel = '';
+    let inputLabel = '';
+    try {
+      const tr = this.stream?.getAudioTracks?.()[0];
+      inputLabel = tr?.label || '';
+      const devs = (await globalThis.navigator?.mediaDevices?.enumerateDevices?.()) || [];
+      const sink = typeof this.ctx?.sinkId === 'string' ? this.ctx.sinkId : '';
+      const outs = devs.filter((d) => d.kind === 'audiooutput');
+      const pick = outs.find((d) => sink && d.deviceId === sink) || outs.find((d) => d.deviceId === 'default') || outs[0];
+      outputLabel = pick?.label || '';
+      if (!inputLabel) {
+        const ins = devs.filter((d) => d.kind === 'audioinput');
+        inputLabel = (ins.find((d) => d.deviceId === 'default') || ins[0])?.label || '';
+      }
+    } catch {
+      /* labels are best-effort */
+    }
+    this._setRoute(outputLabel, inputLabel);
+    return this.route;
+  }
+
+  _setRoute(outputLabel, inputLabel) {
+    const key = routeKey(outputLabel, inputLabel);
+    const changed = key !== this.route.key;
+    this.route = {
+      key,
+      outputLabel: outputLabel || '',
+      inputLabel: inputLabel || '',
+      bluetooth: looksBluetooth(outputLabel) || looksBluetooth(inputLabel),
+    };
+    if (changed) this._emitState();
+  }
+
+  /** The saved Sync check for the current route, or null. */
+  calibration() {
+    return lookupCalibration(this.route.key);
+  }
+
+  /** Save a Sync check result for this route (offsetMs measured by 'tap' | 'sing' | 'listen'). */
+  setCalibration(offsetMs, mode, spreadMs) {
+    const parts = calibrationFromOffset(offsetMs, mode, this._reportedInputMs());
+    const label = [this.route.outputLabel, this.route.inputLabel].filter(Boolean).join(' + ');
+    const saved = saveCalibration(this.route.key, { ...parts, offsetMs, mode, spreadMs, label });
+    this._emitState();
+    return saved;
+  }
+
+  clearCalibration() {
+    clearCalibration(this.route.key);
+    this._emitState();
+  }
+
+  _reportedInputMs() {
+    return Math.round((this.inputLatencySec() || DEFAULT_INPUT_LATENCY_SEC) * 1000);
+  }
+
+  /**
+   * Latency compensation for takes and the chaser: the saved Sync check when there is one,
+   * otherwise what the browser reports (which iOS WebKit and Bluetooth often get wrong).
+   * @returns {{ outSec: number, inSec: number, totalSec: number, source: 'calibrated' | 'reported', maxSec: number }}
+   */
+  latencyComp() {
+    const cal = this.calibration();
+    if (cal && Number.isFinite(cal.roundTripMs)) {
+      const outSec = Math.max(0, cal.outputMs) / 1000;
+      const inSec = Math.max(0, cal.inputMs) / 1000;
+      return { outSec, inSec, totalSec: outSec + inSec, source: 'calibrated', maxSec: MAX_ROUND_TRIP_SEC };
+    }
+    const outSec = Number(this.ctx?.outputLatency) || Number(this.ctx?.baseLatency) || 0;
+    const inSec = this.inputLatencySec();
+    return { outSec, inSec, totalSec: outSec + inSec, source: 'reported', maxSec: MAX_LATENCY_COMP };
+  }
+
+  /** How late the singer hears what the engine schedules (for the chaser and the count-in numbers). */
+  heardLatencySec() {
+    const cal = this.calibration();
+    if (cal && Number.isFinite(cal.outputMs)) return Math.max(0, cal.outputMs) / 1000;
+    return Number(this.ctx?.outputLatency) || Number(this.ctx?.baseLatency) || 0;
+  }
+
+  /** A gentle nudge toward the Sync check, or null. */
+  syncNudge() {
+    if (!this.ctx) return null;
+    const nav = globalThis.navigator;
+    return latencyWarning({
+      outputLatency: this.ctx.outputLatency,
+      baseLatency: this.ctx.baseLatency,
+      outputLabel: this.route.outputLabel,
+      inputLabel: this.route.inputLabel,
+      calibrated: !!this.calibration(),
+      dismissed: isNudgeDismissed(this.route.key),
+      webkit: isWebKitBrowser(nav),
+    });
+  }
+
+  dismissSyncNudge() {
+    dismissNudge(this.route.key);
+    this._emitState();
+  }
+
+  /** Offer the Sync check the first time someone records (and never again once answered). */
+  shouldOfferSyncCheck() {
+    return !this.calibration() && !wasOffered();
+  }
+
+  skipSyncOffer() {
+    markOffered();
+  }
+
+  /**
+   * After a new Sync check, move takes recorded under the old numbers by the difference, using
+   * each take's Vocal timing (so it is still lossless and can be reset).
+   * @returns {number} how many takes were moved
+   */
+  refitTakesToCalibration() {
+    const total = Math.round(this.latencyComp().totalSec * 1000);
+    let n = 0;
+    this.tracks.forEach((t, i) => {
+      if (!t.hasAudio || !Number.isFinite(t.compMs)) return;
+      const delta = total - t.compMs;
+      if (Math.abs(delta) < 10) return;
+      t.compMs = total;
+      this.setLaneTiming(i, t.timingMs - delta, { quiet: true });
+      n += 1;
+    });
+    if (n) this._status('Moved ' + n + (n === 1 ? ' take' : ' takes') + ' to match your Sync check');
+    this._emitState();
+    return n;
+  }
+
+  // ---------------------------------------------------------------- Vocal timing (v0.5.9)
+
+  /** Apply a lane's Vocal timing to finished loop samples; remembers the untouched version. */
+  _applyTiming(track, samples) {
+    track.preTiming = samples;
+    track.timingBakedMs = track.timingMs || 0;
+    if (!samples?.length || !track.timingMs) return samples;
+    const sr = track.sampleRate || (this.ctx ? this.ctx.sampleRate : 44100);
+    return shiftTake(samples, Math.round((track.timingMs / 1000) * sr), !!this.autoLoop);
+  }
+
+  /**
+   * Nudge one lane earlier / later (-300..+300 ms, 5 ms steps). Lossless: always rebuilt from the
+   * untouched take, never from an already-shifted copy. Heard right away while looping.
+   */
+  setLaneTiming(index, ms, opts = {}) {
+    const t = this.tracks[index];
+    if (!t) return 0;
+    t.timingMs = clampTimingMs(ms);
+    if (!t.hasAudio) return t.timingMs;
+    const sr = t.sampleRate || (this.ctx ? this.ctx.sampleRate : 44100);
+    const circ = !!this.autoLoop;
+    let base = t.preTiming && t.preTiming.length === t.samples.length ? t.preTiming : null;
+    if (!base) base = shiftTake(t.samples, -Math.round(((t.timingBakedMs || 0) / 1000) * sr), circ);
+    t.preTiming = base;
+    t.timingBakedMs = t.timingMs;
+    const out = t.timingMs ? shiftTake(base, Math.round((t.timingMs / 1000) * sr), circ) : base;
+    if (this.ctx) t.setSamples(this.ctx, out, sr);
+    else t.setSamples({ createBuffer: (c, l, r) => ({ length: l, getChannelData: () => new Float32Array(l) }) }, out, sr);
+    t.preTiming = base;
+    if (this.playing && this.ctx) {
+      this._stopTrackPlayback();
+      this._startTrackPlayback(this._playStart);
+    }
+    if (!opts.quiet) {
+      this._status(t.timingMs ? 'Vocal timing ' + (t.timingMs > 0 ? '+' : '') + t.timingMs + ' ms · ' + t.name : 'Vocal timing reset · ' + t.name);
+      this._emitState();
+    }
+    return t.timingMs;
+  }
+
+  resetLaneTiming(index) {
+    return this.setLaneTiming(index, 0);
+  }
+
+  /** Lane the Vocal timing slider controls: the last recorded take, else the first with audio. */
+  timingLane() {
+    const last = this.tracks[this._lastRecordedLane];
+    if (last?.hasAudio) return this._lastRecordedLane;
+    return this.tracks.findIndex((t) => t.hasAudio);
   }
 
   // ---------------------------------------------------------------- Auto-align vocal (v0.5.8)
@@ -383,7 +595,7 @@ export class SketchpadEngine {
 
   /** The samples a grid-locked lane plays: the folded take, optionally nudged. */
   _gridLaneSamples(track) {
-    return this._alignSamples(track, track.playRaw, 1, this.bpm);
+    return this._applyTiming(track, this._alignSamples(track, track.playRaw, 1, this.bpm));
   }
 
   /** Re-render every grid take after the toggle changed. */
@@ -845,6 +1057,12 @@ export class SketchpadEngine {
     });
     this.micSource = this.ctx.createMediaStreamSource(this.stream);
     this._connectMicMeter();
+    // v0.5.9: now that the browser shows device names, remember which headphones these are.
+    this.refreshRoute().catch(() => {});
+    if (!this._deviceListener && globalThis.navigator?.mediaDevices?.addEventListener) {
+      this._deviceListener = () => this.refreshRoute().catch(() => {});
+      globalThis.navigator.mediaDevices.addEventListener('devicechange', this._deviceListener);
+    }
   }
 
   /**
@@ -1084,6 +1302,7 @@ export class SketchpadEngine {
     if (info.gridLocked || (!this.beatSync && t.gridLoop > 0)) {
       samples = this._alignSamples(t, samples, info.ratio || 1, this.bpm);
     }
+    samples = this._applyTiming(t, samples);
     if (this.ctx) t.setSamples(this.ctx, samples, sr);
     else t.setSamples({ createBuffer: fakeBuffer }, samples, sr);
     t.syncInfo = info;
@@ -1126,7 +1345,7 @@ export class SketchpadEngine {
   guidePosition() {
     const idle = { phase: 'idle', step: -1, beat: 0, bar: 0, countIn: 0 };
     if (!this.ctx) return idle;
-    const heard = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    const heard = this.ctx.currentTime - this.heardLatencySec();
     const stepSec = this.stepSeconds();
     if (this.countingIn && this._countInBeats && this._countInBeats.length) {
       const countStart = this._countInBeats[0].time;
@@ -1617,7 +1836,7 @@ export class SketchpadEngine {
    */
   countInDisplay(now) {
     if (!this.countingIn || !this._countInBeats) return 0;
-    const t = Number.isFinite(now) ? now : this.ctx ? this.ctx.currentTime : 0;
+    const t = Number.isFinite(now) ? now : this.ctx ? this.ctx.currentTime - this.heardLatencySec() : 0;
     return countInNumberAt(this._countInBeats, this._recAlignTime, t);
   }
 
@@ -1722,11 +1941,9 @@ export class SketchpadEngine {
     this._silenceLaneBeingReplaced();
     this.harmonizer?.setDriveEnabled(false);
     this._captureStartCtx = now;
-    const latTail = Math.min(
-      MAX_LATENCY_COMP,
-      Number(this.ctx.outputLatency) || Number(this.ctx.baseLatency) || 0,
-    );
-    const inLat = Math.min(MAX_LATENCY_COMP, this.inputLatencySec());
+    const comp = this.latencyComp();
+    const latTail = Math.min(comp.maxSec, comp.outSec);
+    const inLat = Math.min(comp.maxSec, comp.inSec);
     // v0.5.8: a grid take needs [pre-roll + latency][one loop][tail] captured; the pre-roll
     // kept before beat 1 and the tail after bar 4 are what stop words being clipped.
     const capSec = this._gridLockedNow()
@@ -1826,7 +2043,8 @@ export class SketchpadEngine {
       this.countInNumber = n;
       this.onCountIn?.(n);
     }
-    if (this.ctx.currentTime >= this._recAlignTime) {
+    // v0.5.9: the numbers follow what the singer hears, so wait for the heard downbeat too.
+    if (this.ctx.currentTime - this.heardLatencySec() >= this._recAlignTime) {
       this._clearCountIn();
       this._status(this._recordingStatus());
       this._emitState();
@@ -1884,6 +2102,8 @@ export class SketchpadEngine {
         usedClick || grid ? { bpm: this.bpm, bars: this.autoLoop ? this.bars : 0, lead: clickLead, loop: gridLoop } : {},
       );
       track.sampleRate = result.sampleRate;
+      const compNow = this.latencyComp();
+      track.compMs = Math.round(compNow.totalSec * 1000);
       let synced = null;
       if (leadTake) {
         // Every new take into an empty idea gets its own bassline + chop feel.
@@ -1901,7 +2121,7 @@ export class SketchpadEngine {
       } else {
         if (leadTake) this.syncTrackIndex = this.armedIndex;
         track.sampleRate = result.sampleRate;
-        track.setSamples(this.ctx, grid ? this._gridLaneSamples(track) : samples, result.sampleRate);
+        track.setSamples(this.ctx, grid ? this._gridLaneSamples(track) : this._applyTiming(track, samples), result.sampleRate);
         this._routeHarmonyInput();
       }
       if (leadTake && this.keySync) this.applyVoiceKey();
@@ -1914,6 +2134,7 @@ export class SketchpadEngine {
         (autoStopped ? (this.autoLoop ? ' (frame filled)' : ' (max length)') : '') +
         (this.micAutoLevel ? ' · auto-leveled to -3 dBFS' : '') +
         (grid ? ' · grid-locked (beat 1 = the downbeat you heard)' : '') +
+        (compNow.source === 'calibrated' ? ' · Sync check applied (' + track.compMs + ' ms)' : '') +
         (latePadMs > 20 ? ' · mic opened ' + latePadMs + ' ms late (padded with silence)' : '') +
         (synced && !synced.silent ? ' · Beat Sync: ' + syncReadout(synced) : '');
       if (this.playing && this.autoLoop) {
@@ -1953,12 +2174,14 @@ export class SketchpadEngine {
       capture.startFrame >= 0
         ? capture.startFrame / sr
         : Number.isFinite(this._captureStartCtx) ? this._captureStartCtx : align;
+    const comp = this.latencyComp();
     return takeHeadSamples({
       sampleRate: sr,
       captureStartSec: startSec,
       downbeatSec: align,
-      outputLatencySec: Number(this.ctx.outputLatency) || Number(this.ctx.baseLatency) || 0,
-      inputLatencySec: this.inputLatencySec(),
+      outputLatencySec: comp.outSec,
+      inputLatencySec: comp.inSec,
+      maxLatencySec: comp.maxSec,
     });
   }
 
@@ -2322,6 +2545,10 @@ export class SketchpadEngine {
         track.clickBars = Number(t.clickBars) > 0 ? Number(t.clickBars) : 0;
         track.clickLead = Number(t.clickLead) > 0 ? Math.round(Number(t.clickLead)) : 0;
         track.gridLoop = Number(t.gridLoop) > 0 ? Math.round(Number(t.gridLoop)) : 0;
+        track.timingMs = clampTimingMs(t.timingMs);
+        track.timingBakedMs = track.timingMs; // saved samples already include it
+        track.preTiming = null;
+        track.compMs = Number.isFinite(t.compMs) ? t.compMs : null;
       } else {
         track.clear();
       }
