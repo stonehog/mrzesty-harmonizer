@@ -25,6 +25,15 @@
 
 import { playSample, playPitched, samplesReady } from './sampler.js';
 
+import {
+  NEW_STYLE_PROFILES,
+  NEW_DRUM_PATTERNS,
+  NEW_BASS_PATTERNS,
+  NEW_CHOP_PATTERNS,
+  NEW_STYLE_KITS,
+} from './beats-v056.js';
+import { PAD_ID, padToDrumPattern, emptyPad, normalizePad } from './beatPad.js';
+
 export const STEPS_PER_BAR = 16;
 export const BEATS_PER_BAR = 4;
 export const BASS_ROOT_HZ = 110; // A2 reference (synth fallback)
@@ -106,7 +115,7 @@ export const CHOP_VOICES = [
 ];
 export const CHOP_VOICE_IDS = CHOP_VOICES.map((v) => v.id);
 
-const SYNTH_KEYS = { rhodes: 1, organ: 1, synth: 1 };
+const SYNTH_KEYS = { rhodes: 1, organ: 1, synth: 1, bell: 1 };
 
 /**
  * Resolve the chop/keys patch for a pattern + voice override.
@@ -117,7 +126,7 @@ export function resolveChopVoice(pat, voice = 'auto') {
   const d = base.dur ?? 0.12;
   const v = CHOP_VOICE_IDS.includes(voice) ? voice : 'auto';
   if (v === 'auto') {
-    return { instrument: base.instrument, synth: false, register: base.register ?? 48, dur: d, gain: base.gain ?? 0.4, lp: base.lp, hp: base.hp, rev: base.rev, dly: base.dly };
+    return { instrument: base.instrument, synth: !!SYNTH_KEYS[base.instrument], register: base.register ?? 48, dur: d, gain: base.gain ?? 0.4, lp: base.lp, hp: base.hp, rev: base.rev, dly: base.dly };
   }
   const patches = {
     rhodes: { instrument: 'rhodes', register: 55, dur: Math.max(0.35, d * 1.2), gain: 0.3, lp: 3600, rev: 0.35, dly: base.dly ?? 0.15 },
@@ -224,6 +233,20 @@ export function playKeysSynth(ctx, dest, kind, midi, time, o = {}) {
     out.gain.setValueAtTime(peak, end);
     out.gain.linearRampToValueAtTime(0.0001, end + 0.05);
     stopAt = end + 0.08;
+  } else if (kind === 'bell') {
+    // v0.5.6 phonk cowbell: 808-style pair of detuned squares (≈ 1 : 1.48), band-passed, short.
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(Math.min(8000, f * 1.6), time);
+    bp.Q.setValueAtTime(1.4, time);
+    bp.connect(lp);
+    osc('square', f, 0.5, bp);
+    osc('square', f * 1.48, 0.38, bp);
+    out.gain.setValueAtTime(0.0001, time);
+    out.gain.linearRampToValueAtTime(peak * 1.1, time + 0.002);
+    out.gain.exponentialRampToValueAtTime(peak * 0.35, time + 0.05);
+    out.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.12, dur));
+    stopAt = time + Math.max(0.12, dur) + 0.05;
   } else {
     // Synth pad / pluck: two detuned saws + square sub, resonant low-pass sweep.
     osc('sawtooth', f * Math.pow(2, 7 / 1200), 0.4);
@@ -388,6 +411,9 @@ export const STYLE_PROFILES = [
     harmonyPreset: 'double-triad',
     timbreDesc: 'Uptempo 2-tone kit: kick on 1 & 3, crisp snare on 2 & 4, open-hat lift, rim/cross-stick, offbeat guitar skank on a separate chops lane & bouncy walking electric bass',
   },
+  // v0.5.6: ten new beats (trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house,
+  // jersey club, g-funk) — see beats-v056.js.
+  ...NEW_STYLE_PROFILES,
 ];
 
 /**
@@ -615,6 +641,7 @@ export const DRUM_PATTERNS = [
       0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2,
     ],
   },
+  ...NEW_DRUM_PATTERNS,
 ];
 
 /**
@@ -776,6 +803,7 @@ export const BASS_PATTERNS = [
       1.1, 0, 0.95, 0, 1.0, 0, 0.95, 0, 1.12, 0, 1.0, 0.95, 1.0, 0, 1.1, 1.2,
     ],
   },
+  ...NEW_BASS_PATTERNS,
 ];
 
 // Legacy pattern ID aliases so existing saved ideas or tests map cleanly
@@ -796,6 +824,8 @@ const LEGACY_DRUM_MAP = {
   twotone: 'ska',
   skank: 'ska',
 };
+// v0.5.6: 'boombap' is a real style now (it used to alias Noir Rap).
+delete LEGACY_DRUM_MAP.boombap;
 
 const LEGACY_BASS_MAP = {
   reggae: 'triphop',
@@ -815,12 +845,51 @@ const LEGACY_BASS_MAP = {
   skank: 'ska',
 };
 
+/** v0.5.6 Beat Pad: "My Beat" acts like a style everywhere a profile is looked up. */
+export const PAD_PROFILE = {
+  id: PAD_ID,
+  level: 0,
+  shortName: 'My Beat',
+  badge: 'Beat Pad',
+  title: 'Your own Beat Pad pattern',
+  group: 'pad',
+  defaultBpm: 100,
+  defaultSwing: 0,
+  timbreDesc: 'Your Beat Pad drums, with the bass & keys of the last style you picked',
+};
+
 export function getStyleProfile(id) {
+  if (id === PAD_ID) return PAD_PROFILE;
   const mapped = LEGACY_DRUM_MAP[id] || LEGACY_BASS_MAP[id] || id;
   return STYLE_PROFILES.find((s) => s.id === mapped) || STYLE_PROFILES[0];
 }
 
-export function getDrumPattern(id) {
+// v0.5.6 Beat Pad: the current pad, available as drum pattern id 'pad'.
+let currentPad = normalizePad(emptyPad('basic'));
+let currentPadPattern = padToDrumPattern(currentPad);
+
+/** Install a pad as the 'pad' drum pattern (returns the drum-pattern view). */
+export function setPadPattern(pad) {
+  currentPad = normalizePad(pad);
+  currentPadPattern = padToDrumPattern(currentPad);
+  return currentPadPattern;
+}
+
+export function getPadPattern() {
+  return currentPad;
+}
+
+export function isPadId(id) {
+  return id === PAD_ID;
+}
+
+/** Chops / keys follow the bass style when the drums come from the Beat Pad. */
+export function chopPatternFor(drumPatternId, bassPatternId) {
+  return getChopPattern(drumPatternId === PAD_ID ? bassPatternId : drumPatternId);
+}
+
+export function getDrumPattern(id, pad) {
+  if (id === PAD_ID) return pad ? padToDrumPattern(pad) : currentPadPattern;
   const mapped = LEGACY_DRUM_MAP[id] || id;
   return DRUM_PATTERNS.find((p) => p.id === mapped) || DRUM_PATTERNS[0];
 }
@@ -961,6 +1030,7 @@ export const CHOP_PATTERNS = [
     hp: 300,
     lp: 4200,
   },
+  ...NEW_CHOP_PATTERNS,
 ];
 
 export function getChopPattern(id) {
@@ -1523,7 +1593,75 @@ export const STYLE_KITS = {
     perc2: { s: 'rim_shot', g: 0.34 },
     bass: { voice: 'electric', lp: 2000, octave: -1, gain: 1.05, drive: true },
   },
+  ...NEW_STYLE_KITS,
+  // v0.5.6 Beat Pad kits (drum lanes only; bass/keys come from the selected style).
+  pad808: {
+    kick: { s: 'kick_808', g: 1.15 },
+    snare: { s: 'snare_hard', g: 0.66, rev: 0.28 },
+    ghost: { s: 'rim_click', g: 0.32 },
+    clap: { s: 'clap', g: 0.62, rev: 0.3 },
+    hat: { s: 'hat_closed_tight', g: 0.38, hp: 6000 },
+    open: { s: 'hat_open', g: 0.32, dur: 0.45 },
+    perc1: { s: 'rim_shot', g: 0.34 },
+    perc2: { s: 'shaker', g: 0.34 },
+    bass: { voice: '808', lp: 900, octave: -1, gain: 1.2 },
+  },
+  padboombap: {
+    kick: { s: 'kick_dusty', g: 1.1, lp: 4200 },
+    snare: { s: 'snare_crunch', g: 0.68, rev: 0.22 },
+    ghost: { s: 'snare_soft', g: 0.34 },
+    clap: { s: 'clap_solo', g: 0.55, rev: 0.2 },
+    hat: { s: 'hat_closed_soft', g: 0.5, lp: 9000 },
+    open: { s: 'hat_open', g: 0.4, dur: 0.5 },
+    perc1: { s: 'rim_click', g: 0.36 },
+    perc2: { s: 'shaker', g: 0.32 },
+    bass: { voice: 'upright', lp: 700, octave: -1, gain: 1.15 },
+  },
+  padhouse: {
+    kick: { s: 'kick_house', g: 1.1 },
+    snare: { s: 'snare_tight', g: 0.58 },
+    ghost: { s: 'clap_solo', g: 0.3 },
+    clap: { s: 'clap', g: 0.6, rev: 0.22 },
+    hat: { s: 'hat_zild', g: 0.36, hp: 7000 },
+    open: { s: 'hat_open_bright', g: 0.34, dur: 0.24 },
+    perc1: { s: 'rim_click', g: 0.32 },
+    perc2: { s: 'shaker', g: 0.34 },
+    bass: { voice: 'synth', lp: 900, octave: -1, gain: 0.95 },
+  },
+  padlive: {
+    kick: { s: 'kick_acoustic', g: 1.05 },
+    snare: { s: 'snare_live', g: 0.68, rev: 0.2 },
+    ghost: { s: 'snare_soft', g: 0.34 },
+    clap: { s: 'clap_solo', g: 0.5, rev: 0.18 },
+    hat: { s: 'hat_closed', g: 0.48 },
+    open: { s: 'hat_open', g: 0.42, dur: 0.45 },
+    perc1: { s: 'rim_shot', g: 0.32 },
+    perc2: { s: 'shaker', g: 0.34 },
+    bass: { voice: 'electric', lp: 2200, octave: -1, gain: 1.0 },
+  },
 };
+
+/**
+ * v0.5.6 Beat Pad live pads: play one drum sound right now (sample, or synth fallback).
+ * row: kick | snare | clap | hat | open | rim | shaker.
+ */
+export function playPadSound(ctx, dest, kitId, row, time, vel = 1) {
+  const kit = samplesReady() ? getStyleKit(kitId) : null;
+  const t = typeof time === 'number' ? time : ctx.currentTime;
+  const lane = kit
+    ? { kick: kit.kick, snare: kit.snare, clap: kit.clap || kit.snare, hat: kit.hat, open: kit.open, rim: kit.perc1, shaker: kit.perc2 }[row]
+    : null;
+  if (lane && playLane(ctx, dest, lane, t, vel)) return true;
+  if (row === 'kick') triggerKick(ctx, dest, t, vel, kitId);
+  else if (row === 'snare') triggerSnare(ctx, dest, t, vel, kitId);
+  else if (row === 'clap') triggerSnare(ctx, dest, t, vel, 'techno');
+  else if (row === 'hat') triggerHat(ctx, dest, t, vel * 0.85, kitId);
+  else if (row === 'open') triggerOpenHat(ctx, dest, t, 0.85, kitId);
+  else if (row === 'rim') triggerPerc(ctx, dest, t, 1, kitId);
+  else if (row === 'shaker') triggerPerc(ctx, dest, t, 2, kitId);
+  else return false;
+  return true;
+}
 
 export function getStyleKit(style) {
   return STYLE_KITS[style] || STYLE_KITS.triphop;
@@ -1890,9 +2028,17 @@ export function scheduleArrangedStep(opts) {
     } else if (d.h > 0) {
       if (!(kit && playLane(ctx, drums, kit.hat, hitTime, d.h * 0.95, stepSec))) triggerHat(ctx, drums, hitTime, d.h * 0.85, dStyle);
     }
+    if (d.c > 0) {
+      // v0.5.6 clap lane (Beat Pad): its own sample, layered with (not replacing) the snare.
+      const lane = kit ? kit.clap || kit.snare : null;
+      if (!(lane && playLane(ctx, drums, lane, hitTime, d.c, stepSec))) triggerSnare(ctx, drums, hitTime, d.c * 0.9, 'techno');
+    }
     if (d.p > 0) {
-      const lane = kit ? (d.p === 2 ? kit.perc2 : kit.perc1) : null;
-      if (!(lane && playLane(ctx, drums, lane, hitTime, 0.9, stepSec))) triggerPerc(ctx, drums, hitTime, d.p, dStyle);
+      // perc 1 = perc1 (rim), 2 = perc2 (shaker), 3 = both (Beat Pad).
+      for (const type of d.p === 3 ? [1, 2] : [d.p]) {
+        const lane = kit ? (type === 2 ? kit.perc2 : kit.perc1) : null;
+        if (!(lane && playLane(ctx, drums, lane, hitTime, 0.9, stepSec))) triggerPerc(ctx, drums, hitTime, type, dStyle);
+      }
     }
   }
 

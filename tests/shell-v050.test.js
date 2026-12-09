@@ -209,7 +209,7 @@ test('shell markup: Stage 1 is uncluttered, Stage 2 holds the creative controls'
   assert.ok(!/type="range"|data-mz-style|mz-styles|mz-harm|mz-switch|fader/i.test(cap), 'no knobs on Stage 1');
 
   for (const sp of STYLE_PROFILES) assert.ok(html.includes(`data-mz-style="${sp.id}"`));
-  assert.equal((html.match(/data-mz-style="/g) || []).length, 8);
+  assert.equal((html.match(/data-mz-style="/g) || []).length, STYLE_PROFILES.length);
   assert.ok(!/cumbia|shroom/i.test(html));
   for (const id of ['mz-harm', 'mz-dbl', 'mz-key', 'mz-play', 'mz-newtake', 'mz-export-open', 'mz-studio-toggle']) {
     assert.ok(html.includes(`id="${id}"`), id);
@@ -243,7 +243,7 @@ test('shell markup: export sheet presets, credit and Venmo only (no PayPal)', ()
   assert.ok(!/paypal/i.test(readFileSync(new URL('../src/ui/shellController.js', import.meta.url), 'utf8')));
 });
 
-test('package version is 0.5.5', () => {
+test('package version is 0.5.6', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '0.5.5');
+  assert.equal(pkg.version, '0.5.6');
 });

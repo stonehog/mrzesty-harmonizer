@@ -108,7 +108,7 @@ test('console renders the COUNT-IN toggle and Help button', () => {
 });
 
 test('help walkthrough (v0.5.x) covers the two-stage flow, Studio pages, export and support', () => {
-  assert.equal(HELP_STEPS.length, 14);
+  assert.equal(HELP_STEPS.length, 15);
   const html = helpBodyHtml();
   assert.doesNotMatch(html, /Enable Audio/i);
   assert.doesNotMatch(html, /Unit 0\d/);

@@ -254,7 +254,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
               </div>
 
               <!-- Illuminated Musical Style Hardware Pads -->
-              <div class="style-pad-bank" id="style-pads" role="radiogroup" aria-label="8 Musical Styles">
+              <div class="style-pad-bank" id="style-pads" role="radiogroup" aria-label="Musical styles">
                 ${STYLE_PROFILES.map((sp) => {
                   const active = sp.id === currentStyleId && engine.drumPatternId === sp.id && engine.bassPatternId === sp.id;
                   return `
@@ -314,7 +314,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
               <span class="sr-only" id="drum-lcd-sub">Bristol Downtempo Break</span>
               <span class="sr-only" id="drum-lcd-swing">SWING 24%</span>
 
-              <div class="pad-bank" id="drum-pads" role="radiogroup" aria-label="Drum Style 1 to 8">
+              <div class="pad-bank" id="drum-pads" role="radiogroup" aria-label="Drum styles">
                 ${DRUM_PATTERNS.map((p) => {
                   const info = parsePatternLabel(p.name);
                   const active = p.id === engine.drumPatternId;
@@ -338,6 +338,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
                   (p) =>
                     `<option value="${p.id}"${p.id === engine.drumPatternId ? ' selected' : ''}>${p.name}</option>`
                 ).join('')}
+                <option value="pad"${engine.drumPatternId === 'pad' ? ' selected' : ''}>★ · My Beat (Beat Pad)</option>
               </select>
             </div>
 
@@ -403,7 +404,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
               <span class="sr-only" id="bass-lcd-sub">Dark Bristol Sub Creep</span>
               <span class="sr-only" id="bass-lcd-root">KEY: A</span>
 
-              <div class="pad-bank" id="bass-pads" role="radiogroup" aria-label="Bass Style 1 to 8">
+              <div class="pad-bank" id="bass-pads" role="radiogroup" aria-label="Bass styles">
                 ${BASS_PATTERNS.map((p) => {
                   const info = parsePatternLabel(p.name);
                   const active = p.id === engine.bassPatternId;

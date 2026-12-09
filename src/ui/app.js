@@ -14,6 +14,7 @@ import {
   STYLE_PROFILES,
   getStyleProfile,
   getChopPattern,
+  chopPatternFor,
 } from '../audio/kits.js';
 import { saveIdea, listIdeas, loadIdea, deleteIdea, getLastIdeaId } from '../modules/storage.js';
 import { drawTrackWaveform } from './waveform.js';
@@ -331,7 +332,10 @@ export function mountApp(root, engine) {
   }
 
   function updateRhythmDisplays() {
-    const drumPat = DRUM_PATTERNS.find((p) => p.id === engine.drumPatternId) || DRUM_PATTERNS[0];
+    const drumPat =
+      engine.drumPatternId === 'pad'
+        ? { id: 'pad', level: '★', name: '★ · My Beat (Beat Pad)' }
+        : DRUM_PATTERNS.find((p) => p.id === engine.drumPatternId) || DRUM_PATTERNS[0];
     const dInfo = parsePatternLabel(drumPat.name);
     drumLcdName.textContent = `${drumPat.level} · ${dInfo.title}`;
     if (drumLcdSub) drumLcdSub.textContent = dInfo.sub;
@@ -377,7 +381,7 @@ export function mountApp(root, engine) {
     });
 
     if (chopLcdName) {
-      const chopPat = getChopPattern(engine.drumPatternId);
+      const chopPat = chopPatternFor(engine.drumPatternId, engine.bassPatternId);
       const cv = CHOP_VOICES.find((v) => v.id === (engine.chopsVoice || 'auto')) || CHOP_VOICES[0];
       chopLcdName.textContent = (chopPat ? chopPat.label : '—') + (cv.id === 'auto' ? '' : ' · ' + cv.label);
     }
@@ -393,7 +397,7 @@ export function mountApp(root, engine) {
       styleLcdMeta.textContent = `${engine.bpm} BPM · ${swingPct}% SWING · ${varUpper}`;
     }
     if (isUnified) {
-      if (styleLcdTag) styleLcdTag.textContent = `STYLE 0${drumStyle.level} · ${drumStyle.badge}`;
+      if (styleLcdTag) styleLcdTag.textContent = `STYLE ${String(drumStyle.level).padStart(2, '0')} · ${drumStyle.badge}`;
       if (styleLcdName) styleLcdName.textContent = `${drumStyle.shortName} · ${drumStyle.title}`;
       if (styleLcdDesc) styleLcdDesc.textContent = drumStyle.timbreDesc;
     } else {

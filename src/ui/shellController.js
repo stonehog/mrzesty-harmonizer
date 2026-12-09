@@ -21,6 +21,22 @@ import {
   tapTempoBpm,
 } from './stage.js';
 import { SCALE_TYPES } from './consoleTemplate.js';
+import { tip, mountTips } from './tips.js';
+import { mountBeatPad } from './beatPadUi.js';
+
+/** v0.5.6: inline tip next to each Studio card title. */
+export const STUDIO_CARD_TIPS = {
+  'Tempo & swing': 'tempoSwing',
+  Density: 'density',
+  'Drum kit': 'drumKit',
+  'Groove & lick': 'grooveLick',
+  'Chops & keys': 'chopsKeys',
+  Bass: 'bass',
+  'Harmonizer & Effects': 'fx',
+  'Record a take': 'recordTake',
+  'Vox 1–3 & mic': 'vox',
+  'Mix & session': 'mix',
+};
 
 /**
  * @param {object} o
@@ -43,7 +59,8 @@ export function buildStudioPages(root) {
     c.className = 'mzs-card';
     const h = document.createElement('div');
     h.className = 'mzs-card-head';
-    h.innerHTML = `<h3>${title}</h3>${sub ? `<span>${sub}</span>` : ''}`;
+    const t = STUDIO_CARD_TIPS[title];
+    h.innerHTML = `<h3>${title.replace('&', '&amp;')}${t ? ' ' + tip(t) : ''}</h3>${sub ? `<span>${sub}</span>` : ''}`;
     c.appendChild(h);
     for (const n of nodes.flat()) if (n) c.appendChild(n);
     return c;
@@ -99,7 +116,7 @@ function syncCard() {
   const c = document.createElement('section');
   c.className = 'mzs-card mzs-sync';
   c.innerHTML = `
-    <div class="mzs-card-head"><h3>Vocal timing &amp; sync</h3><span>Lines your take up with beat 1 and the groove tempo</span></div>
+    <div class="mzs-card-head"><h3>Vocal timing &amp; sync ${tip('vocalSync')}</h3><span>Lines your take up with beat 1 and the groove tempo</span></div>
     <div class="mzs-sync-modes" role="radiogroup" aria-label="Sync mode">
       <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="off">Off</button>
       <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="voice">Match Voice</button>
@@ -119,6 +136,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   const $ = (s) => root.querySelector(s);
   const mz = $('#mz');
   buildStudioPages(root);
+  const tips = mountTips(root);
+  let padUi = null;
   // Fixed-position overlays from the console must not live inside the (collapsed) Studio drawer.
   for (const id of ['#count-in-overlay', '#help-overlay']) {
     const el = $(id);
@@ -276,6 +295,9 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
       : 'Single pass';
     const unified = engine.drumPatternId === engine.bassPatternId;
     root.querySelectorAll('[data-mz-style]').forEach((b) => setRadio(b, unified && b.dataset.mzStyle === engine.drumPatternId));
+    const myBeat = $('#mz-mybeat');
+    if (myBeat) setRadio(myBeat, engine.usingBeatPad());
+    padUi?.sync();
     const { harmOn, dblOn } = voicesState();
     setSwitch(els.harm, harmOn);
     setSwitch(els.dbl, dblOn);
@@ -413,6 +435,14 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     engine.stop();
     dispatch({ type: 'NEW_TAKE' });
     syncAll();
+  });
+
+  // v0.5.6 Beat Pad card + "My Beat" chip.
+  padUi = mountBeatPad({ root, engine, powerUp, onChange: () => syncExperiment() });
+  $('#mz-mybeat')?.addEventListener('click', async () => {
+    padUi?.open();
+    await padUi?.useIt(true);
+    syncExperiment();
   });
 
   $('#mz-styles').addEventListener('click', (e) => {
@@ -664,6 +694,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     setStatus: setMzStatus,
     getState: () => state,
     dispatch,
+    tips,
+    padUi,
   };
 }
 

@@ -316,9 +316,9 @@ test('WAV / TikTok export renders the chosen Chops & Keys voice (and Auto Lick f
 test('Stage 2 has Voice Key Sync under Beat Sync; Key picker stays', () => {
   const html = buildShellHtml(new SketchpadEngine(), 'light', 'major');
   assert.ok(html.indexOf('id="mz-sync"') < html.indexOf('id="mz-keysync"'));
-  assert.match(html, /<strong>Voice Key Sync<\/strong>/);
+  assert.match(html, /<strong>Voice Key Sync\b/);
   assert.match(html, /id="mz-key"/);
-  assert.match(html, /MrZesty v0\.5\.[45]/);
+  assert.match(html, /MrZesty v0\.5\.[456]/);
   // Chops & Keys voice pills mirror the Bass voice picker.
   for (const v of CHOP_VOICE_IDS) assert.match(html, new RegExp(`data-chop-voice="${v}"`));
   assert.match(html, /data-bass-voice="auto"/);

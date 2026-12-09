@@ -9,7 +9,7 @@ import { renderOfflineHarmony } from './pitchShiftDsp.js';
 import {
   getDrumPattern,
   getBassPattern,
-  getChopPattern,
+  chopPatternFor,
   scheduleStepHits,
   STEPS_PER_BAR,
 } from './kits.js';
@@ -32,6 +32,7 @@ import { buildArrangement } from './groove.js';
  * @param {boolean} [spec.chopsMute]
  * @param {string} spec.drumPatternId
  * @param {string} spec.bassPatternId
+ * @param {object} [spec.padPattern]  v0.5.6 Beat Pad (when drumPatternId is 'pad')
  * @param {number} [spec.swing=0]
  * @param {number} [spec.bassRootSemis=0]
  * @param {number} [spec.bassOctave=0]   -1 | 0 | +1
@@ -97,9 +98,9 @@ export async function bounceMix(spec) {
   setFxLaneLevel(offline, bassGain, bassGain.gain.value);
   setFxLaneLevel(offline, chopGain, chopGain.gain.value);
 
-  const drumPattern = getDrumPattern(spec.drumPatternId);
+  const drumPattern = getDrumPattern(spec.drumPatternId, spec.padPattern || undefined);
   const bassPattern = getBassPattern(spec.bassPatternId);
-  const chopPattern = getChopPattern(spec.drumPatternId);
+  const chopPattern = chopPatternFor(spec.drumPatternId, spec.bassPatternId);
   const stepSec = 60 / spec.bpm / 4;
   const totalSteps = Math.ceil(durationSec / stepSec);
   const swing = spec.swing ?? 0;
@@ -116,6 +117,7 @@ export async function bounceMix(spec) {
     bandFeel: spec.bandFeel || 'normal',
     grooveSeed: spec.grooveSeed || 0,
     bars: spec.bars,
+    padPattern: spec.padPattern || undefined,
   });
   const loopSteps = Math.max(1, (spec.bars || 4) * STEPS_PER_BAR);
   const lickPlan = spec.lickPlan || null;

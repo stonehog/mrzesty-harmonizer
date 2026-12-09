@@ -7,6 +7,7 @@
  * strictly post-recording on the recorded vocal tracks (Vox 1–3 or All Vox).
  */
 
+import { PAD_ID, PAD_SWING, normalizePad, quantizeTap } from './beatPad.js';
 import {
   MicCapture,
   encodeWav,
@@ -24,7 +25,10 @@ import { VocalTrack, startTrackSource } from './tracks.js';
 import {
   getDrumPattern,
   getBassPattern,
-  getChopPattern,
+  chopPatternFor,
+  playPadSound,
+  setPadPattern as installPadPattern,
+  getPadPattern,
   getStyleProfile,
   scheduleStepHits,
   triggerClick,
@@ -55,14 +59,13 @@ import {
   GROOVE_COUNT,
 } from './groove.js';
 import { HarmonizerModule } from '../modules/harmonizer.js';
+import { createTickClock, scheduleAheadFor, lateStepsToSkip, pageInBackground } from './tickClock.js';
 
 const TRACK_COUNT = 3;
 /** Scheduler tick (ms) and how far ahead each tick books hits (s). The tick only books
  * the handful of 16th-notes that fall inside the window, so it stays well under 1 ms. */
 export const LOOKAHEAD_MS = 25;
-export const SCHEDULE_AHEAD = 0.12;
-/** Lite mode books further ahead so a busy main thread can't starve the scheduler. */
-export const SCHEDULE_AHEAD_LITE = 0.2;
+export { SCHEDULE_AHEAD, SCHEDULE_AHEAD_LITE, SCHEDULE_AHEAD_HIDDEN } from './tickClock.js';
 /** Wait this long after the last vox fader move before re-rendering All Vox harmony. */
 const HARMONY_RERENDER_DEBOUNCE_MS = 400;
 /** Never compensate more than this much output latency on a take (s). */
@@ -192,6 +195,11 @@ export class SketchpadEngine {
     this.onPitch = null;
     /** @type {((step: number, bar: number, beat: number) => void) | null} */
     this.onBeat = null;
+    /** v0.5.6 scheduler diagnostics (background-tab smoothness). */
+    this.schedStats = { ticks: 0, booked: 0, lateSteps: 0, skippedSteps: 0, maxLateMs: 0, maxGapMs: 0, lastTick: 0, background: false };
+    this._beatQueue = [];
+    this._gate = null;
+    this._clock = null;
     /** @type {((n: number) => void) | null} */
     this.onCountIn = null;
     /** @type {(() => void) | null} */
@@ -218,13 +226,78 @@ export class SketchpadEngine {
     this.autoLick = false;
     this._arrCache = null;
     this._lickCache = null;
+    /** v0.5.6 Beat Pad: the pad behind drum pattern 'pad' ("My Beat"). */
+    this.padPattern = getPadPattern();
+    this._padRev = 0;
+  }
+
+  // ---------------------------------------------------------------- Beat Pad (v0.5.6)
+
+  /** Update the Beat Pad pattern (live: the next step that plays uses it). */
+  setPadPattern(pad) {
+    this.padPattern = normalizePad(pad);
+    installPadPattern(this.padPattern);
+    this._padRev += 1;
+    this._arrCache = null;
+    if (this.drumPatternId === PAD_ID) this.swing = this.padPattern.swing ? PAD_SWING.on : PAD_SWING.off;
+    this._emitState();
+    return this.padPattern;
+  }
+
+  /**
+   * Use the Beat Pad as the beat under your bars. Bass & keys stay with the current style.
+   * Tempo follows the pad unless your recorded take holds it (same rules as picking a style).
+   */
+  useBeatPad(pad, opts = {}) {
+    if (pad) this.setPadPattern(pad);
+    this.drumPatternId = PAD_ID;
+    this.styleId = PAD_ID;
+    this.swing = this.padPattern.swing ? PAD_SWING.on : PAD_SWING.off;
+    this._arrCache = null;
+    const lockSync = this._syncActive() && this.syncMode === 'lock' && this._onlySyncTrackHasAudio();
+    const canChangeTempo = opts.forceBpm || (!this.lockTempo && (!this.hasRecordedVocals() || lockSync));
+    if (canChangeTempo && opts.keepTempo !== true) {
+      const before = this.bpm;
+      this.bpm = Math.max(40, Math.min(200, this.padPattern.bpm));
+      if (this._syncActive() && this.bpm !== before) {
+        if (this.syncMode === 'voice') this.syncMode = 'lock';
+        this._resync({ keepTempo: true });
+      }
+    }
+    if (opts.enableKits !== false) this.drumsOn = true;
+    if (typeof opts.withBand === 'boolean') {
+      this.bassOn = opts.withBand;
+      this.chopsOn = opts.withBand;
+    }
+    this._status('Beat: My Beat (' + this.bpm + ' BPM' + (canChangeTempo ? '' : ', locked to vocal take') + ')');
+    this._emitState();
+    return canChangeTempo;
+  }
+
+  usingBeatPad() {
+    return this.drumPatternId === PAD_ID;
+  }
+
+  /** Live pad: play one drum sound now through the drum lane. */
+  playPadHit(row, kitId = this.padPattern.kit) {
+    if (!this.ctx || !this.drumGain) return false;
+    return playPadSound(this.ctx, this.drumGain, kitId, row, this.ctx.currentTime, 1);
+  }
+
+  /** Which pad column (0–15) is sounding right now, for recording live taps; −1 when stopped. */
+  padStepNow() {
+    if (!this.playing || !this.ctx) return -1;
+    const stepSec = this.stepSeconds();
+    const heard = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    return quantizeTap(heard, this._nextNoteTime - this._currentStep * stepSec, stepSec);
   }
 
   // ---------------------------------------------------------------- Groove (v0.5.3)
 
   /** Current band arrangement (memoized; rebuilt when style / feel / density / groove change). */
   arrangement() {
-    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars)].join('|');
+    const padRev = this.drumPatternId === PAD_ID ? this._padRev : -1;
+    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars), padRev].join('|');
     if (!this._arrCache || this._arrCache.key !== key) {
       this._arrCache = buildArrangement({
         drumPatternId: this.drumPatternId,
@@ -233,7 +306,9 @@ export class SketchpadEngine {
         bandFeel: this.bandFeel,
         grooveSeed: this.grooveSeed,
         bars: this.bars,
+        padPattern: this.padPattern,
       });
+      this._arrCache.key = key;
     }
     return this._arrCache;
   }
@@ -406,6 +481,7 @@ export class SketchpadEngine {
     this._useWorklet = await prepareCaptureWorklet(this.ctx);
 
     this.ready = true;
+    this._watchPageState();
     this._emitState();
     await this.loadSamples();
   }
@@ -1113,7 +1189,12 @@ export class SketchpadEngine {
       this._phraseStopAt = 0;
     }
 
-    this._timer = window.setInterval(() => this._scheduler(), LOOKAHEAD_MS);
+    this._openBandGate();
+    this._beatQueue = [];
+    this._clock = createTickClock(() => this._scheduler(), LOOKAHEAD_MS);
+    this._clockKind = this._clock.kind;
+    this._clock.start();
+    this._scheduler();
     this._status(this.autoLoop ? 'Looping' : 'Playing phrase');
     this._emitState();
   }
@@ -1128,10 +1209,13 @@ export class SketchpadEngine {
 
   _haltTransport() {
     this.playing = false;
-    if (this._timer) {
-      clearInterval(this._timer);
-      this._timer = 0;
+    if (this._clock) {
+      this._clock.stop();
+      this._clock = null;
     }
+    // Hits already booked ahead (up to SCHEDULE_AHEAD_HIDDEN in a background tab) stop now.
+    this._closeBandGate(this.ctx ? this.ctx.currentTime : 0);
+    this._beatQueue = [];
     this._stopTrackPlayback();
     this._currentStep = 0;
     this._phraseStopAt = 0;
@@ -1510,23 +1594,44 @@ export class SketchpadEngine {
       return;
     }
 
-    const drum = getDrumPattern(this.drumPatternId);
+    const drum = getDrumPattern(this.drumPatternId, this.padPattern);
     const bass = getBassPattern(this.bassPatternId);
-    const chops = getChopPattern(this.drumPatternId);
+    const chops = chopPatternFor(this.drumPatternId, this.bassPatternId);
     const stepSec = this.stepSeconds();
     const stepsInLoop = this.bars * STEPS_PER_BAR;
     const arrangement = this.arrangement();
     const lick = this.lickPlan();
 
-    const ahead = this.liteMode ? SCHEDULE_AHEAD_LITE : SCHEDULE_AHEAD;
-    while (this._nextNoteTime < this.ctx.currentTime + ahead) {
+    const now = this.ctx.currentTime;
+    const stats = this.schedStats;
+    stats.ticks += 1;
+    if (stats.lastTick) stats.maxGapMs = Math.max(stats.maxGapMs, (now - stats.lastTick) * 1000);
+    stats.lastTick = now;
+    this._drainBeats(now);
+    // A stalled tick (throttled background timer) must never fire a burst of late hits:
+    // skip whole steps that are already in the past and carry on in time.
+    const skip = lateStepsToSkip(this._nextNoteTime, now, stepSec);
+    if (skip > 0) {
+      stats.skippedSteps += skip;
+      stats.maxLateMs = Math.max(stats.maxLateMs, (now - this._nextNoteTime) * 1000);
+      this._nextNoteTime += skip * stepSec;
+      this._currentStep += skip;
+      if (this.autoLoop) this._currentStep %= stepsInLoop;
+    }
+    const background = pageInBackground();
+    stats.background = background;
+    const ahead = scheduleAheadFor({ lite: this.liteMode, background });
+    const gate = this._gate || {};
+    while (this._nextNoteTime < now + ahead) {
       const stepInBar = this._currentStep % STEPS_PER_BAR;
+      if (this._nextNoteTime < now) stats.lateSteps += 1;
+      stats.booked += 1;
       scheduleStepHits({
         ctx: this.ctx,
-        drumDest: this.drumGain,
-        bassDest: this.bassGain,
-        chopDest: this.chopGain,
-        metroDest: this.metroGain,
+        drumDest: gate.drum || this.drumGain,
+        bassDest: gate.bass || this.bassGain,
+        chopDest: gate.chop || this.chopGain,
+        metroDest: gate.metro || this.metroGain,
         time: this._nextNoteTime,
         stepInBar,
         stepIndex: this._currentStep,
@@ -1543,7 +1648,6 @@ export class SketchpadEngine {
         bassOctave: this.bassOctave,
         bassVoice: this.bassVoice,
         chopsVoice: this.chopsVoice,
-      chopsVoice: this.chopsVoice,
         variation: this.variation,
         arrangement,
         loopSteps: stepsInLoop,
@@ -1552,7 +1656,8 @@ export class SketchpadEngine {
 
       const bar = Math.floor(this._currentStep / STEPS_PER_BAR) + 1;
       const beat = Math.floor(stepInBar / 4) + 1;
-      this.onBeat?.(this._currentStep, bar, beat);
+      // The UI hears about a step when it actually sounds, not when it was booked.
+      this._beatQueue.push({ time: this._nextNoteTime, step: this._currentStep, bar, beat });
 
       this._nextNoteTime += stepSec;
       this._currentStep += 1;
@@ -1560,6 +1665,94 @@ export class SketchpadEngine {
         this._currentStep = 0;
       }
     }
+    this._drainBeats(now);
+  }
+
+  /** Fire queued onBeat callbacks whose step time has arrived (UI follows the audio clock). */
+  _drainBeats(now) {
+    const q = this._beatQueue;
+    if (!q || !q.length) return;
+    let last = null;
+    while (q.length && q[0].time <= now + 0.005) last = q.shift();
+    if (last) this.onBeat?.(last.step, last.bar, last.beat);
+  }
+
+  /**
+   * Per-run band gate: every booked hit goes through it, so Stop / tempo restarts silence
+   * hits that were booked ahead (a background tab books up to SCHEDULE_AHEAD_HIDDEN ahead).
+   */
+  _openBandGate() {
+    if (!this.ctx || typeof this.ctx.createGain !== 'function' || !this.drumGain) {
+      this._gate = null;
+      return;
+    }
+    const mk = (dest) => {
+      const g = this.ctx.createGain();
+      g.gain.value = 1;
+      g.connect(dest);
+      return g;
+    };
+    this._gate = { drum: mk(this.drumGain), bass: mk(this.bassGain), chop: mk(this.chopGain), metro: mk(this.metroGain) };
+  }
+
+  _closeBandGate(at) {
+    const gate = this._gate;
+    this._gate = null;
+    if (!gate || !this.ctx) return;
+    const t = Math.max(this.ctx.currentTime, at || 0);
+    for (const g of Object.values(gate)) {
+      try {
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(1, t);
+        g.gain.linearRampToValueAtTime(0, t + 0.012);
+      } catch {
+        /* */
+      }
+    }
+    setTimeout(() => {
+      for (const g of Object.values(gate)) {
+        try {
+          g.disconnect();
+        } catch {
+          /* */
+        }
+      }
+    }, Math.max(0, (t - this.ctx.currentTime) * 1000) + 300);
+  }
+
+  /**
+   * Back in the foreground: drop hits booked far ahead (so control changes are heard right
+   * away again) and re-book from the next step with the normal short window.
+   */
+  _rebookAhead() {
+    if (!this.playing || !this.ctx || !this._beatQueue) return;
+    const now = this.ctx.currentTime;
+    const q = this._beatQueue;
+    // Keep what a foreground tick would have booked anyway; re-book everything after it.
+    const keepUntil = now + scheduleAheadFor({ lite: this.liteMode });
+    const last = q[q.length - 1];
+    if (!last || last.time <= keepUntil + 0.05) return; // nothing booked far ahead
+    const idx = q.findIndex((e) => e.time > keepUntil);
+    if (idx < 0) return;
+    const from = q[idx];
+    q.length = idx;
+    this._closeBandGate(from.time - 0.004);
+    this._openBandGate();
+    this._nextNoteTime = from.time;
+    this._currentStep = from.step;
+    this._scheduler();
+  }
+
+  _watchPageState() {
+    if (this._pageWatch || typeof document === 'undefined' || typeof window === 'undefined') return;
+    this._pageWatch = () => {
+      if (!this.playing) return;
+      if (pageInBackground()) this._scheduler(); // book the long window right away
+      else this._rebookAhead();
+    };
+    document.addEventListener('visibilitychange', this._pageWatch);
+    window.addEventListener('blur', this._pageWatch);
+    window.addEventListener('focus', this._pageWatch);
   }
 
   snapshot() {
@@ -1583,6 +1776,7 @@ export class SketchpadEngine {
       styleId: this.styleId,
       drumPatternId: this.drumPatternId,
       bassPatternId: this.bassPatternId,
+      padPattern: normalizePad(this.padPattern),
       variation: this.variation,
       bassRootSemis: this.bassRootSemis,
       bassOctave: this.bassOctave,
@@ -1638,6 +1832,11 @@ export class SketchpadEngine {
     this.drumVolume = typeof idea.drumVolume === 'number' ? idea.drumVolume : 0.85;
     this.bassVolume = typeof idea.bassVolume === 'number' ? idea.bassVolume : 0.85;
     this.chopVolume = typeof idea.chopVolume === 'number' ? idea.chopVolume : 0.85;
+    if (idea.padPattern) {
+      this.padPattern = normalizePad(idea.padPattern);
+      installPadPattern(this.padPattern);
+      this._padRev += 1;
+    }
     this.drumPatternId = getDrumPattern(idea.drumPatternId || 'triphop').id;
     this.bassPatternId = getBassPattern(idea.bassPatternId || 'triphop').id;
     this.styleId = idea.styleId || this.drumPatternId;
@@ -1759,6 +1958,7 @@ export class SketchpadEngine {
       chopVolume: this.chopVolume,
       drumPatternId: this.drumPatternId,
       bassPatternId: this.bassPatternId,
+      padPattern: this.drumPatternId === PAD_ID ? normalizePad(this.padPattern) : null,
       variation: this.variation,
       swing: this.swing,
       bassRootSemis: this.bassRootSemis,

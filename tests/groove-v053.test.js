@@ -34,8 +34,8 @@ const chopSig = (a) => a.chops.map((c) => (c ? c.ivs.join(',') : '.')).join(' ')
 const fillSnares = (a) => onsets(a, (i) => i >= (a.cycleBars - 1) * 16 + 8 && a.drums[i].s > 0).length;
 const fillBass = (a) => onsets(a, (i) => i >= (a.cycleBars - 1) * 16 + 8 && !!a.bass[i]).length;
 
-test('there are 8 styles and all have drums, bass and a chop/keys part', () => {
-  assert.equal(STYLES.length, 8);
+test('there are 18 styles (8 + 10 v0.5.6 beats) and all have drums, bass and a chop/keys part', () => {
+  assert.equal(STYLES.length, 18);
   for (const s of STYLES) assert.ok(arr(s).chopPattern, s + ' chops');
 });
 

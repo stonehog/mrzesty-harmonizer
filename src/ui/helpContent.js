@@ -1,12 +1,12 @@
 /**
- * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.5).
+ * Plain-language walkthrough used by the in-app Help sheet and HOW-TO-USE.md (v0.5.6).
  * Written so a non-technical person can follow it, one step at a time.
  */
 
 export const HELP_TITLE = 'How to use MrZesty';
 
 export const HELP_INTRO =
-  'MrZesty is a small music sketchpad that runs in your web browser. Sing a short idea, try it with different band styles, add harmonies, and save a backing track for TikTok or Instagram. You do not need to install anything or make an account.';
+  'MrZesty is a small music sketchpad that runs in your web browser. Sing a short idea, try it with different band styles, add harmonies, and save a backing track for TikTok or Instagram. You do not need to install anything or make an account. Quick help is built in: tap the small “i” next to any button or setting for a one-line explanation of what it does and when to use it. This page is the long version.';
 
 export const SUPPORT_URL = 'https://www.venmo.com/u/stonehog';
 
@@ -24,7 +24,7 @@ export const HELP_STEPS = [
   {
     group: 'Step 2 · Experiment',
     title: '3. Pick a style',
-    body: 'As soon as your take ends, the Experiment screen opens and your loop plays. Under Pick a style, tap any of the eight styles (Trip-Hop, Noir Rap, Techno, Alt-Rock, Acid Jazz, Brown Sound, Art-Funk, Ska). Each one is a ready-made band with drums, bass and chords, and you hear your voice with it right away. Use Play or Pause at the top. New Take takes you back to the Record screen if you want to sing it again.',
+    body: 'As soon as your take ends, the Experiment screen opens and your loop plays. Under Pick a style, tap any style. The eight MrZesty originals are Trip-Hop, Noir Rap, Techno, Alt-Rock, Acid Jazz, Brown Sound, Art-Funk and Ska. Under New beats there are ten more: Trap (140 BPM), Drill (142), Phonk (130), Boom Bap (90), Lo-Fi (78), Reggaeton (95), Afrobeats (106), House (124), Jersey Club (140) and G-Funk (94). Each one is a ready-made band with drums, bass and chords, and you hear your voice with it right away. My Beat, at the end, plays the beat you made on the Beat Pad (see step 8). Use Play or Pause at the top. New Take takes you back to the Record screen if you want to sing it again.',
   },
   {
     group: 'Step 2 · Experiment',
@@ -47,38 +47,43 @@ export const HELP_STEPS = [
     body: 'With Voice Key Sync on, the band plays in the key you sang, so you do not have to pick one. If your song is in a minor key and the style is a bright one (or the other way round), the band uses the matching relative key, which has the same notes you sang. You can still pick a Key by hand (C, D, E and so on); doing that turns Voice Key Sync off, and tapping Voice Key Sync back on returns the band to your sung key. Bass octave moves the bass lower (-1), normal (0) or higher (+1).',
   },
   {
+    group: 'Step 2 · Experiment',
+    title: '8. Make your own beat (Beat Pad)',
+    body: 'Under the styles, tap Open Beat Pad. Each row is a drum (Kick, Snare, Clap, Hi-hat, Open hat, Rim, Shaker) and each of the 16 squares is a sixteenth of a bar, so every group of four squares is one beat. Tap a square to light it up, tap again to turn it off. Not sure where to start? Pick a starter (Basic beat, Trap, Boom bap, Four on the floor, Reggaeton) and change it. Kit changes the drum sounds (808, Boom Bap, House, Live Kit), Tempo sets the speed, and Swing gives it a bounce. The big Live pads play a drum the moment you tap them; turn on Record taps and, while your beat plays, each tap is written into the nearest square. Tap Use as my beat (or the My Beat style button) to put it under your voice: the bass and keys come from the last style you picked, or turn With band off for just your drums. It works with Beat Sync, Feel, Density, New Groove and every export, just like a built-in style. Save keeps your beat in this browser (Load and Delete are next to it), and your latest grid is remembered for next time.',
+  },
+  {
     group: 'Studio Controls',
-    title: '8. Open Studio Controls',
+    title: '9. Open Studio Controls',
     body: 'Under the Export button, tap Studio Controls for the full set of controls. They are split into four pages so you only see one thing at a time. Tap a tab at the top to switch pages. Play and Stop stay at the top of every page.',
   },
   {
     group: 'Studio Controls',
-    title: '9. Drums page',
+    title: '10. Drums page',
     body: 'Tempo & swing sets BPM (turn Lock on to keep the speed when you change style), the loop length in bars, and swing (how loose or straight the beat feels). Density chooses how much the band plays: Sparse strips the band back to long root notes, one or two open chords per bar and a simple beat, so your voice has lots of air; Normal is each style’s signature groove; Dense is the full band, with octave jumps and passing notes in the bass, quick 16th-note chord figures, busier hi-hats and percussion, and a drum fill with a bass walk in bar 4 that leads back to the top. Drum kit switches the drums on or off, mutes them, sets their level, and lets you mix any drum pattern with any bass. Style and Half / Normal / Double feel are on the Experiment screen, so they are not repeated here.',
   },
   {
     group: 'Studio Controls',
-    title: '10. Bass & Chops page',
+    title: '11. Bass & Chops page',
     body: 'Groove & lick has New Groove, Auto Lick and Voice Key Sync. Chops & keys is the chord part that plays with the band: switch it on or off, mute it, set its level, and pick its Voice: Auto (the style’s own sound), Rhodes (warm electric piano), Piano (acoustic stabs), Funk Gtr (clean, short guitar skank), Organ (B3-style drawbar swell), Synth (pad / pluck with a filter sweep) or Vibes (soft mallets). Auto Lick plays in the same voice, and saved ideas, WAV export and TikTok / IG exports all keep it. Bass has its own on, mute and level controls, eight bass patterns, the key (C to B), the octave (-1, 0, +1), and the bass voice (Auto, Upright, Electric, 808, 808 Slide, Synth).',
   },
   {
     group: 'Studio Controls',
-    title: '11. Harmonizer & Effects page',
+    title: '12. Harmonizer & Effects page',
     body: 'This is the detailed version of the Harmonizer and Doubler. Engage FX turns them on. Source feed chooses which voice lane (Vox 1, 2, 3, or all) gets the effects. One-tap presets: Double Only, Double + Triad, Harmony Only. The Doubler has a Mix level and a width (Subtle, Classic, Wide). Under Harmony you choose the key and voicing type, balance your Dry lead against the Wet FX, and set up to three harmony voices, each with its own interval, level and pan (left to right).',
   },
   {
     group: 'Studio Controls',
-    title: '12. Vocals & Mix page',
+    title: '13. Vocals & Mix page',
     body: 'Record a take records into the armed lane, with Loop and Click (a metronome) switches and Count-in. Vocal timing & sync sets Beat Sync to Off, Match Voice or Lock to Beat, shows what it did (for example Trimmed 180ms lead-in · Detected 94 BPM), and has the Timing nudge slider (-100 to +100 ms) and a Re-align button. Vox 1-3 & mic holds your three vocal lanes: tap Arm to choose where the next take goes, use the lane slider to make it quieter, Mute to hide it, Clear to erase it, and Harmonize to send it to the effects. Tap Mic Check, sing, and raise Mic Gain until the Input meter moves well, but stop if Clip lights up; turn Mic Check off when you are done. Auto-Level evens out each take for you. Below that, Mix & session has the master level, Save Idea (kept in this browser on this device), Export WAV (a standard sound file of the whole mix), saved ideas you can load or delete, Reset, and Lite. If playback sounds choppy, turn Lite on: it turns down on-screen motion and live echo so the computer can keep the beat steady.',
   },
   {
     group: 'Share it',
-    title: '13. Export for TikTok / IG Story',
+    title: '14. Export for TikTok / IG Story',
     body: 'Tap Export for TikTok / IG Story. Choose a length: 15s (Story or TikTok quick), 30s (TikTok or Reels), 60s (extended), or 1x Loop (your loop at its original length). For 15, 30 and 60 seconds the music repeats to fill the time and fades out smoothly at the end, so it drops cleanly into TikTok, Instagram or CapCut. It is audio only, and includes your voice, any harmonies and doubling, and the band. Tap Download WAV to save it. On phones that allow it you also see Share Audio, to send it straight to an app. Tap Copy credit to copy "Made with mrzesty.com" and paste it into your post so friends can find the tool.',
   },
   {
     group: 'Share it',
-    title: '14. Support MrZesty',
+    title: '15. Support MrZesty',
     body: 'MrZesty is free. If it helps you make something, you can tip or donate on Venmo to @stonehog. Look for Donate at the top of the page, or Tip @stonehog on Venmo in the export sheet.',
     link: { href: SUPPORT_URL, label: 'venmo.com/u/stonehog' },
   },
@@ -91,6 +96,7 @@ export const HELP_TIPS = [
   'Record in a quiet room, and sit close enough to the mic that you do not have to shout.',
   'The count-in clicks are short and quiet so they are less likely to leak into the take if you are listening on speakers. Headphones are still the better choice.',
   'You can use this page on an iPhone or iPad in Safari. Open it with an address that starts with https so the microphone is allowed.',
+  'You can switch to another app or tab while a loop plays; the beat keeps going smoothly in the background. Controls you change while away take effect when you come back.',
 ];
 
 const esc = (s) =>

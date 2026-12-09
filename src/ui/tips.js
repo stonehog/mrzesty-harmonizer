@@ -1,0 +1,165 @@
+/**
+ * v0.5.6 inline help: a small "i" button next to each control. Tap (or click / Enter) opens a
+ * one-or-two-sentence popover saying what the control does and when to use it. Plain words,
+ * no music jargon without a translation. The full Help page is still there for the long version.
+ */
+
+/** Tip text by id. Keep each to 1–2 short sentences: what it does, then when to use it. */
+export const TIPS = {
+  // ---- Stage 1: capture
+  record: ['Record', 'Tap the red button and sing, hum or rap. It records one short loop, then takes you to the fun part.'],
+  countin: ['Count-in', 'Plays four soft clicks before recording so you know when to start. Leave it on unless you want to start right away.'],
+  bpm: ['BPM (tempo)', 'How fast the beat is, in beats per minute. 70–90 is chill, 90–110 is a normal groove, 120+ is fast.'],
+  tap: ['Tap tempo', 'Tap this button in time with the song in your head and the tempo follows your taps. Do it before you record.'],
+  demo: ['Try Demo', 'Jumps straight to the styles with a beat playing so you can hear what MrZesty does before you sing.'],
+  openStudio: ['Open Studio', 'Skips recording and opens all the controls. Handy if you just want to play with beats or the Beat Pad.'],
+
+  // ---- Stage 2: experiment
+  play: ['Play / Pause', 'Starts or pauses the loop: your voice plus the band.'],
+  loop: ['Loop', 'Shows how long your loop is. It repeats until you press Pause.'],
+  newTake: ['New Take', 'Throws away this recording and goes back to record a fresh one. Your style and settings stay.'],
+  style: ['Pick a style', 'Each button is a different band: drums, bass and keys. Tap one while it plays to hear your voice in that style.'],
+  newBeats: ['New beats', 'Ten newer styles kids listen to: trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house, Jersey club and G-funk.'],
+  myBeat: ['My Beat', 'Plays the beat you made on the Beat Pad under your voice, with the bass and keys of the last style you picked.'],
+  harmonizer: ['Harmonizer', 'Adds computer backup singers that sing along with you in harmony. Turn it on when your take sounds a bit thin.'],
+  voicing: ['Harmony flavour', 'Picks how the backup voices sound: Bright is happy, Moody is sad, Soulful is smooth, Open is big and plain.'],
+  doubler: ['Doubler', 'Copies your voice slightly off so it sounds like you sang it twice, the way studio vocals often are.'],
+  beatSync: ['Beat Sync', 'Lines your singing up with the beat so you don’t have to be perfectly on time. Leave it on.'],
+  syncModes: ['Match Voice / Lock to Beat', 'Match Voice moves the band to your speed. Lock to Beat keeps the band’s speed and gently squeezes your take to fit.'],
+  keySync: ['Voice Key Sync', 'Listens to the notes you sang and makes the band play in the same key, so it doesn’t clash. Leave it on.'],
+  key: ['Key', 'The musical home note the band plays in. Only change it if the band sounds off with your voice; it turns Voice Key Sync off.'],
+  bassOctave: ['Bass octave', 'Moves the bass lower (rumbly) or higher (clearer). Try Low on phone speakers if the bass is too boomy.'],
+  feel: ['Feel', 'Half makes the beat feel slower and heavier, Double makes it feel twice as busy. The tempo and your voice don’t change.'],
+  groove: ['New Groove', 'Gives the band a new bassline and keys part in the same style. Keep tapping until you like one.'],
+  autoLick: ['Auto Lick', 'Adds little instrument answers in the gaps where you aren’t singing, like a guitarist replying to you.'],
+  export: ['Export', 'Makes an audio file of your loop to post under a TikTok, Reel or Story. Pick 15, 30 or 60 seconds.'],
+  studio: ['Studio Controls', 'Every detailed control: drum and bass styles, volumes, effects and the 3 vocal lanes. You don’t need these to have fun.'],
+
+  // ---- Beat Pad
+  beatPad: ['Beat Pad', 'Make your own drum beat: light up squares and it plays them in a loop. Then tap “Use as my beat” to sing over it.'],
+  padGrid: ['The grid', 'Each row is a drum and each square is a 16th of a bar (4 squares = 1 beat). Tap a square to turn that hit on or off.'],
+  padKit: ['Kit', 'Changes the drum sounds: 808 (trap), Boom Bap (old-school hip-hop), House (dance) or Live Kit (a real drummer).'],
+  padBpm: ['Pad tempo', 'How fast your beat plays. When you use it as your beat, the band follows this tempo unless your take is locked.'],
+  padSwing: ['Swing', 'Makes the beat bounce a little instead of sounding robotic. Good for boom bap and lo-fi.'],
+  padLive: ['Live pads', 'Tap these big pads to play drums with your fingers. Turn on “Record taps” and your taps are written into the grid while it plays.'],
+  padRecord: ['Record taps', 'While the beat plays, every live-pad tap is snapped to the nearest square and added to the grid.'],
+  padPresets: ['Starters', 'Ready-made beats to start from. Pick one, then change squares to make it yours.'],
+  padUse: ['Use as my beat', 'Puts your pad beat under your voice instead of a style’s drums. It works with Beat Sync and Export like any style.'],
+  padBand: ['With band', 'On: your drums plus the bass and keys of the last style. Off: just your drums.'],
+  padSave: ['Save / load', 'Saves your beat in this browser so you can load it next time. Saved beats stay on this device only.'],
+  padClear: ['Clear', 'Empties the grid so you can start from scratch.'],
+
+  // ---- Studio Controls cards
+  tempoSwing: ['Tempo & swing', 'Speed of the band, how many bars loop, and swing (a bouncy, laid-back feel).'],
+  density: ['Density', 'How much the band plays: Sparse is a few hits, Normal is the usual, Dense is busy with fills.'],
+  drumKit: ['Drum kit', 'Use a different style’s drums under the current bass, or turn drums off. Numbers match the style list.'],
+  grooveLick: ['Groove & lick', 'New basslines and keys parts, and the Auto Lick answers in your gaps.'],
+  chopsKeys: ['Chops & keys', 'The chord instrument: piano, Rhodes, guitar, organ, synth or vibes. Auto picks the style’s usual one.'],
+  bass: ['Bass', 'The bass part: which style’s bassline, the key, how low it is and what instrument plays it.'],
+  fx: ['Harmonizer & effects', 'Backup harmony voices, doubling and space effects. They are added on top; your original take is never changed.'],
+  recordTake: ['Record a take', 'Records into the armed vocal lane. Auto loop repeats it; the metronome clicks while you record.'],
+  vocalSync: ['Vocal timing', 'Fine-tune Beat Sync. Nudge moves your voice earlier or later by a few milliseconds; Re-align tries again.'],
+  vox: ['Vox lanes', 'Three vocal lanes, like three tracks. Arm one to record into it; use the faders to balance them.'],
+  mix: ['Mix & session', 'Overall volume, saving your idea in this browser, and exporting a full WAV.'],
+
+  // ---- Export sheet
+  exportLength: ['Length', 'How long the exported file is. Your loop repeats to fill it.'],
+  credit: ['Credit', 'A line you can paste in your post to credit MrZesty. Optional, but appreciated.'],
+};
+
+/** Inline "i" button for a tip id. Never put this inside another <button>. */
+export function tip(id) {
+  const t = TIPS[id];
+  if (!t) return '';
+  return `<button type="button" class="mz-tipbtn" data-tip="${id}" aria-label="What is ${escapeAttr(t[0])}?" aria-expanded="false" aria-controls="mz-tip-pop">i</button>`;
+}
+
+function escapeAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** Ids of every tip button in an HTML string (for tests). */
+export function tipIdsIn(html) {
+  return [...String(html).matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
+}
+
+/**
+ * Wire the shared popover: one at a time; tap again, tap outside, Escape, scroll or resize closes.
+ * @param {HTMLElement} root
+ */
+export function mountTips(root, doc = document) {
+  let pop = doc.getElementById('mz-tip-pop');
+  if (!pop) {
+    pop = doc.createElement('div');
+    pop.id = 'mz-tip-pop';
+    pop.className = 'mz-tip-pop hidden';
+    pop.setAttribute('role', 'tooltip');
+    pop.innerHTML = '<strong class="mz-tip-title"></strong><p class="mz-tip-text"></p>';
+    (root.querySelector('#mz') || root).appendChild(pop);
+  }
+  let openBtn = null;
+
+  function close() {
+    if (!openBtn) return;
+    openBtn.setAttribute('aria-expanded', 'false');
+    openBtn.classList.remove('open');
+    openBtn = null;
+    pop.classList.add('hidden');
+  }
+
+  function place(btn) {
+    const r = btn.getBoundingClientRect();
+    const vw = doc.documentElement.clientWidth || window.innerWidth;
+    const vh = doc.documentElement.clientHeight || window.innerHeight;
+    const w = Math.min(300, vw - 24);
+    pop.style.width = w + 'px';
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(12, Math.min(vw - w - 12, left));
+    pop.style.left = left + 'px';
+    const h = pop.offsetHeight;
+    const below = r.bottom + 8;
+    const top = below + h > vh - 8 && r.top - h - 8 > 8 ? r.top - h - 8 : below;
+    pop.style.top = top + 'px';
+    pop.dataset.side = top < r.top ? 'above' : 'below';
+  }
+
+  function open(btn) {
+    const t = TIPS[btn.dataset.tip];
+    if (!t) return;
+    close();
+    pop.querySelector('.mz-tip-title').textContent = t[0];
+    pop.querySelector('.mz-tip-text').textContent = t[1];
+    pop.classList.remove('hidden');
+    openBtn = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    btn.classList.add('open');
+    place(btn);
+  }
+
+  // Capture phase so a tip inside a <label> or a clickable row never toggles that control.
+  root.addEventListener(
+    'click',
+    (e) => {
+      const btn = e.target.closest?.('[data-tip]');
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (openBtn === btn) close();
+        else open(btn);
+        return;
+      }
+      if (openBtn && !pop.contains(e.target)) close();
+    },
+    true,
+  );
+  doc.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openBtn) {
+      const b = openBtn;
+      close();
+      b.focus();
+    }
+  });
+  window.addEventListener('resize', close);
+  doc.addEventListener('scroll', () => openBtn && place(openBtn), true);
+  return { open, close, isOpen: () => !!openBtn };
+}

@@ -39,8 +39,11 @@ import {
   parsePatternLabel,
 } from '../src/ui/consoleTemplate.js';
 
-test('8 Core Musical Styles (Ska added, Cumbia & Shroom Lounge still gone) are defined', () => {
-  const expectedIds = ['triphop', 'noirrap', 'techno', 'altrock', 'acidjazz', 'ween', 'byrne', 'ska'];
+test('8 core styles + 10 v0.5.6 beats (Ska added, Cumbia & Shroom Lounge still gone) are defined', () => {
+  const expectedIds = [
+    'triphop', 'noirrap', 'techno', 'altrock', 'acidjazz', 'ween', 'byrne', 'ska',
+    'trap', 'drill', 'phonk', 'boombap', 'lofi', 'reggaeton', 'afrobeats', 'house', 'jerseyclub', 'gfunk',
+  ];
 
   assert.deepEqual(
     STYLE_PROFILES.map((s) => s.id),
