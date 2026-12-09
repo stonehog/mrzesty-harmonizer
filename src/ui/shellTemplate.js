@@ -56,6 +56,11 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
     <header class="mz-head" role="banner">
       <div class="mz-word" aria-label="MrZesty">Mr<b>Zesty</b></div>
       <nav class="mz-nav" aria-label="Site">
+        <button type="button" id="mz-theme" class="mz-link mz-theme-btn" data-theme-mode="system" aria-label="Theme: Auto. Tap to change.">
+          <svg class="mz-ico mz-ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <svg class="mz-ico mz-ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          <span class="mz-theme-label">Auto</span>
+        </button>
         <button type="button" id="mz-help" class="mz-link">Help</button>
         ${DONATE_LINK}
       </nav>
@@ -67,17 +72,37 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <button type="button" id="mz-rec" class="mz-rec" aria-label="Record your voice"><span class="mz-rec-mark"></span></button>
         <span class="mz-rec-tip">${tip('record')}</span>
       </div>
+
+      <div class="mz-guide" id="mz-guide" aria-label="Beat guide: 16 steps per bar">
+        <div class="mz-guide-head">
+          <span class="mz-guide-label">Beat guide ${tip('beatGuide')}</span>
+          <span class="mz-guide-readout" id="mz-guide-readout">Step 01 / 16</span>
+        </div>
+        <div class="mz-guide-leds" id="mz-guide-leds" aria-hidden="true">
+          ${Array.from({ length: 16 }, (_, s) => `<span class="mz-guide-led${s % 4 === 0 ? ' beat' : ''}" data-guide-step="${s}"></span>`).join('')}
+        </div>
+        <div class="mz-guide-count" id="mz-guide-count" aria-live="off"></div>
+      </div>
       <h2 class="mz-prompt" id="mz-prompt">Tap to record your voice</h2>
       <p class="mz-sub" id="mz-sub">Sing or hum. MrZesty records one short loop, then lets you try styles.</p>
       <p class="mz-status" id="mz-status" role="status" aria-live="polite"></p>
 
       <div class="mz-strip" role="group" aria-label="Recording options">
-        <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of quiet clicks (4-3-2-1) before the take starts">
+        <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of clicks (4-3-2-1) before the take starts; the last click is accented">
           <span class="mz-dot"></span>Count-in
         </button>${tip('countin')}
         <div class="mz-bpm" title="Tempo of the loop">
           <span class="mz-cap">BPM ${tip('bpm')}</span><strong id="mz-bpm">90</strong>
           <button type="button" id="mz-tap" class="mz-chip mz-chip-small">Tap</button>${tip('tap')}
+        </div>
+        <div class="mz-loopsel" role="radiogroup" aria-label="Loop length">
+          <span class="mz-cap">Loop ${tip('loopLength')}</span>
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
+        </div>
+        <div class="mz-loopsel mz-clicks" role="radiogroup" aria-label="Click volume">
+          <span class="mz-cap">Click ${tip('clickVolume')}</span>
+          ${['soft', 'normal', 'loud'].map((id) => `<button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="${id === 'normal'}" data-mz-click="${id}">${id[0].toUpperCase() + id.slice(1)}</button>`).join('')}
         </div>
       </div>
 
@@ -87,6 +112,12 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <button type="button" id="mz-open-studio" class="mz-link">Open Studio</button>${tip('openStudio')}
         <span id="mz-back-sep" class="hidden" aria-hidden="true">·</span>
         <button type="button" id="mz-back-take" class="mz-link hidden">Back to your take</button>
+      </div>
+      <div class="mz-lane-note" id="mz-lane-note" role="status" aria-live="polite"></div>
+      <div class="mz-session mz-session-capture hidden" id="mz-capture-session" role="group" aria-label="Takes and session">
+        <button type="button" id="mz-redo-capture" class="mz-pillbtn" data-mz-redo>&#8634; Redo last take</button>${tip('redo')}
+        <span class="mz-session-gap" aria-hidden="true"></span>
+        <button type="button" id="mz-scratch-capture" class="mz-danger" data-mz-scratch>Start from Scratch</button>${tip('startScratch')}
       </div>
     </main>
 
@@ -99,6 +130,16 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <span class="mz-loop-glyph" aria-hidden="true">&#8635;</span><span id="mz-loop-text">Looping</span>
         </span>${tip('loop')}
         <button type="button" id="mz-newtake" class="mz-btn-ghost">&#9679; New Take</button>${tip('newTake')}
+        <div class="mz-loopsel mz-loopsel-stage2" role="radiogroup" aria-label="Loop length">
+          <span class="mz-cap">Loop ${tip('loopLength')}</span>
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
+        </div>
+      </div>
+      <div class="mz-session" role="group" aria-label="Takes and session">
+        <button type="button" id="mz-redo" class="mz-pillbtn">&#8634; Redo last take</button>${tip('redo')}
+        <span class="mz-session-gap" aria-hidden="true"></span>
+        <button type="button" id="mz-scratch" class="mz-danger">Start from Scratch</button>${tip('startScratch')}
       </div>
 
       <section class="mz-card" aria-labelledby="mz-h-style">
@@ -173,9 +214,17 @@ ${beatPadHtml()}
       </div>
 
       <div class="mz-export-wrap">
-        <button type="button" id="mz-export-open" class="mz-export-cta">
-          <span>Export for TikTok / IG Story</span><small>Audio backing track · 15s, 30s, 60s</small>
-        </button>${tip('export')}
+        <div class="mz-actions" role="group" aria-label="Save and share">
+          <button type="button" id="mz-export-open" class="mz-action">
+            <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+            <span>Export</span>
+          </button>
+          <button type="button" id="mz-share-main" class="mz-action hidden">
+            <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M4 13v6.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
+            <span>Share</span>
+          </button>${tip('export')}
+          <span class="mz-actions-note">Audio backing track · 15s, 30s, 60s · TikTok / IG Story</span>
+        </div>
       </div>
 
       <section class="mz-studio-wrap">
@@ -205,7 +254,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.6</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.7</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
@@ -226,8 +275,14 @@ ${beatPadHtml()}
           ).join('')}
         </div>
         <div class="mz-sheet-actions">
-          <button type="button" id="mz-dl" class="mz-primary">Download WAV</button>
-          <button type="button" id="mz-share" class="mz-secondary hidden">Share Audio</button>
+          <button type="button" id="mz-dl" class="mz-primary mz-iconbtn">
+            <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+            <span>Download WAV</span>
+          </button>
+          <button type="button" id="mz-share" class="mz-secondary mz-iconbtn hidden">
+            <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M4 13v6.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
+            <span>Share</span>
+          </button>
         </div>
         <p class="mz-sheet-status" id="mz-sheet-status" role="status" aria-live="polite"></p>
         <div class="mz-credit">

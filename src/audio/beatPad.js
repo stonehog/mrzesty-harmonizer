@@ -20,6 +20,7 @@ export const PAD_ROWS = [
   { id: 'open', label: 'Open hat', short: 'O' },
   { id: 'rim', label: 'Rim', short: 'R' },
   { id: 'shaker', label: 'Shaker', short: 'Sh' },
+  { id: 'scratch', label: 'Scratch', short: 'Sc' },
 ];
 export const PAD_ROW_IDS = PAD_ROWS.map((r) => r.id);
 
@@ -168,6 +169,7 @@ export function padToDrumPattern(pad) {
   const clap = [];
   const hat = [];
   const perc = [];
+  const scratch = [];
   for (let i = 0; i < 32; i++) {
     const s = i % PAD_STEPS;
     const onBeat = s % 4 === 0;
@@ -177,6 +179,7 @@ export function padToDrumPattern(pad) {
     clap.push(p.rows.clap[s] ? (onBeat ? 0.95 : 0.8) : 0);
     hat.push(p.rows.open[s] ? 2 : p.rows.hat[s] ? (onBeat ? 0.68 : on8 ? 0.56 : 0.42) : 0);
     perc.push((p.rows.rim[s] ? 1 : 0) + (p.rows.shaker[s] ? 2 : 0));
+    scratch.push(p.rows.scratch[s] ? 1 : 0);
   }
   return {
     id: PAD_ID,
@@ -189,6 +192,7 @@ export function padToDrumPattern(pad) {
     clap,
     hat,
     perc,
+    scratch,
   };
 }
 

@@ -33,6 +33,7 @@ export function initialStageState() {
  *  RECORD_END   { newTake }     the take finished (newTake=false when it was cancelled)
  *  OPEN_STUDIO                  skip capture ("Open Studio" / "Try Demo")
  *  NEW_TAKE                     back to capture from experiment
+ *  START_FRESH                  v0.5.7 Start from Scratch: capture screen, no take
  *  BACK_TO_TAKE                 capture -> experiment when a take already exists
  *  OPEN_EXPORT / CLOSE_EXPORT   export sheet (only in experiment)
  *  TOGGLE_STUDIO                advanced drawer (only in experiment)
@@ -55,6 +56,8 @@ export function stageReducer(state, action) {
       return state.hasTake ? { ...state, stage: STAGE_EXPERIMENT } : state;
     case 'NEW_TAKE':
       return { ...state, stage: STAGE_CAPTURE, capturing: false, exportOpen: false, studioOpen: false };
+    case 'START_FRESH':
+      return { ...initialStageState(), studioTab: state.studioTab };
     case 'OPEN_EXPORT':
       return state.stage === STAGE_EXPERIMENT ? { ...state, exportOpen: true } : state;
     case 'CLOSE_EXPORT':

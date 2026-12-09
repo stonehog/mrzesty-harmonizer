@@ -8,6 +8,26 @@
  */
 
 import { PAD_ID, PAD_SWING, normalizePad, quantizeTap } from './beatPad.js';
+
+/** v0.5.7 click loudness levels (metro bus gain). "Normal" is louder than v0.5.6's fixed 0.55. */
+export const CLICK_LEVELS = [
+  { id: 'soft', label: 'Soft', gain: 0.45 },
+  { id: 'normal', label: 'Normal', gain: 0.8 },
+  { id: 'loud', label: 'Loud', gain: 1.3 },
+];
+const CLICK_LEVEL_KEY = 'mz-click-level';
+export function clickLevelGain(id) {
+  return (CLICK_LEVELS.find((l) => l.id === id) || CLICK_LEVELS[1]).gain;
+}
+function loadClickLevel() {
+  try {
+    const v = globalThis.localStorage?.getItem(CLICK_LEVEL_KEY);
+    if (CLICK_LEVELS.some((l) => l.id === v)) return v;
+  } catch {
+    /* ignore */
+  }
+  return 'normal';
+}
 import {
   MicCapture,
   encodeWav,
@@ -90,6 +110,8 @@ export class SketchpadEngine {
     this.playing = false;
     this.recording = false;
     this.armedIndex = 0;
+    /** v0.5.7 click loudness: 'soft' | 'normal' | 'loud' (remembered in this browser). */
+    this.clickLevel = loadClickLevel();
     /** 1 = one bar of clicks before a take; 0 = start right away. Default on. */
     this.countInBars = 1;
     this.countingIn = false;
@@ -229,6 +251,9 @@ export class SketchpadEngine {
     /** v0.5.6 Beat Pad: the pad behind drum pattern 'pad' ("My Beat"). */
     this.padPattern = getPadPattern();
     this._padRev = 0;
+    /** v0.5.7: lane that received the most recent take (for "Redo last take"). */
+    this._lastRecordedLane = -1;
+    this._replacedLane = -1;
   }
 
   // ---------------------------------------------------------------- Beat Pad (v0.5.6)
@@ -276,6 +301,129 @@ export class SketchpadEngine {
 
   usingBeatPad() {
     return this.drumPatternId === PAD_ID;
+  }
+
+  // ---------------------------------------------------------------- v0.5.7 takes: layering, redo, start fresh
+
+  /** Lanes that hold a recording, in lane order. */
+  recordedLanes() {
+    return this.tracks.map((t, i) => (t.hasAudio ? i : -1)).filter((i) => i >= 0);
+  }
+
+  /** Index of the lane a new recording would go into right now (= the armed lane). */
+  nextRecordLane() {
+    return this.armedIndex;
+  }
+
+  /**
+   * After a take lands, arm the next empty lane (if any) so the next recording is a new layer
+   * instead of overwriting the take you just made. Three lanes exist (Vox 1–3).
+   */
+  _armNextEmptyLane() {
+    const n = this.tracks.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (this.armedIndex + k) % n;
+      if (!this.tracks[i].hasAudio) {
+        this.armTrack(i);
+        return i;
+      }
+    }
+    return this.armedIndex; // all lanes full: the next take replaces the one in the armed lane
+  }
+
+  /** True when every vocal lane holds a recording. */
+  allLanesFull() {
+    return this.tracks.every((t) => t.hasAudio);
+  }
+
+  /**
+   * Redo the last take: throw away the recording in the most recently recorded lane and arm
+   * that lane so the next Record redoes just that one. Other lanes and the band stay.
+   */
+  redoLastTake() {
+    let idx = this._lastRecordedLane;
+    if (!(idx >= 0) || !this.tracks[idx]?.hasAudio) {
+      const lanes = this.recordedLanes();
+      idx = lanes.length ? lanes[lanes.length - 1] : -1;
+    }
+    if (idx < 0) return -1;
+    if (this.recording || this.countingIn) this._abortRecord();
+    this.stop();
+    this.clearTrack(idx);
+    this.armTrack(idx);
+    this._lastRecordedLane = -1;
+    if (!this.hasRecordedVocals()) {
+      this.syncTrackIndex = -1;
+      this.armTrack(0);
+      idx = 0;
+    }
+    this._status('Removed ' + this.tracks[idx].name + ' · tap Record to redo it');
+    this._emitState();
+    return idx;
+  }
+
+  /**
+   * Start from Scratch: stop everything, throw away all takes and put every setting back to
+   * how the app opens. Saved Beat Pad beats (localStorage) are untouched.
+   */
+  startFresh() {
+    if (this.recording || this.countingIn) this._abortRecord();
+    this.stop();
+    this.tracks.forEach((t, i) => {
+      t.clear();
+      t.mute = false;
+      t.volume = 0.9;
+      const g = this.trackGains[i];
+      if (g && this.ctx) g.gain.setTargetAtTime(t.volume, this.ctx.currentTime, 0.02);
+    });
+    this.armTrack(0);
+    this._lastRecordedLane = -1;
+    this.syncTrackIndex = -1;
+    this.syncNudgeMs = 0;
+    this.syncMode = 'voice';
+    this._syncModeChosen = false;
+    this.beatSync = true;
+    this.bpm = 84;
+    this.bars = 4;
+    this.autoLoop = true;
+    this.metronome = false;
+    this.swing = 0.3;
+    this.lockTempo = false;
+    this.drumsOn = false;
+    this.bassOn = false;
+    this.chopsOn = false;
+    this.drumsMute = false;
+    this.bassMute = false;
+    this.chopsMute = false;
+    this.drumVolume = 0.85;
+    this.bassVolume = 0.85;
+    this.chopVolume = 0.85;
+    this.styleId = 'triphop';
+    this.drumPatternId = 'triphop';
+    this.bassPatternId = 'triphop';
+    this.variation = 'core';
+    this.bandFeel = 'normal';
+    this.grooveSeed = 0;
+    this.autoLick = false;
+    this.bassRootSemis = 0;
+    this.bassOctave = 0;
+    this.bassVoice = 'auto';
+    this.chopsVoice = 'auto';
+    this.keySync = true;
+    this.voiceKey = null;
+    this._voiceKeyRev = null;
+    this.setMasterVolume(0.7);
+    this.ideaId = null;
+    this.ideaName = 'Untitled idea';
+    this._arrCache = null;
+    this._lickCache = null;
+    if (this.harmonizer) {
+      this.harmonizer.setEnabled(false);
+      this.harmonizer.stopPlayback?.();
+    }
+    this._routeHarmonyInput();
+    this._status('Fresh start · tap Record to sing');
+    this._emitState();
   }
 
   /** Live pad: play one drum sound now through the drum lane. */
@@ -462,7 +610,7 @@ export class SketchpadEngine {
     this.chopGain.connect(this.mixBus);
 
     this.metroGain = this.ctx.createGain();
-    this.metroGain.gain.value = 0.55;
+    this.metroGain.gain.value = clickLevelGain(this.clickLevel);
     this.metroGain.connect(this.masterGain);
 
     this.trackGains = this.tracks.map((t) => {
@@ -783,6 +931,46 @@ export class SketchpadEngine {
   setAutoLoop(on) {
     this.autoLoop = !!on;
     this._emitState();
+  }
+
+  setClickLevel(id) {
+    if (!CLICK_LEVELS.some((l) => l.id === id)) return;
+    this.clickLevel = id;
+    try {
+      globalThis.localStorage?.setItem(CLICK_LEVEL_KEY, id);
+    } catch {
+      /* ignore */
+    }
+    if (this.metroGain && this.ctx) this.metroGain.gain.setTargetAtTime(clickLevelGain(id), this.ctx.currentTime, 0.02);
+    this._emitState();
+  }
+
+  /**
+   * v0.5.7 recording guide: where the beat is right now, from the audio clock (not timers), so a
+   * background tab that comes back shows the right step immediately.
+   * @returns {{ phase: 'idle'|'countin'|'playing', step: number, beat: number, bar: number, countIn: number }}
+   *   step = 16th within the bar (0–15); countIn = 4-3-2-1 during the count-in.
+   */
+  guidePosition() {
+    const idle = { phase: 'idle', step: -1, beat: 0, bar: 0, countIn: 0 };
+    if (!this.ctx) return idle;
+    const heard = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    const stepSec = this.stepSeconds();
+    if (this.countingIn && this._countInBeats && this._countInBeats.length) {
+      const countStart = this._countInBeats[0].time;
+      if (heard < this._recAlignTime) {
+        const rel = Math.max(0, heard - countStart);
+        const step = Math.min(15, Math.floor(rel / stepSec + 1e-6));
+        return { phase: 'countin', step: heard < countStart ? -1 : step, beat: Math.floor(step / 4) + 1, bar: 0, countIn: this.countInDisplay(heard) };
+      }
+    }
+    if (!this.playing) return idle;
+    const steps = Math.floor((heard - this._playStart) / stepSec + 1e-6);
+    if (steps < 0) return idle;
+    const loopSteps = Math.max(16, this.bars * 16);
+    const inLoop = this.autoLoop ? steps % loopSteps : steps;
+    const step = ((inLoop % 16) + 16) % 16;
+    return { phase: 'playing', step, beat: Math.floor(step / 4) + 1, bar: Math.floor(inLoop / 16) + 1, countIn: 0 };
   }
 
   setMetronome(on) {
@@ -1332,6 +1520,9 @@ export class SketchpadEngine {
     this.capture.process = (input) => applyMicGainAndLimit(input, this.micGainDb);
     this.recording = true;
     this._recStartTime = alignTime;
+    // v0.5.7: re-recording into a lane that already has a take replaces it, so silence the old
+    // take while you sing (other lanes and the band keep playing).
+    this._silenceLaneBeingReplaced();
     this.harmonizer?.setDriveEnabled(false);
     this._captureStartCtx = now;
     const latTail = Math.min(
@@ -1348,11 +1539,12 @@ export class SketchpadEngine {
     if (!this.ctx || !this.metroGain) return;
     for (const b of beats) {
       if (b.time < this.ctx.currentTime - 0.01) continue;
-      const accent = b.number === 4;
-      // Short and quiet so speaker bleed into the mic is less likely.
+      // v0.5.7: the last count-in click ("1", right before the downbeat you sing on) is the
+      // accent — higher and louder than the 4-3-2 before it — so "1" is easy to hear.
+      const accent = b.number === 1;
       const node = triggerClick(this.ctx, this.metroGain, b.time, accent, {
-        gain: accent ? 0.1 : 0.055,
-        duration: 0.02,
+        gain: accent ? 0.2 : 0.09,
+        duration: accent ? 0.035 : 0.025,
       });
       if (node) this._countInNodes.push(node);
     }
@@ -1379,6 +1571,25 @@ export class SketchpadEngine {
     this.onCountIn?.(0);
   }
 
+  _silenceLaneBeingReplaced() {
+    const i = this.armedIndex;
+    const t = this.tracks[i];
+    const g = this.trackGains[i];
+    if (!t?.hasAudio || !g || !this.ctx) return;
+    this._replacedLane = i;
+    g.gain.cancelScheduledValues(this.ctx.currentTime);
+    g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
+  }
+
+  _restoreReplacedLane() {
+    const i = this._replacedLane;
+    this._replacedLane = -1;
+    if (!(i >= 0)) return;
+    const t = this.tracks[i];
+    const g = this.trackGains[i];
+    if (t && g && this.ctx) g.gain.setTargetAtTime(t.mute ? 0 : t.volume, this.ctx.currentTime, 0.01);
+  }
+
   /** Stop a take or a count-in without keeping the audio. */
   _abortRecord() {
     this._clearCountIn();
@@ -1393,6 +1604,7 @@ export class SketchpadEngine {
     this.capture = null;
     this._recAlignTime = 0;
     this.harmonizer?.setDriveEnabled(true);
+    this._restoreReplacedLane();
     this.releaseMicIfIdle();
   }
 
@@ -1444,6 +1656,7 @@ export class SketchpadEngine {
       // Auto-level the finished take so harmonizer / doubler analysis see a loud, even signal.
       if (this.micAutoLevel) peakNormalize(samples, AUTO_LEVEL_TARGET_DBFS);
       const track = this.tracks[this.armedIndex];
+      this._lastRecordedLane = this.armedIndex;
       // v0.5.5: remember the click this take was sung against. Beat Sync then keeps that
       // tempo and grid instead of re-guessing it from the voice (which drifted on counts).
       track.setRaw(samples, usedClick ? { bpm: this.bpm, bars: this.autoLoop ? this.bars : 0, lead: clickLead } : {});
@@ -1489,6 +1702,7 @@ export class SketchpadEngine {
       }
     }
 
+    this._restoreReplacedLane();
     this.releaseMicIfIdle();
 
     if (!this.autoLoop) {

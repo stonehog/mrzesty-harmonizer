@@ -32,6 +32,14 @@ import {
   NEW_CHOP_PATTERNS,
   NEW_STYLE_KITS,
 } from './beats-v056.js';
+import {
+  V057_STYLE_PROFILES,
+  V057_DRUM_PATTERNS,
+  V057_BASS_PATTERNS,
+  V057_CHOP_PATTERNS,
+  V057_STYLE_KITS,
+} from './beats-v057.js';
+import { playScratch } from './scratch.js';
 import { PAD_ID, padToDrumPattern, emptyPad, normalizePad } from './beatPad.js';
 
 export const STEPS_PER_BAR = 16;
@@ -414,6 +422,7 @@ export const STYLE_PROFILES = [
   // v0.5.6: ten new beats (trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house,
   // jersey club, g-funk) — see beats-v056.js.
   ...NEW_STYLE_PROFILES,
+  ...V057_STYLE_PROFILES,
 ];
 
 /**
@@ -642,6 +651,7 @@ export const DRUM_PATTERNS = [
     ],
   },
   ...NEW_DRUM_PATTERNS,
+  ...V057_DRUM_PATTERNS,
 ];
 
 /**
@@ -804,6 +814,7 @@ export const BASS_PATTERNS = [
     ],
   },
   ...NEW_BASS_PATTERNS,
+  ...V057_BASS_PATTERNS,
 ];
 
 // Legacy pattern ID aliases so existing saved ideas or tests map cleanly
@@ -1031,6 +1042,7 @@ export const CHOP_PATTERNS = [
     lp: 4200,
   },
   ...NEW_CHOP_PATTERNS,
+  ...V057_CHOP_PATTERNS,
 ];
 
 export function getChopPattern(id) {
@@ -1594,6 +1606,7 @@ export const STYLE_KITS = {
     bass: { voice: 'electric', lp: 2000, octave: -1, gain: 1.05, drive: true },
   },
   ...NEW_STYLE_KITS,
+  ...V057_STYLE_KITS,
   // v0.5.6 Beat Pad kits (drum lanes only; bass/keys come from the selected style).
   pad808: {
     kick: { s: 'kick_808', g: 1.15 },
@@ -1659,6 +1672,7 @@ export function playPadSound(ctx, dest, kitId, row, time, vel = 1) {
   else if (row === 'open') triggerOpenHat(ctx, dest, t, 0.85, kitId);
   else if (row === 'rim') triggerPerc(ctx, dest, t, 1, kitId);
   else if (row === 'shaker') triggerPerc(ctx, dest, t, 2, kitId);
+  else if (row === 'scratch') playScratch(ctx, dest, t, 1, 1);
   else return false;
   return true;
 }
@@ -2032,6 +2046,10 @@ export function scheduleArrangedStep(opts) {
       // v0.5.6 clap lane (Beat Pad): its own sample, layered with (not replacing) the snare.
       const lane = kit ? kit.clap || kit.snare : null;
       if (!(lane && playLane(ctx, drums, lane, hitTime, d.c, stepSec))) triggerSnare(ctx, drums, hitTime, d.c * 0.9, 'techno');
+    }
+    if (d.x > 0 && drums) {
+      // v0.5.7 synthesized record scratch (variant 1 baby / 2 chirp / 3 drag).
+      playScratch(ctx, drums, hitTime, Math.round(d.x), 0.95);
     }
     if (d.p > 0) {
       // perc 1 = perc1 (rim), 2 = perc2 (shaker), 3 = both (Beat Pad).

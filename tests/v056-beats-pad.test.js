@@ -113,9 +113,9 @@ test('phonk chops use the new cowbell "bell" synth and it renders', () => {
 
 // ---------------------------------------------------------------- Beat Pad data
 
-test('pad: 7 rows x 16 steps, presets and kits are valid', () => {
+test('pad: 8 rows x 16 steps, presets and kits are valid', () => {
   assert.equal(PAD_STEPS, 16);
-  assert.deepEqual(PAD_ROWS.map((r) => r.id), ['kick', 'snare', 'clap', 'hat', 'open', 'rim', 'shaker']);
+  assert.deepEqual(PAD_ROWS.map((r) => r.id), ['kick', 'snare', 'clap', 'hat', 'open', 'rim', 'shaker', 'scratch']);
   for (const k of PAD_KITS) assert.ok(STYLE_KITS[k.id] && STYLE_KITS[k.id].clap, k.id);
   for (const p of PAD_PRESETS) {
     const pad = emptyPad(p.id);

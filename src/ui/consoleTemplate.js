@@ -731,6 +731,11 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
     <div id="count-in-overlay" class="count-in-overlay hidden" aria-live="polite" aria-hidden="true">
       <div class="count-in-num" id="count-in-num">4</div>
       <div class="count-in-caption">Get ready &middot; start singing on the downbeat</div>
+      <div class="mz-guide mz-guide-overlay" id="mz-guide-overlay" aria-hidden="true">
+        <div class="mz-guide-leds">
+          ${Array.from({ length: 16 }, (_, s) => `<span class="mz-guide-led${s % 4 === 0 ? ' beat' : ''}" data-guide-step="${s}"></span>`).join('')}
+        </div>
+      </div>
     </div>
 
     <div id="help-overlay" class="help-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">

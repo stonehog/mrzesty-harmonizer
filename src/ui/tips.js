@@ -8,7 +8,10 @@
 export const TIPS = {
   // ---- Stage 1: capture
   record: ['Record', 'Tap the red button and sing, hum or rap. It records one short loop, then takes you to the fun part.'],
-  countin: ['Count-in', 'Plays four soft clicks before recording so you know when to start. Leave it on unless you want to start right away.'],
+  countin: ['Count-in', 'Plays four clicks (4-3-2-1) before recording so you know when to start; the last one is louder. Leave it on unless you want to start right away.'],
+  beatGuide: ['Beat guide', 'Shows where the beat is: the light moves across 16 steps in a bar, and the taller marks are beats 1, 2, 3 and 4. Watch it during the count-in and while you record to stay in time.'],
+  loopLength: ['Loop length', 'How long each take and the loop are: 2 bars is a short idea, 4 bars is the usual length. Pick it before you record; with a take already recorded it stays as it was.'],
+  clickVolume: ['Click volume', 'How loud the count-in and metronome clicks are. Try Loud if the click is hard to hear; the last count-in click (“1”) is always accented.'],
   bpm: ['BPM (tempo)', 'How fast the beat is, in beats per minute. 70–90 is chill, 90–110 is a normal groove, 120+ is fast.'],
   tap: ['Tap tempo', 'Tap this button in time with the song in your head and the tempo follows your taps. Do it before you record.'],
   demo: ['Try Demo', 'Jumps straight to the styles with a beat playing so you can hear what MrZesty does before you sing.'],
@@ -17,9 +20,11 @@ export const TIPS = {
   // ---- Stage 2: experiment
   play: ['Play / Pause', 'Starts or pauses the loop: your voice plus the band.'],
   loop: ['Loop', 'Shows how long your loop is. It repeats until you press Pause.'],
-  newTake: ['New Take', 'Throws away this recording and goes back to record a fresh one. Your style and settings stay.'],
+  newTake: ['New Take (record again)', 'Goes back to the Record screen without deleting anything. When you record again into the same lane, the new take replaces that lane’s old one; the band and your other lanes keep playing.'],
+  redo: ['Redo last take', 'Deletes only your most recent recording and goes back to Record so you can sing it again. Your other recordings, the band and your settings stay.'],
+  startScratch: ['Start from Scratch', 'Throws away all your recordings and puts every setting back to how the app opens, after asking you to confirm. Saved Beat Pad beats are kept.'],
   style: ['Pick a style', 'Each button is a different band: drums, bass and keys. Tap one while it plays to hear your voice in that style.'],
-  newBeats: ['New beats', 'Ten newer styles kids listen to: trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house, Jersey club and G-funk.'],
+  newBeats: ['New beats', 'Twelve newer styles: trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house, Jersey club, G-funk, downtempo and emo indie.'],
   myBeat: ['My Beat', 'Plays the beat you made on the Beat Pad under your voice, with the bass and keys of the last style you picked.'],
   harmonizer: ['Harmonizer', 'Adds computer backup singers that sing along with you in harmony. Turn it on when your take sounds a bit thin.'],
   voicing: ['Harmony flavour', 'Picks how the backup voices sound: Bright is happy, Moody is sad, Soulful is smooth, Open is big and plain.'],

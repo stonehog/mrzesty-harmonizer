@@ -216,7 +216,7 @@ test('shell markup: Stage 1 is uncluttered, Stage 2 holds the creative controls'
   }
   for (const o of [-1, 0, 1]) assert.ok(html.includes(`data-mz-oct="${o}"`));
   assert.ok(VOICING_CHOICES.length >= 3);
-  assert.ok(html.includes('Export for TikTok / IG Story'));
+  assert.ok(/id="mz-export-open" class="mz-action"[\s\S]*?<span>Export<\/span>/.test(html), 'icon-first Export button');
   // Studio drawer is collapsed and still holds the whole v0.4.4 console
   assert.ok(/id="mz-studio" class="mz-studio hidden"/.test(html));
   for (const id of ['btn-rec', 'btn-audio', 'drums-on', 'bass-on', 'chops-on', 'harm-on', 'doubler-on', 'voices', 'tracks', 'idea-name']) {
@@ -243,7 +243,7 @@ test('shell markup: export sheet presets, credit and Venmo only (no PayPal)', ()
   assert.ok(!/paypal/i.test(readFileSync(new URL('../src/ui/shellController.js', import.meta.url), 'utf8')));
 });
 
-test('package version is 0.5.6', () => {
+test('package version is 0.5.7', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '0.5.6');
+  assert.equal(pkg.version, '0.5.7');
 });

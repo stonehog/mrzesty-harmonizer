@@ -16,6 +16,7 @@
 
 import { getDrumPattern, getBassPattern, chopPatternFor, STEPS_PER_BAR } from './kits.js';
 import { NEW_STYLE_SCALES, NEW_LICK_INSTRUMENTS } from './beats-v056.js';
+import { V057_STYLE_SCALES, V057_LICK_INSTRUMENTS } from './beats-v057.js';
 
 export const BAND_FEELS = [
   { id: 'half', label: 'Half', title: 'Half-time: snare on beat 3, roomy and heavy' },
@@ -43,6 +44,7 @@ export const STYLE_SCALES = {
   byrne: 'dorian',
   ska: 'major',
   ...NEW_STYLE_SCALES,
+  ...V057_STYLE_SCALES,
 };
 
 /** Scale-degree chord roots for bar 1 / bar 2 of each 2-bar groove (seed 0 = signature line). */
@@ -212,7 +214,7 @@ function variedChops(chopPattern, style, seedIdx, bassVar) {
 // ------------------------------------------------------------------ band feel (32 → 64 steps)
 
 function emptyDrum() {
-  return { k: 0, s: 0, h: 0, p: 0, c: 0 };
+  return { k: 0, s: 0, h: 0, p: 0, c: 0, x: 0 };
 }
 
 function applyFeel(drum32, bass32, chops32, feel) {
@@ -226,6 +228,7 @@ function applyFeel(drum32, bass32, chops32, feel) {
     h: drum32.hat[i] || 0,
     p: drum32.perc ? drum32.perc[i] || 0 : 0,
     c: drum32.clap ? drum32.clap[i] || 0 : 0,
+    x: drum32.scratch ? drum32.scratch[i] || 0 : 0,
   });
   const b = (i) => (bass32.notes[i] > -90 ? { semi: bass32.notes[i], gate: bass32.gates[i] || 1.6, vel: bass32.vels[i] || 1 } : null);
   const c = (i) => (chops32 && chops32.steps[i] ? { ivs: chops32.steps[i], vel: 0.9, durMul: 1 } : null);
@@ -247,7 +250,7 @@ function applyFeel(drum32, bass32, chops32, feel) {
     for (let i = 0; i < 16; i++) {
       const a = d(2 * i);
       const z = d(2 * i + 1);
-      const merged = { k: Math.max(a.k, z.k), s: Math.max(a.s, z.s), h: Math.max(a.h, z.h), p: a.p || z.p, c: Math.max(a.c, z.c) };
+      const merged = { k: Math.max(a.k, z.k), s: Math.max(a.s, z.s), h: Math.max(a.h, z.h), p: a.p || z.p, c: Math.max(a.c, z.c), x: a.x || z.x };
       const bn = b(2 * i) || b(2 * i + 1);
       const cn = c(2 * i) || c(2 * i + 1);
       for (let t = 0; t < 4; t++) {
@@ -290,7 +293,10 @@ function makeSparse(arr, feel) {
       const bb = Math.max(drums[o + s].s, drums[o + s].c || 0);
       if (bb >= 0.78) snares.push([s, bb, drums[o + s].s, drums[o + s].c || 0]);
     }
+    const scratches = Array.from({ length: 16 }, (_, s) => drums[o + s].x || 0);
     for (let s = 0; s < 16; s++) drums[o + s] = emptyDrum();
+    // v0.5.7: scratches the user placed on the Beat Pad stay, even in Sparse.
+    scratches.forEach((x, s) => (drums[o + s].x = x));
     drums[o].k = 1.08;
     if (feel !== 'half') {
       const answer = kicks.filter(([s]) => s >= 8).sort((a, b) => b[1] - a[1])[0];
@@ -423,12 +429,16 @@ export function buildArrangement(o) {
     hat: pad32(drumPattern.hat),
     perc: drumPattern.perc ? pad32(drumPattern.perc) : null,
     clap: drumPattern.clap ? pad32(drumPattern.clap) : null,
+    scratch: drumPattern.scratch ? pad32(drumPattern.scratch) : null,
   };
   const bass32 = variedBass(bassPattern, bStyle, seedIdx);
   const chops32 = variedChops(chopPattern, bStyle, seedIdx, bass32);
   const arr = applyFeel(drum32, bass32, chops32, feel);
   if (variation === 'sparse') makeSparse(arr, feel);
   else if (variation === 'busy') makeDense(arr, feel, scale, seedIdx * 31 + hashStr(bStyle), cycleBars);
+  // v0.5.7: an occasional record-scratch fill at the end of the cycle (Trip-Hop, Acid Jazz,
+  // Downtempo) on some groove variations only, so it stays a surprise.
+  if (variation !== 'sparse') addScratchFill(arr, drumPattern.style || drumPattern.id, seedIdx, cycleBars);
 
   const steps = cycleBars * STEPS_PER_BAR;
   return {
@@ -445,6 +455,18 @@ export function buildArrangement(o) {
   };
 }
 
+/** Styles that get an occasional scratch fill, and the groove variations (0–7) that have it. */
+export const SCRATCH_FILL_STYLES = ['triphop', 'acidjazz', 'downtempo'];
+const SCRATCH_FILL_SEEDS = [2, 5];
+
+function addScratchFill(arr, style, seedIdx, cycleBars) {
+  if (!SCRATCH_FILL_STYLES.includes(style) || !SCRATCH_FILL_SEEDS.includes(seedIdx)) return;
+  const last = (cycleBars - 1) * 16;
+  const step = seedIdx === 5 ? 14 : 12; // beat 4 or the "&" of 4 in the last bar
+  const dr = arr.drums[last + step];
+  if (dr && !dr.x) dr.x = seedIdx === 5 ? 2 : 1;
+}
+
 /** Event counts for tests / readouts. */
 export function arrangementStats(a) {
   let drumHits = 0;
@@ -455,7 +477,7 @@ export function arrangementStats(a) {
   const lastBar = (a.cycleBars - 1) * 16;
   for (let i = 0; i < a.steps; i++) {
     const d = a.drums[i];
-    const n = (d.k > 0) + (d.s > 0) + (d.h > 0) + (d.p > 0) + (d.c > 0);
+    const n = (d.k > 0) + (d.s > 0) + (d.h > 0) + (d.p > 0) + (d.c > 0) + (d.x > 0);
     drumHits += n;
     if (a.bass[i]) {
       bassNotes++;
@@ -568,6 +590,6 @@ export function lickMidi(semi, bassRootSemis = 0) {
 }
 
 export function lickInstrument(style) {
-  if (NEW_LICK_INSTRUMENTS[style]) return NEW_LICK_INSTRUMENTS[style];
+  if (NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style]) return NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style];
   return ['ska', 'altrock', 'ween', 'byrne'].includes(style) ? 'eguitar' : 'vibes';
 }

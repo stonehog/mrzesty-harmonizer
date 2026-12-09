@@ -23,6 +23,8 @@ import {
 import { SCALE_TYPES } from './consoleTemplate.js';
 import { tip, mountTips } from './tips.js';
 import { mountBeatPad } from './beatPadUi.js';
+import { mountBeatGuide } from './beatGuide.js';
+import { mountTheme } from './theme.js';
 
 /** v0.5.6: inline tip next to each Studio card title. */
 export const STUDIO_CARD_TIPS = {
@@ -138,6 +140,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   buildStudioPages(root);
   const tips = mountTips(root);
   let padUi = null;
+  mountTheme({ button: root.querySelector('#mz-theme') });
+  const guide = mountBeatGuide({ root, engine });
   // Fixed-position overlays from the console must not live inside the (collapsed) Studio drawer.
   for (const id of ['#count-in-overlay', '#help-overlay']) {
     const el = $(id);
@@ -224,6 +228,18 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     if (state.exportOpen) els.dl.focus();
   }
 
+  function laneNote() {
+    if (!engine.hasRecordedVocals()) return '';
+    const i = engine.armedIndex;
+    const t = engine.tracks[i];
+    const n = engine.recordedLanes().length;
+    if (t?.hasAudio) {
+      return `Recording again replaces ${t.name}, the lane you last recorded. The band and your other recordings keep playing.` +
+        (engine.allLanesFull() ? ' All 3 vocal lanes are full.' : ' To add a new layer instead, arm an empty lane in Studio Controls → Vocals & Mix.');
+    }
+    return `Recording now adds a new layer on ${t?.name || 'the next lane'}. Your ${n === 1 ? 'earlier recording plays' : n + ' earlier recordings play'} along.`;
+  }
+
   function recMessage() {
     if (engine.countingIn) return ['Get ready…', 'Start singing on the downbeat. Tap again to cancel.'];
     if (engine.recording) return ['Recording… tap to stop', 'Sing or hum. It stops by itself when the loop is full.'];
@@ -243,9 +259,15 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     els.sub.textContent = s;
     els.countIn.setAttribute('aria-pressed', engine.countInBars > 0 ? 'true' : 'false');
     els.bpm.textContent = String(engine.bpm);
+    root.querySelectorAll('[data-mz-bars]').forEach((b) => setRadio(b, Number(b.dataset.mzBars) === engine.bars));
+    root.querySelectorAll('[data-mz-click]').forEach((b) => setRadio(b, b.dataset.mzClick === engine.clickLevel));
     const hasTake = engine.hasRecordedVocals();
     els.backTake.classList.toggle('hidden', !hasTake);
     els.backSep.classList.toggle('hidden', !hasTake);
+    // v0.5.7: say exactly where the next recording goes (replace this lane, or a new lane).
+    const note = $('#mz-lane-note');
+    if (note) note.textContent = b ? '' : laneNote();
+    $('#mz-capture-session')?.classList.toggle('hidden', !hasTake);
     if (b) startRing();
   }
 
@@ -347,6 +369,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   function syncAll() {
     syncCapture();
     syncExperiment();
+    guide?.kick();
   }
 
   /** Called from the app's engine.onState / onCountIn hooks. */
@@ -436,6 +459,23 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     dispatch({ type: 'NEW_TAKE' });
     syncAll();
   });
+
+  // v0.5.7: Redo last take / Start from Scratch.
+  function redoLastTake() {
+    engine.redoLastTake();
+    dispatch({ type: 'NEW_TAKE' });
+    syncAll();
+  }
+  function startFromScratch() {
+    if (!confirm('Start from scratch? This throws away all your recordings and resets every setting. Saved Beat Pad beats are kept.')) return;
+    engine.startFresh();
+    dispatch({ type: 'START_FRESH' });
+    syncAll();
+  }
+  $('#mz-redo')?.addEventListener('click', redoLastTake);
+  root.querySelectorAll('[data-mz-redo]').forEach((b) => b.addEventListener('click', redoLastTake));
+  $('#mz-scratch')?.addEventListener('click', startFromScratch);
+  root.querySelectorAll('[data-mz-scratch]').forEach((b) => b.addEventListener('click', startFromScratch));
 
   // v0.5.6 Beat Pad card + "My Beat" chip.
   padUi = mountBeatPad({ root, engine, powerUp, onChange: () => syncExperiment() });
@@ -530,6 +570,25 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncExperiment();
   });
   root.addEventListener('click', (e) => {
+    const barsBtn = e.target.closest('[data-mz-bars]');
+    if (barsBtn) {
+      const b = Number(barsBtn.dataset.mzBars);
+      if (engine.hasRecordedVocals() && b !== engine.bars) {
+        setMzStatus(`Loop length stays at ${engine.bars} bars because you already recorded. Use Start from Scratch to change it.`);
+      } else {
+        engine.setBars(b);
+        const sel = $('#bars');
+        if (sel) sel.value = String(b);
+      }
+      syncAll();
+      return;
+    }
+    const clickBtn = e.target.closest('[data-mz-click]');
+    if (clickBtn) {
+      engine.setClickLevel(clickBtn.dataset.mzClick);
+      syncAll();
+      return;
+    }
     const feel = e.target.closest('[data-mz-feel]');
     if (feel) {
       engine.setBandFeel(feel.dataset.mzFeel);
@@ -591,6 +650,16 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     els.share.classList.toggle('hidden', !(probe && canShareFile(navigator, probe)));
     dispatch({ type: 'OPEN_EXPORT' });
   });
+  // v0.5.7: icon-first Share next to Export (only where the browser can share files). Opens the
+  // export sheet so you pick a length; the sheet's Share button sends it.
+  const shareMain = root.querySelector('#mz-share-main');
+  if (shareMain) {
+    const probe = typeof File === 'function' ? new File([new Uint8Array(1)], 'a.wav', { type: 'audio/wav' }) : null;
+    shareMain.classList.toggle('hidden', !(probe && canShareFile(navigator, probe)));
+    shareMain.addEventListener('click', () => {
+      els.exportOpen.click();
+    });
+  }
   els.sheetClose.addEventListener('click', closeSheet);
   els.sheet.addEventListener('click', (e) => {
     if (e.target === els.sheet) closeSheet();

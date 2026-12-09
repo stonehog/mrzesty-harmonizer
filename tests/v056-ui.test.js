@@ -73,7 +73,7 @@ test('tip popover: tap opens, tap again / outside / Escape closes', () => {
   assert.match(css, /\.mz-tipbtn::after\s*{[^}]*inset:\s*-10px/, '40px tap target');
 });
 
-test('style picker: originals, the ten new beats, and My Beat', () => {
+test('style picker: originals, the twelve new beats, and My Beat', () => {
   assert.equal((html.match(/data-mz-style="/g) || []).length, STYLE_PROFILES.length);
   assert.match(html, /MrZesty originals/);
   assert.match(html, /New beats/);
@@ -82,7 +82,7 @@ test('style picker: originals, the ten new beats, and My Beat', () => {
   const iNew = html.indexOf('New beats');
   assert.ok(iOrig < html.indexOf('data-mz-style="ska"') && html.indexOf('data-mz-style="ska"') < iNew);
   assert.ok(iNew < html.indexOf('data-mz-style="trap"'));
-  assert.match(html, /MrZesty v0\.5\.6/);
+  assert.match(html, /MrZesty v0\.5\.[67]/);
 });
 
 test('Beat Pad card: 7 rows × 16 steps, kits, live pads, use / save controls', () => {
