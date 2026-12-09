@@ -174,6 +174,9 @@ for (const mode of ['voice', 'lock']) {
     e.recording = true;
     e.capture = { stop: () => ({ samples: x, sampleRate: SR, durationSec: x.length / SR }) };
     e._takeOffsetSamples = () => 0;
+    // v0.5.8: this test covers the onset-based click-sync path (loop frame off / legacy takes);
+    // grid-locked takes are covered in v058.test.js.
+    e._gridLockedNow = () => false;
     e._finishRecord(false);
     const t = e.tracks[0];
     assert.equal(t.clickBpm, 85);
@@ -217,7 +220,7 @@ for (const bpm of [85, 100, 120]) {
 test('footer shows MrZesty v0.5.5+ and Help explains click takes', async () => {
   const { buildShellHtml } = await import('../src/ui/shellTemplate.js');
   const { helpMarkdown } = await import('../src/ui/helpContent.js');
-  assert.match(buildShellHtml(new SketchpadEngine(), 'light', 'major'), /MrZesty v0\.5\.[567]/);
+  assert.match(buildShellHtml(new SketchpadEngine(), 'light', 'major'), /MrZesty v0\.5\.[5678]/);
   assert.match(helpMarkdown(), /Locked to your click/);
 });
 

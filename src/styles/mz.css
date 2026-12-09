@@ -1470,6 +1470,31 @@ body.mz-sheet-open {
   display: none;
 }
 
+.mz-session-takes {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.mz-session-takes .mz-btn-ghost,
+.mz-session-takes .mz-pillbtn {
+  white-space: nowrap;
+  margin-left: 0;
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+@media (max-width: 420px) {
+  .mz-session-takes {
+    gap: 4px;
+  }
+  .mz-session-takes .mz-btn-ghost,
+  .mz-session-takes .mz-pillbtn {
+    padding: 0 12px;
+    font-size: 0.84rem;
+  }
+}
+
 .mz-session-gap {
   width: 18px;
 }

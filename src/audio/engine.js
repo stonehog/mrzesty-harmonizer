@@ -7,6 +7,17 @@
  * strictly post-recording on the recorded vocal tracks (Vox 1–3 or All Vox).
  */
 
+import {
+  TAIL_SEC,
+  splitHead,
+  takeHeadSamples,
+  leadMaxSamples,
+  rotateLoop,
+  firstStrongOnsetSec,
+  autoAlignNudge,
+  AUTO_ALIGN_WINDOW_SEC,
+  DEFAULT_INPUT_LATENCY_SEC,
+} from './takeGrid.js';
 import { PAD_ID, PAD_SWING, normalizePad, quantizeTap } from './beatPad.js';
 
 /** v0.5.7 click loudness levels (metro bus gain). "Normal" is louder than v0.5.6's fixed 0.55. */
@@ -18,6 +29,21 @@ export const CLICK_LEVELS = [
 const CLICK_LEVEL_KEY = 'mz-click-level';
 export function clickLevelGain(id) {
   return (CLICK_LEVELS.find((l) => l.id === id) || CLICK_LEVELS[1]).gain;
+}
+const AUTO_ALIGN_KEY = 'mz-auto-align';
+function loadAutoAlign() {
+  try {
+    return globalThis.localStorage?.getItem(AUTO_ALIGN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveAutoAlign(on) {
+  try {
+    globalThis.localStorage?.setItem(AUTO_ALIGN_KEY, on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
 }
 function loadClickLevel() {
   try {
@@ -62,7 +88,6 @@ import { STYLE_SCALES } from './groove.js';
 import {
   countInPlan,
   countInNumberAt,
-  takeAlignOffsetSamples,
 } from './countIn.js';
 import { loadSampleBank, samplesReady, setFxReturn, setFxEnabled, setFxLaneLevel } from './sampler.js';
 import { buildBackingTrack } from './backingTrack.js';
@@ -254,6 +279,148 @@ export class SketchpadEngine {
     /** v0.5.7: lane that received the most recent take (for "Redo last take"). */
     this._lastRecordedLane = -1;
     this._replacedLane = -1;
+    /** v0.5.8 Auto-align vocal (off by default, remembered in this browser). */
+    this.autoAlign = loadAutoAlign();
+    this._draining = false;
+  }
+
+  // ---------------------------------------------------------------- Auto-align vocal (v0.5.8)
+
+  /** Turn Auto-align vocal on/off. Takes stay grid-locked either way; this only nudges them. */
+  setAutoAlign(on) {
+    this.autoAlign = !!on;
+    saveAutoAlign(this.autoAlign);
+    this._refreshAlign();
+    this._status(
+      this.autoAlign
+        ? 'Auto-align vocal on — ' + this.alignReadout()
+        : 'Auto-align vocal off — takes sit exactly on the grid',
+    );
+    this._emitState();
+  }
+
+  /** Undo the nudge (turns Auto-align off and puts every take back on the raw grid). */
+  undoAutoAlign() {
+    if (!this.autoAlign) return;
+    this.setAutoAlign(false);
+  }
+
+  /** The take that the Auto-align readout talks about. */
+  _alignTarget() {
+    const last = this.tracks[this._lastRecordedLane];
+    if (last && last.hasRaw && last.gridLoop > 0) return last;
+    return this.tracks.find((t) => t.hasRaw && t.gridLoop > 0) || null;
+  }
+
+  /** @returns {{ on: boolean, hasTake: boolean, applied: boolean, nudgeMs: number, onsetMs: number|null }} */
+  alignState() {
+    const t = this._alignTarget();
+    const a = t?.alignInfo || null;
+    return {
+      on: !!this.autoAlign,
+      hasTake: !!t,
+      applied: !!a?.applied,
+      nudgeMs: a?.nudgeMs || 0,
+      onsetMs: a && Number.isFinite(a.onsetMs) ? a.onsetMs : null,
+      silent: !!a?.silent,
+      windowMs: Math.round(AUTO_ALIGN_WINDOW_SEC * 1000),
+    };
+  }
+
+  alignReadout() {
+    const a = this.alignState();
+    const w = a.windowMs;
+    if (!a.on) return 'Off — your take stays exactly where you sang it against the beat';
+    if (!a.hasTake) return 'On — will nudge your next take (up to ±' + w + ' ms) to the nearest step';
+    if (a.silent) return 'On — no clear vocal found, nothing moved';
+    if (a.applied) return 'Moved ' + (a.nudgeMs > 0 ? '+' : '') + a.nudgeMs + ' ms to the nearest step';
+    if (a.onsetMs != null && Math.abs(a.onsetMs) < 8000) return 'On — already on a step, nothing moved';
+    return 'On — nothing moved';
+  }
+
+  /** First strong onset of a grid take (seconds from its downbeat), cached per capture. */
+  _takeOnsetSec(track) {
+    if (track._onsetRaw === track.rawSamples) return track._onsetVal;
+    const sr = track.sampleRate || (this.ctx ? this.ctx.sampleRate : 44100);
+    let v = null;
+    try {
+      v = firstStrongOnsetSec(track.rawSamples, sr, track.clickLead || 0);
+    } catch {
+      v = null;
+    }
+    track._onsetRaw = track.rawSamples;
+    track._onsetVal = v;
+    return v;
+  }
+
+  /**
+   * Auto-align: rotate a finished grid take so its first strong onset lands on the nearest 16th
+   * step, but only inside a small window. A lossless circular shift — nothing is trimmed.
+   */
+  _alignSamples(track, samples, ratio = 1, bpm = this.bpm) {
+    track.alignInfo = null;
+    if (!this.autoAlign || !(track.gridLoop > 0) || !samples?.length) return samples;
+    const sr = track.sampleRate || (this.ctx ? this.ctx.sampleRate : 44100);
+    const onset = this._takeOnsetSec(track);
+    if (onset == null) {
+      track.alignInfo = { applied: false, silent: true, nudgeMs: 0, onsetMs: null };
+      return samples;
+    }
+    const o = onset * ratio;
+    const n = autoAlignNudge(o, 60 / bpm / 4);
+    if (!n) {
+      track.alignInfo = { applied: false, nudgeMs: 0, onsetMs: Math.round(o * 1000) };
+      return samples;
+    }
+    track.alignInfo = {
+      applied: true,
+      nudgeMs: Math.round(n.nudgeSec * 1000),
+      onsetMs: Math.round(o * 1000),
+      step: n.step,
+    };
+    return rotateLoop(samples, Math.round(n.nudgeSec * sr));
+  }
+
+  /** The samples a grid-locked lane plays: the folded take, optionally nudged. */
+  _gridLaneSamples(track) {
+    return this._alignSamples(track, track.playRaw, 1, this.bpm);
+  }
+
+  /** Re-render every grid take after the toggle changed. */
+  _refreshAlign() {
+    let syncDone = false;
+    const sidx = this.syncTrackIndex;
+    this.tracks.forEach((t, i) => {
+      if (!t.hasRaw || !(t.gridLoop > 0)) return;
+      if (i === sidx && this.beatSync) return; // re-rendered by _resync below
+      if (this.ctx) t.setSamples(this.ctx, this._gridLaneSamples(t), t.sampleRate);
+    });
+    const lead = this.tracks[sidx];
+    if (lead && lead.hasRaw && lead.gridLoop > 0 && this.beatSync) {
+      this._resync({ keepTempo: true, keepBars: true });
+      syncDone = true;
+    }
+    if (!syncDone && this.playing && this.ctx) {
+      this._stopTrackPlayback();
+      this._startTrackPlayback(this._playStart);
+    }
+  }
+
+  /** Whether new takes are grid-locked: on whenever the loop frame is on, unless Match Voice was chosen. */
+  _gridLockedNow() {
+    return !!this.autoLoop && !(this._syncModeChosen && this.syncMode === 'voice');
+  }
+
+  /** Input device delay (s): the browser's figure when it gives one, else a typical estimate. */
+  inputLatencySec() {
+    try {
+      const tr = this.stream?.getAudioTracks?.()[0];
+      const l = Number(tr?.getSettings?.().latency);
+      if (Number.isFinite(l) && l > 0 && l < 0.5) return l;
+    } catch {
+      /* */
+    }
+    return this.stream ? DEFAULT_INPUT_LATENCY_SEC : 0;
   }
 
   // ---------------------------------------------------------------- Beat Pad (v0.5.6)
@@ -903,14 +1070,19 @@ export class SketchpadEngine {
         clickBpm: t.clickBpm || undefined,
         clickBars: t.clickBars || undefined,
         clickLeadSec: t.clickLead ? t.clickLead / sr : undefined,
+        gridLocked: t.gridLoop > 0 && !(this._syncModeChosen && this.syncMode === 'voice'),
       });
-      if (!res.info.silent) res.info = { ...res.info, mode: this.syncMode };
+      if (!res.info.silent || res.info.gridLocked) res.info = { ...res.info, mode: this.syncMode };
       samples = res.samples;
       info = res.info;
-      if (!info.silent) {
+      if (!info.silent || info.gridLocked) {
         this.bpm = res.bpm;
         this.bars = res.bars;
       }
+    }
+    t.alignInfo = null;
+    if (info.gridLocked || (!this.beatSync && t.gridLoop > 0)) {
+      samples = this._alignSamples(t, samples, info.ratio || 1, this.bpm);
     }
     if (this.ctx) t.setSamples(this.ctx, samples, sr);
     else t.setSamples({ createBuffer: fakeBuffer }, samples, sr);
@@ -1388,6 +1560,26 @@ export class SketchpadEngine {
   }
 
   stop() {
+    // v0.5.8: let the last few milliseconds of the mic reach us before the take is cut, so the
+    // end of the take is never clipped by pressing Stop.
+    if (this.recording && !this.countingIn && this.capture && !this._draining) {
+      this._draining = true;
+      this._status('Finishing take…');
+      setTimeout(() => {
+        this._draining = false;
+        this._stopNow();
+      }, this._drainMs());
+      return;
+    }
+    this._stopNow();
+  }
+
+  /** How long to keep listening after a manual stop (covers the last worklet / script chunk). */
+  _drainMs() {
+    return this.capture?.mode === 'scriptprocessor' ? 130 : 70;
+  }
+
+  _stopNow() {
     if (this.countingIn || this.recording) this._abortOrFinish(false);
     this._haltTransport();
     this._status('Stopped');
@@ -1441,6 +1633,11 @@ export class SketchpadEngine {
       return;
     }
     if (this.recording) {
+      if (this._draining) return;
+      this._draining = true;
+      this._status('Finishing take…');
+      await new Promise((r) => setTimeout(r, this._drainMs()));
+      this._draining = false;
       this._finishRecord(false);
       return;
     }
@@ -1529,7 +1726,13 @@ export class SketchpadEngine {
       MAX_LATENCY_COMP,
       Number(this.ctx.outputLatency) || Number(this.ctx.baseLatency) || 0,
     );
-    this.capture.start(preRoll + maxSec + 0.15 + 0.06 + latTail, () => {
+    const inLat = Math.min(MAX_LATENCY_COMP, this.inputLatencySec());
+    // v0.5.8: a grid take needs [pre-roll + latency][one loop][tail] captured; the pre-roll
+    // kept before beat 1 and the tail after bar 4 are what stop words being clipped.
+    const capSec = this._gridLockedNow()
+      ? preRoll + maxSec + TAIL_SEC + latTail + inLat + 0.1
+      : preRoll + maxSec + 0.15 + 0.06 + latTail + inLat;
+    this.capture.start(capSec, () => {
       if (this.recording) this._finishRecord(true);
     });
   }
@@ -1637,13 +1840,30 @@ export class SketchpadEngine {
     // The first take into an empty idea leads the groove: keep it whole for Beat Sync.
     const leadTake = this.tracks.every((t, i) => i === this.armedIndex || !t.hasAudio);
     const syncThis = this.beatSync && leadTake;
-    const trim = this.autoLoop && !syncThis ? Math.floor(this.loopSeconds() * this.ctx.sampleRate) : 0;
+    const sr0 = this.ctx.sampleRate;
+    const grid = this._gridLockedNow();
+    const head = this._takeOffsetSamples(this.capture);
+    const trim = this.autoLoop && !syncThis ? Math.floor(this.loopSeconds() * sr0) : 0;
     const usedClick = this.countInBars > 0 || this.metronome || this.drumsOn;
-    // Click takes into Beat Sync keep up to 150 ms before beat 1, so a "one" sung a hair early
-    // keeps its attack (Beat Sync knows exactly where beat 1 is and wraps it as a pickup).
-    const takeOffset = this._takeOffsetSamples(this.capture);
-    const clickLead = syncThis && usedClick ? Math.min(takeOffset, Math.round(CLICK_LEAD_SEC * this.ctx.sampleRate)) : 0;
-    const result = this.capture.stop(trim, takeOffset - clickLead);
+    let clickLead = 0;
+    let gridLoop = 0;
+    let latePadMs = 0;
+    let result;
+    if (grid) {
+      // v0.5.8 grid-locked take: [pre-roll][exactly one loop][tail]. Sample `clickLead` is the
+      // bar-1 downbeat the chaser showed (output + input latency compensated). Nothing here
+      // looks at where the singer started.
+      const split = splitHead(head, leadMaxSamples(sr0, this.bpm));
+      clickLead = split.lead;
+      gridLoop = Math.round(this.loopSeconds() * sr0);
+      latePadMs = Math.round((split.pad / sr0) * 1000);
+      result = this.capture.stop(clickLead + gridLoop + Math.round(TAIL_SEC * sr0), split.skip, split.pad);
+    } else {
+      // Legacy (Match Voice / loop frame off): keep up to 150 ms before beat 1 for Beat Sync.
+      const takeOffset = Math.max(0, head);
+      clickLead = syncThis && usedClick ? Math.min(takeOffset, Math.round(CLICK_LEAD_SEC * sr0)) : 0;
+      result = this.capture.stop(trim, takeOffset - clickLead);
+    }
     this.recording = false;
     this.capture = null;
     this._recAlignTime = 0;
@@ -1659,7 +1879,10 @@ export class SketchpadEngine {
       this._lastRecordedLane = this.armedIndex;
       // v0.5.5: remember the click this take was sung against. Beat Sync then keeps that
       // tempo and grid instead of re-guessing it from the voice (which drifted on counts).
-      track.setRaw(samples, usedClick ? { bpm: this.bpm, bars: this.autoLoop ? this.bars : 0, lead: clickLead } : {});
+      track.setRaw(
+        samples,
+        usedClick || grid ? { bpm: this.bpm, bars: this.autoLoop ? this.bars : 0, lead: clickLead, loop: gridLoop } : {},
+      );
       track.sampleRate = result.sampleRate;
       let synced = null;
       if (leadTake) {
@@ -1677,7 +1900,8 @@ export class SketchpadEngine {
         this.playing = wasPlaying;
       } else {
         if (leadTake) this.syncTrackIndex = this.armedIndex;
-        track.setSamples(this.ctx, samples, result.sampleRate);
+        track.sampleRate = result.sampleRate;
+        track.setSamples(this.ctx, grid ? this._gridLaneSamples(track) : samples, result.sampleRate);
         this._routeHarmonyInput();
       }
       if (leadTake && this.keySync) this.applyVoiceKey();
@@ -1689,6 +1913,8 @@ export class SketchpadEngine {
         's' +
         (autoStopped ? (this.autoLoop ? ' (frame filled)' : ' (max length)') : '') +
         (this.micAutoLevel ? ' · auto-leveled to -3 dBFS' : '') +
+        (grid ? ' · grid-locked (beat 1 = the downbeat you heard)' : '') +
+        (latePadMs > 20 ? ' · mic opened ' + latePadMs + ' ms late (padded with silence)' : '') +
         (synced && !synced.silent ? ' · Beat Sync: ' + syncReadout(synced) : '');
       if (this.playing && this.autoLoop) {
         if (synced) {
@@ -1715,21 +1941,24 @@ export class SketchpadEngine {
   }
 
   /**
-   * Samples to drop from the head of a take so it lines up with the loop:
-   * the scheduled pre-roll before beat 1 plus the output latency the singer hears.
+   * Samples between the first captured sample and the take's downbeat (what the singer heard as
+   * beat 1): the scheduled pre-roll plus output latency plus input latency. Negative when the
+   * mic opened after that moment (the take is then padded with silence, never shifted early).
    * @param {MicCapture} capture
    */
   _takeOffsetSamples(capture) {
     const sr = this.ctx.sampleRate;
     const align = this._recAlignTime || this._playStart;
     const startSec =
-      capture.startFrame >= 0 ? capture.startFrame / sr : this._captureStartCtx || align;
-    return takeAlignOffsetSamples({
+      capture.startFrame >= 0
+        ? capture.startFrame / sr
+        : Number.isFinite(this._captureStartCtx) ? this._captureStartCtx : align;
+    return takeHeadSamples({
       sampleRate: sr,
       captureStartSec: startSec,
-      recordStartSec: align,
+      downbeatSec: align,
       outputLatencySec: Number(this.ctx.outputLatency) || Number(this.ctx.baseLatency) || 0,
-      maxLatencySec: MAX_LATENCY_COMP,
+      inputLatencySec: this.inputLatencySec(),
     });
   }
 
@@ -2092,6 +2321,7 @@ export class SketchpadEngine {
         track.clickBpm = Number(t.clickBpm) > 0 ? Number(t.clickBpm) : 0;
         track.clickBars = Number(t.clickBars) > 0 ? Number(t.clickBars) : 0;
         track.clickLead = Number(t.clickLead) > 0 ? Math.round(Number(t.clickLead)) : 0;
+        track.gridLoop = Number(t.gridLoop) > 0 ? Math.round(Number(t.gridLoop)) : 0;
       } else {
         track.clear();
       }

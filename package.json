@@ -1,6 +1,6 @@
 {
   "name": "mrzesty-harmonizer",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "private": true,
   "description": "MrZesty — offline Studio Console sketchpad with sampled style kits, formant harmonizer & ADT doubler",
   "type": "module",

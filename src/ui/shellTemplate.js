@@ -129,17 +129,16 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <span class="mz-loop-pill" id="mz-loop-pill" title="Your take loops while you experiment">
           <span class="mz-loop-glyph" aria-hidden="true">&#8635;</span><span id="mz-loop-text">Looping</span>
         </span>${tip('loop')}
-        <button type="button" id="mz-newtake" class="mz-btn-ghost">&#9679; New Take</button>${tip('newTake')}
+        <button type="button" id="mz-scratch" class="mz-danger">Start from Scratch</button>${tip('startScratch')}
         <div class="mz-loopsel mz-loopsel-stage2" role="radiogroup" aria-label="Loop length">
           <span class="mz-cap">Loop ${tip('loopLength')}</span>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
         </div>
       </div>
-      <div class="mz-session" role="group" aria-label="Takes and session">
+      <div class="mz-session mz-session-takes" role="group" aria-label="Takes">
+        <button type="button" id="mz-newtake" class="mz-btn-ghost">&#9679; New Take</button>${tip('newTake')}
         <button type="button" id="mz-redo" class="mz-pillbtn">&#8634; Redo last take</button>${tip('redo')}
-        <span class="mz-session-gap" aria-hidden="true"></span>
-        <button type="button" id="mz-scratch" class="mz-danger">Start from Scratch</button>${tip('startScratch')}
       </div>
 
       <section class="mz-card" aria-labelledby="mz-h-style">
@@ -175,6 +174,11 @@ ${beatPadHtml()}
             <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="voice" title="The band changes tempo to match how you sang">Match Voice</button>
             <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="lock" title="Keep the band's tempo and gently fit your take to it">Lock to Beat</button>
             <span class="mz-voicing-tip">${tip('syncModes')}</span>
+          </div>
+          <div class="mz-row" id="mz-align-row">
+            <div class="mz-row-text"><strong>Auto-align vocal ${tip('autoAlign')}</strong><span id="mz-align-readout">Off — your take stays exactly where you sang it against the beat</span></div>
+            <button type="button" id="mz-align-undo" class="mz-link hidden">Undo</button>
+            <button type="button" id="mz-align" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto-align vocal"><span></span></button>
           </div>
           <div class="mz-row">
             <div class="mz-row-text"><strong>Voice Key Sync ${tip('keySync')}</strong><span id="mz-keysync-readout">The band plays in the key you sing in</span></div>
@@ -254,7 +258,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.7</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.8</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

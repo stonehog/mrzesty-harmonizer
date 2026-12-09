@@ -1,6 +1,7 @@
 /**
  * Vocal / overdub tracks — buffers that play together on the loop frame.
  */
+import { foldTake } from './takeGrid.js';
 
 export class VocalTrack {
   /**
@@ -28,6 +29,13 @@ export class VocalTrack {
     this.clickBars = 0;
     /** v0.5.5: samples of pre-roll kept before beat 1 in a click take's raw capture. */
     this.clickLead = 0;
+    /**
+     * v0.5.8 grid-locked take: loop length in samples (0 = legacy take). The raw capture is
+     * [clickLead pre-roll][one loop][short tail], with sample `clickLead` on the bar-1 downbeat.
+     */
+    this.gridLoop = 0;
+    /** v0.5.8: what Auto-align vocal did to this take (null = nothing / off). */
+    this.alignInfo = null;
   }
 
   get hasRaw() {
@@ -45,11 +53,15 @@ export class VocalTrack {
     this.clickBpm = Number(click.bpm) > 0 ? Number(click.bpm) : 0;
     this.clickBars = Number(click.bars) > 0 ? Number(click.bars) : 0;
     this.clickLead = Number(click.lead) > 0 ? Math.round(Number(click.lead)) : 0;
+    this.gridLoop = Number(click.loop) > 0 ? Math.round(Number(click.loop)) : 0;
+    this.alignInfo = null;
   }
 
   /** The take as heard with Beat Sync off: beat 1 at sample 0. */
   get playRaw() {
     if (!this.rawSamples) return this.rawSamples;
+    // v0.5.8: grid-locked take — pre-roll wraps to the loop end, tail onto the loop start.
+    if (this.gridLoop > 0) return foldTake(this.rawSamples, this.clickLead, this.gridLoop, this.sampleRate || 44100);
     return this.clickLead ? this.rawSamples.subarray(Math.min(this.clickLead, this.rawSamples.length)) : this.rawSamples;
   }
 
@@ -87,6 +99,8 @@ export class VocalTrack {
     this.clickBpm = 0;
     this.clickBars = 0;
     this.clickLead = 0;
+    this.gridLoop = 0;
+    this.alignInfo = null;
     this.buffer = null;
     this.sampleRate = 44100;
     this.revision += 1;
@@ -107,6 +121,7 @@ export class VocalTrack {
       clickBpm: this.clickBpm || 0,
       clickBars: this.clickBars || 0,
       clickLead: this.clickLead || 0,
+      gridLoop: this.gridLoop || 0,
     };
   }
 }

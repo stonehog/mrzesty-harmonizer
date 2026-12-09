@@ -144,18 +144,19 @@ export const V057_CHOP_PATTERNS = [
   },
   {
     id: 'emoindie',
-    label: 'Moody Piano',
-    instrument: 'piano',
+    // v0.5.8: Emo Indie's default keys voice is a B3-style organ (was piano).
+    label: 'Organ Chops',
+    instrument: 'organ',
     register: 52,
     voicings: { 1: [0, 3, 7], 2: [-4, 0, 3], 3: [-2, 2, 5] },
     steps: [
       1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0,
     ],
-    dur: 2.2,
-    gain: 0.24,
-    lp: 3800,
-    rev: 0.45,
+    dur: 2.0,
+    gain: 0.2,
+    lp: 5200,
+    rev: 0.3,
   },
 ];
 
@@ -178,7 +179,8 @@ export const V057_STYLE_KITS = {
     open: { s: 'hat_open', g: 0.3, dur: 0.35 },
     perc1: { s: 'rim_click', g: 0.3 },
     perc2: { s: 'snap', g: 0.3 },
-    bass: { voice: 'synth', lp: 900, octave: -1, gain: 1.0 },
+    // v0.5.8: default bass is the upright (was synth); the user can still pick another voice.
+    bass: { voice: 'upright', lp: 700, octave: -1, gain: 1.1, rev: 0.1, sustain: 1.1 },
   },
 };
 
@@ -189,5 +191,5 @@ export const V057_STYLE_SCALES = {
 
 export const V057_LICK_INSTRUMENTS = {
   downtempo: 'vibes',
-  emoindie: 'vibes',
+  emoindie: 'organ',
 };

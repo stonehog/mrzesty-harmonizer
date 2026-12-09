@@ -589,7 +589,11 @@ export function lickMidi(semi, bassRootSemis = 0) {
   return midi;
 }
 
+/** v0.5.8: styles whose default keys voice changed, so Auto Lick follows it. */
+const DEFAULT_VOICE_LICKS = { triphop: 'rhodes' };
+
 export function lickInstrument(style) {
+  if (DEFAULT_VOICE_LICKS[style]) return DEFAULT_VOICE_LICKS[style];
   if (NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style]) return NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style];
   return ['ska', 'altrock', 'ween', 'byrne'].includes(style) ? 'eguitar' : 'vibes';
 }

@@ -919,18 +919,21 @@ export function getBassPattern(id) {
 export const CHOP_PATTERNS = [
   {
     id: 'triphop',
-    label: 'Vibes',
-    instrument: 'vibes',
-    register: 69,
-    voicings: { 1: [4], 2: [5] },
+    // v0.5.8: Trip-Hop's default keys voice is a warm Rhodes (was vibes). Still switchable in
+    // Chops & Keys; saved ideas that picked a voice keep it.
+    label: 'Rhodes Chops',
+    instrument: 'rhodes',
+    register: 52,
+    voicings: { 1: [3, 7, 10], 2: [5, 8, 12] },
     steps: [
       0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0,
       0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 1, 0,
     ],
     dur: 0.9,
-    gain: 0.22,
-    rev: 0.5,
-    dly: 0.3,
+    gain: 0.26,
+    lp: 3600,
+    rev: 0.35,
+    dly: 0.25,
   },
   {
     id: 'noirrap',
@@ -1393,6 +1396,82 @@ export function triggerChop(ctx, dest, time, freq, dur = 0.12, vel = 0.9, kind =
   osc.stop(time + safeDur + 0.02);
 }
 
+/**
+ * v0.5.8 smooth square-wave bass — the "SYNTH" bass voice (kept under the same id/slot, so older
+ * styles and saved ideas play it automatically). A square wave with a sine sub underneath, a
+ * soft attack and two gentle low-pass stages (no resonance peak) that round off the harsh
+ * highs. No saturation / waveshaper, so nothing buzzes. Pure Web Audio: it renders identically
+ * live and in exports, with or without the sample bank.
+ * @returns {boolean} true (always plays)
+ */
+export const SQUARE_BASS = { attack: 0.022, release: 0.07, lowpassMax: 900, q: 0.5, sub: 0.55, ampScale: 0.27 };
+export function squareBassPlan(freq, dur, vel = 1) {
+  const f = Math.max(28, freq);
+  const v = Math.max(0.2, Math.min(1.3, vel));
+  const d = Math.max(0.06, dur);
+  const peak = Math.max(220, Math.min(SQUARE_BASS.lowpassMax, f * 5.5 * (0.8 + 0.2 * Math.min(1, v))));
+  return {
+    wave: 'square',
+    freq: f,
+    attack: Math.min(SQUARE_BASS.attack, d * 0.4),
+    release: Math.min(SQUARE_BASS.release, d * 0.5),
+    cutoffStart: peak * 0.7,
+    cutoffPeak: peak,
+    cutoffEnd: Math.max(160, peak * 0.55),
+    q: SQUARE_BASS.q,
+    sub: SQUARE_BASS.sub,
+    amp: SQUARE_BASS.ampScale * Math.min(1.15, v),
+    dur: d,
+  };
+}
+
+export function triggerSquareBass(ctx, dest, time, freq, dur, vel = 1) {
+  const p = squareBassPlan(freq, dur, vel);
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(p.freq, time);
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(p.freq, time);
+  const subGain = ctx.createGain();
+  subGain.gain.value = p.sub;
+
+  const lp1 = ctx.createBiquadFilter();
+  lp1.type = 'lowpass';
+  lp1.Q.value = p.q;
+  lp1.frequency.setValueAtTime(p.cutoffStart, time);
+  lp1.frequency.linearRampToValueAtTime(p.cutoffPeak, time + p.attack * 2);
+  lp1.frequency.exponentialRampToValueAtTime(p.cutoffEnd, time + Math.max(p.attack * 2 + 0.02, p.dur));
+  const lp2 = ctx.createBiquadFilter();
+  lp2.type = 'lowpass';
+  lp2.Q.value = 0.5;
+  lp2.frequency.setValueAtTime(Math.min(1400, p.cutoffPeak * 1.6), time);
+
+  const g = ctx.createGain();
+  const end = time + p.dur;
+  g.gain.setValueAtTime(0.0001, time);
+  g.gain.linearRampToValueAtTime(p.amp, time + p.attack);
+  g.gain.setValueAtTime(p.amp, Math.max(time + p.attack, end - p.release));
+  g.gain.linearRampToValueAtTime(0.0001, end);
+
+  osc.connect(lp1);
+  sub.connect(subGain);
+  subGain.connect(lp1);
+  lp1.connect(lp2);
+  lp2.connect(g);
+  g.connect(dest);
+  osc.start(time);
+  sub.start(time);
+  osc.stop(end + 0.02);
+  sub.stop(end + 0.02);
+  return true;
+}
+
+/** True when the bass for this style + override is the (smooth square) synth bass. */
+export function isSynthBass(style, voiceOverride = 'auto') {
+  return resolveBassVoice(style, voiceOverride).instrument === 'synth';
+}
+
 export function triggerBass(ctx, dest, time, freq, dur, vel = 1, style = 'triphop') {
   const v = Math.max(0.2, Math.min(1.35, vel));
   const safeDur = Math.max(0.05, dur);
@@ -1748,6 +1827,10 @@ export function bassMidiFor(semi, bassRootSemis = 0, bassOctave = 0, voiceOctave
 
 function sampledBassNote(ctx, dest, time, midi, dur, vel, style, voice, prevMidi, stepSec) {
   const kit = getStyleKit(style);
+  if (isSynthBass(style, voice)) {
+    const sb = kit.bass;
+    return triggerSquareBass(ctx, dest, time, 440 * Math.pow(2, (midi - 69) / 12), dur * (sb.sustain ?? 1), vel * (sb.gain ?? 1));
+  }
   const b = kit.bass;
   const rv = resolveBassVoice(style, voice);
   const opts = {
@@ -1756,7 +1839,7 @@ function sampledBassNote(ctx, dest, time, midi, dur, vel, style, voice, prevMidi
     dur: dur * (b.sustain ?? 1),
     lowpass: rv.instrument === 'sub808' ? (rv.heavy ? 1400 : 900) : b.lp,
     q: b.q,
-    drive: rv.heavy || b.drive || rv.instrument === 'synth',
+    drive: rv.heavy || b.drive,
     reverb: b.rev,
     delay: b.dly,
     delayTime: stepSec ? stepSec * 3 : undefined,
@@ -1966,7 +2049,8 @@ export function scheduleStepHits(opts) {
       const kitBass = getStyleKit(bStyle).bass;
       const midi = bassMidiFor(semi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
       let played = false;
-      if (useSamples) {
+      const synthBass = isSynthBass(bStyle, bassVoice);
+      if (useSamples || synthBass) {
         const prevSemi = previousBassSemi(bassPattern, bStep);
         const prevMidi =
           prevSemi === null ? undefined : bassMidiFor(prevSemi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
@@ -2084,7 +2168,7 @@ export function scheduleArrangedStep(opts) {
     const kitBass = getStyleKit(bStyle).bass;
     const midi = bassMidiFor(b.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
     let played = false;
-    if (useSamples) {
+    if (useSamples || isSynthBass(bStyle, bassVoice)) {
       let prev = null;
       for (let k = 1; k < arr.steps && !prev; k++) prev = arr.bass[(i - k + arr.steps) % arr.steps];
       const prevMidi = prev ? bassMidiFor(prev.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1) : undefined;

@@ -134,7 +134,8 @@ test('Per-style sampled kits: natural bass everywhere except Techno synth and No
     }
   }
   // Melodic beds belong on the chop/keys lane
-  assert.equal(getChopPattern('triphop').instrument, 'vibes');
+  assert.equal(getChopPattern('triphop').instrument, 'rhodes'); // v0.5.8 default
+  assert.equal(getChopPattern('emoindie').instrument, 'organ'); // v0.5.8 default
   assert.equal(getChopPattern('noirrap').instrument, 'piano');
   assert.equal(getChopPattern('ska').instrument, 'eguitar');
   assert.equal(getChopPattern('techno').instrument, 'piano'); // v0.5.3: every style now has a chop/keys part

@@ -170,6 +170,9 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     sync: $('#mz-sync'),
     syncModes: $('#mz-sync-modes'),
     syncReadout: $('#mz-sync-readout'),
+    align: $('#mz-align'),
+    alignReadout: $('#mz-align-readout'),
+    alignUndo: $('#mz-align-undo'),
     key: $('#mz-key'),
     keySync: $('#mz-keysync'),
     keySyncReadout: $('#mz-keysync-readout'),
@@ -344,7 +347,16 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     if (small) small.textContent = txt;
   }
 
+  function syncAutoAlign() {
+    if (!els.align) return;
+    const a = engine.alignState();
+    setSwitch(els.align, a.on);
+    els.alignReadout.textContent = engine.alignReadout();
+    els.alignUndo.classList.toggle('hidden', !(a.on && a.applied));
+  }
+
   function syncBeatSync() {
+    syncAutoAlign();
     const sum = engine.syncSummary();
     const has = engine.syncTrackIndex >= 0 && !!engine.tracks[engine.syncTrackIndex]?.hasRaw;
     const on = has && engine.beatSync;
@@ -526,6 +538,14 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncExperiment();
   });
 
+  els.align?.addEventListener('click', () => {
+    engine.setAutoAlign(!engine.autoAlign);
+    syncExperiment();
+  });
+  els.alignUndo?.addEventListener('click', () => {
+    engine.undoAutoAlign();
+    syncExperiment();
+  });
   els.sync.addEventListener('click', () => {
     engine.setBeatSync(!engine.beatSync);
     syncExperiment();

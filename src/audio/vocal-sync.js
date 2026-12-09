@@ -580,11 +580,79 @@ function clickSync(raw, sr, analysis, onset, opts, mode, nudgeMs) {
   };
 }
 
+
+/**
+ * v0.5.8 grid-locked take (the default for takes sung against the count-in / click / band):
+ * the capture already starts a fixed, latency-compensated pre-roll before bar 1, so sample
+ * `lead` IS the downbeat the chaser shows. There is NO onset detection, offset estimate or
+ * phrase snapping — silence before the first word stays silence, and a word sung a little early
+ * (inside the pre-roll) wraps to the loop end as a pickup instead of being cut. Only the
+ * optional manual nudge moves it. The raw take is never modified.
+ */
+function gridSync(raw, sr, analysis, onset, opts, mode, nudgeMs) {
+  const clickBpm = opts.clickBpm;
+  const bpmIn = opts.bpm || clickBpm;
+  const lead = Math.max(0, Number(opts.clickLeadSec) || 0);
+  let ratio;
+  let bpm;
+  if (mode === 'voice') {
+    bpm = clickBpm;
+    ratio = 1;
+  } else {
+    bpm = bpmIn;
+    let r = clickBpm / bpmIn;
+    while (r > Math.SQRT2) r /= 2;
+    while (r < Math.SQRT1_2) r *= 2;
+    ratio = clampRatio(r);
+  }
+  const P = 60 / clickBpm;
+  const sungSec = Math.max(0, contentEnd(analysis, raw.length, sr) / sr - lead);
+  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * 4 * P >= sungSec - 0.3 * P) || 8;
+  let bars = opts.fixedBars;
+  if (!bars) {
+    const want = (frameBars * ratio * bpm) / clickBpm;
+    bars = BAR_CHOICES.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), BAR_CHOICES[0]);
+  }
+  const loopLen = Math.round(bars * barSeconds(bpm) * sr);
+  const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(raw, sr, Math.round(raw.length * ratio)) : Float32Array.from(raw);
+  const fin = Math.min(body.length, Math.round(sr * 0.005));
+  for (let i = 0; i < fin; i++) body[i] *= i / fin;
+  const shift = Math.round((nudgeMs / 1000 - lead * ratio) * sr);
+  const out = placeLoop(body, loopLen, shift, sr, false, Math.round(0.3 * sr));
+  return {
+    samples: out,
+    bpm,
+    bars,
+    info: {
+      mode,
+      clickLocked: true,
+      gridLocked: true,
+      clickBpm,
+      attackSample: onset.attackSample,
+      downbeatSample: 0,
+      trimMs: 0,
+      offsetMs: 0,
+      pickupMs: 0,
+      leadMs: Math.round(lead * 1000),
+      detectedBpm: clickBpm,
+      detectedBpmExact: clickBpm,
+      confidence: 1,
+      ratio: Math.round(ratio * 1000) / 1000,
+      nudgeMs,
+      bars,
+      bpm,
+      phraseSec: Math.round((raw.length / sr) * 100) / 100,
+      phrasesSnapped: 0,
+      silent: !onset.found,
+    },
+  };
+}
+
 /**
  * Lay `body` into a loop of loopLen samples starting at `shift`. Audio before 0 wraps to the
  * loop end (pickups); audio past the loop end is cut with a short fade. Optional fade-in.
  */
-function placeLoop(body, loopLen, shift, sr, fadeHead = true) {
+function placeLoop(body, loopLen, shift, sr, fadeHead = true, wrapTailMax = 0) {
   if (fadeHead) {
     const fadeIn = Math.min(body.length, Math.round((sr * PREROLL_MS) / 1000));
     for (let i = 0; i < fadeIn; i++) body[i] *= i / fadeIn;
@@ -598,6 +666,12 @@ function placeLoop(body, loopLen, shift, sr, fadeHead = true) {
     const idx = j + shift;
     if (idx < 0) continue;
     if (idx >= loopLen) {
+      // v0.5.8 grid-locked take: a short tail past the loop end wraps onto the loop start
+      // (a word ringing past bar 4 is kept, not clipped).
+      if (wrapTailMax > 0 && idx - loopLen < wrapTailMax) {
+        out[idx - loopLen] += body[j];
+        continue;
+      }
       truncated = true;
       break;
     }
@@ -637,6 +711,9 @@ export function syncTake(raw, sr, opts) {
   }
   const analysis = analyzeVoice(raw, sr);
   const onset = detectFirstOnset(raw, sr, { analysis });
+  if (opts.gridLocked && opts.clickBpm > 0) {
+    return gridSync(raw, sr, analysis, onset, opts, mode, nudgeMs);
+  }
   if (!onset.found) {
     return {
       samples: raw,
@@ -734,7 +811,14 @@ export function syncTake(raw, sr, opts) {
 /** Short readout, e.g. "Trimmed 180ms lead-in · Detected 94 BPM · stretch 1.04×". */
 export function syncReadout(info) {
   if (!info || info.mode === 'off') return 'Raw take — sync is off';
-  if (info.silent) return 'No clear vocal found — kept raw take';
+  if (info.silent && !info.gridLocked) return 'No clear vocal found — kept raw take';
+  if (info.gridLocked) {
+    const p = ['Locked to your click · ' + info.clickBpm + ' BPM', 'grid-locked'];
+    if (info.silent) p.push('no clear vocal found');
+    if (Math.abs(info.ratio - 1) > 0.005) p.push('stretch ' + info.ratio.toFixed(2) + '×');
+    if (info.nudgeMs) p.push('nudge ' + (info.nudgeMs > 0 ? '+' : '') + info.nudgeMs + 'ms');
+    return p.join(' · ');
+  }
   if (info.clickLocked) {
     const p = ['Locked to your click · ' + info.clickBpm + ' BPM'];
     if (Math.abs(info.offsetMs || 0) >= 5) p.push('mic offset ' + (info.offsetMs > 0 ? '−' : '+') + Math.abs(info.offsetMs) + 'ms');

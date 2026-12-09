@@ -151,14 +151,14 @@ export function encodeWav(samples, sampleRate) {
 /**
  * AudioWorklet capture processor (inlined as a Blob URL so it works in Vite dev, the
  * production build, and the plain `python3 -m http.server` no-build path).
- * Batches 128-frame render quanta into 2048-sample chunks so the main thread gets ~23
+ * Batches 128-frame render quanta into 1024-sample chunks (v0.5.8: smaller, so a stop loses at most ~23 ms and the engine drains it) so the main thread gets ~43
  * small messages per second instead of running a ScriptProcessor callback on its own thread.
  */
 const CAPTURE_WORKLET_SRC = `
 class MrZestyCapture extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.size = 2048;
+    this.size = 1024;
     this.buf = new Float32Array(this.size);
     this.n = 0;
     this.on = true;
@@ -320,9 +320,11 @@ export class MicCapture {
   /**
    * @param {number} [trimSamples] if set, slice/pad to this many samples
    * @param {number} [skipSamples] drop this many samples from the start first (latency / pre-roll compensation)
+   * @param {number} [padSamples] v0.5.8: put this many zeros in front instead (the capture began
+   *   after the downbeat, so the take must start with silence, not shift early)
    * @returns {{ samples: Float32Array, sampleRate: number, durationSec: number } | null}
    */
-  stop(trimSamples = 0, skipSamples = 0) {
+  stop(trimSamples = 0, skipSamples = 0, padSamples = 0) {
     if (!this.recording) return null;
     this.recording = false;
 
@@ -358,11 +360,16 @@ export class MicCapture {
     this._chunks = [];
 
     const skip = Math.max(0, Math.min(raw.length, Math.floor(skipSamples) || 0));
+    const pad = Math.max(0, Math.floor(padSamples) || 0);
     const body = skip > 0 ? raw.subarray(skip) : raw;
     let samples = skip > 0 ? Float32Array.from(body) : raw;
     if (trimSamples > 0) {
       samples = new Float32Array(trimSamples);
-      samples.set(body.subarray(0, Math.min(body.length, trimSamples)));
+      if (pad < trimSamples) samples.set(body.subarray(0, Math.min(body.length, trimSamples - pad)), pad);
+    } else if (pad > 0) {
+      const padded = new Float32Array(pad + body.length);
+      padded.set(body, pad);
+      samples = padded;
     }
 
     return {

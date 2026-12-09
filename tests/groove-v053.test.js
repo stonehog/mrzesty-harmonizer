@@ -310,6 +310,9 @@ test('Auto Lick + groove render into the WAV and TikTok / IG backing-track expor
   e.tracks[0].setSamples(e.ctx, vocalWithGaps(LOOP, BURSTS), SR);
   e.syncTrackIndex = 0;
   e.setAutoLick(true);
+  // v0.5.8: Trip-Hop's default keys voice is a (multi-oscillator) Rhodes; pin Vibes so each lick
+  // note is exactly one oscillator and the render count below stays one note = one event.
+  e.setChopsVoice('vibes');
   const ev = e.lickEvents();
   const spec = e.mixSpec();
   assert.ok(spec.lickPlan.some(Boolean));

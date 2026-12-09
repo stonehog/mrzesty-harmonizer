@@ -68,6 +68,7 @@ export async function saveIdea(idea) {
       clickBpm: t.clickBpm || 0,
       clickBars: t.clickBars || 0,
       clickLead: t.clickLead || 0,
+      gridLoop: t.gridLoop || 0,
     })),
   };
 
@@ -132,6 +133,7 @@ export async function loadIdea(id) {
       clickBpm: t.clickBpm || 0,
       clickBars: t.clickBars || 0,
       clickLead: t.clickLead || 0,
+      gridLoop: t.gridLoop || 0,
     });
   }
 
