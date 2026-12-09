@@ -469,7 +469,7 @@ test('UI: Sync check in the menu, first-record offer, Bluetooth nudge, Vocal tim
     assert.ok(text.split(/(?<=[.!?])\s+/).length <= 2, k);
   }
   assert.match(TIPS.syncCheck[1], /Bluetooth/);
-  assert.match(html, /MrZesty v0\.5\.9/);
+  assert.match(html, /MrZesty v0\.5\.(9|10)/);
   const md = helpMarkdown();
   assert.match(md, /Sync check/);
   assert.match(md, /Vocal timing/);
@@ -477,5 +477,5 @@ test('UI: Sync check in the menu, first-record offer, Bluetooth nudge, Vocal tim
   assert.match(ctl, /shouldOfferSyncCheck/);
   assert.match(ctl, /syncUi\.offer\(\)/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '0.5.9');
+  assert.match(pkg.version, /^0\.5\.(9|10)$/);
 });

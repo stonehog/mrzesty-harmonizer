@@ -280,7 +280,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.9</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.10</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
@@ -290,7 +290,7 @@ ${beatPadHtml()}
           <h2 id="mz-sync-title">Sync check</h2>
           <button type="button" id="mz-sync-close" class="mz-link" aria-label="Close Sync check">Close</button>
         </div>
-        <p class="mz-sheet-lead" id="mz-sync-lead">Takes can land late when your headphones (especially Bluetooth or AirPods) delay the sound. This 10-second test measures that delay so your takes line up with what you hear.</p>
+        <p class="mz-sheet-lead" id="mz-sync-lead">Takes can land late when your headphones (especially Bluetooth or AirPods) delay the sound. This short test (a 4-3-2-1 count-in, then the clicks) measures that delay so your takes line up with what you hear.</p>
         <div id="mz-sync-pick">
           <div class="mz-sync-picker" role="radiogroup" aria-label="How to check">
             <button type="button" class="mz-preset active" role="radio" aria-checked="true" data-mz-syncmode="sing"><strong>Sing “ta”</strong><span>Best. Also measures your mic’s delay.</span></button>
@@ -300,6 +300,10 @@ ${beatPadHtml()}
           <p class="mz-sync-route" id="mz-sync-route"></p>
         </div>
         <div class="mz-sync-live hidden" id="mz-sync-live" aria-live="polite">
+          <div class="mz-sync-stage" id="mz-sync-stage">
+            <div class="mz-sync-bignum" id="mz-sync-bignum" aria-hidden="true">4</div>
+          </div>
+          <div class="mz-sync-dots" id="mz-sync-dots" role="img" aria-label="Measured clicks"></div>
           <p class="mz-sync-count" id="mz-sync-count">Get ready…</p>
           <button type="button" id="mz-sync-tap" class="mz-sync-tap hidden">Tap on each click</button>
         </div>

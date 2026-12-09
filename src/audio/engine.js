@@ -33,6 +33,7 @@ import {
   isNudgeDismissed,
   dismissNudge,
   calibrationFromOffset,
+  visualDelayEstimate,
 } from './syncCal.js';
 import { PAD_ID, PAD_SWING, normalizePad, quantizeTap } from './beatPad.js';
 
@@ -392,6 +393,20 @@ export class SketchpadEngine {
     const cal = this.calibration();
     if (cal && Number.isFinite(cal.outputMs)) return Math.max(0, cal.outputMs) / 1000;
     return Number(this.ctx?.outputLatency) || Number(this.ctx?.baseLatency) || 0;
+  }
+
+  /**
+   * v0.5.10: output delay for the Sync check visuals (count-in numbers, progress dots). Saved
+   * Sync check first, else ~230 ms on a Bluetooth-looking route, else the browser's figure.
+   * Visuals only; take placement uses latencyComp().
+   */
+  syncVisualDelaySec() {
+    const cal = this.calibration();
+    return visualDelayEstimate({
+      calibratedOutputMs: cal && Number.isFinite(cal.outputMs) ? cal.outputMs : NaN,
+      bluetooth: !!this.route?.bluetooth,
+      reportedOutSec: Number(this.ctx?.outputLatency) || Number(this.ctx?.baseLatency) || 0,
+    });
   }
 
   /** A gentle nudge toward the Sync check, or null. */

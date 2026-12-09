@@ -1957,3 +1957,76 @@ body.mz-sheet-open {
 .mz-sync-result small {
   color: var(--mz-ink-3);
 }
+
+/* ---- v0.5.10 Sync check count-in (4-3-2-1) + measured-click dots ----------------- */
+.mz-sync-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 128px;
+  width: 100%;
+}
+
+.mz-sync-bignum {
+  font-size: 6.5rem;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--mz-ink);
+  letter-spacing: -0.03em;
+  transition: transform 90ms ease-out;
+}
+
+.mz-sync-bignum.tick {
+  transform: scale(1.12);
+}
+
+.mz-sync-bignum.go {
+  font-size: 2.1rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  color: var(--mz-red);
+  text-align: center;
+  padding: 0 8px;
+}
+
+.mz-sync-bignum.ready {
+  font-size: 1.6rem;
+  font-weight: 650;
+  color: var(--mz-ink-3);
+}
+
+.mz-sync-dots {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.mz-sync-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--mz-line);
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.mz-sync-dot.warm {
+  border-style: dashed;
+}
+
+.mz-sync-dot.on {
+  background: var(--mz-red);
+  border-color: var(--mz-red);
+  border-style: solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mz-sync-bignum {
+    transition: none;
+  }
+  .mz-sync-bignum.tick {
+    transform: none;
+  }
+}

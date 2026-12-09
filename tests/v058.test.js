@@ -304,7 +304,7 @@ test('Auto-align vocal row, tip and help copy are present; footer says v0.5.8', 
   assert.match(html, /id="mz-align-undo"/);
   assert.match(html, /data-tip="autoAlign"/);
   assert.ok(TIPS.autoAlign);
-  assert.match(html, /MrZesty v0\.5\.9/);
+  assert.match(html, /MrZesty v0\.5\.(9|10)/);
   assert.match(helpMarkdown(), /Auto-align vocal/);
   assert.match(helpMarkdown(), /silence before your first word stays silence/);
   assert.ok(TAIL_SEC > 0);

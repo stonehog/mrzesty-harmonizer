@@ -3,13 +3,15 @@
  * The measuring lives in audio/syncCheck.js and the maths in audio/syncCal.js.
  */
 import { SyncCheckSession } from '../audio/syncCheck.js';
-import { SYNC_CLICKS } from '../audio/syncCal.js';
+import { SYNC_CLICKS, SYNC_WARMUP } from '../audio/syncCal.js';
 
 const PROMPTS = {
-  sing: 'Sing “ta” on every click',
-  tap: 'Tap the button on every click',
+  sing: 'Sing “ta” on every bright click',
+  tap: 'Tap the button on every bright click',
   listen: 'Stay quiet — the mic is listening to the clicks',
 };
+/** Big words shown once the measured clicks begin. */
+const GO = { sing: 'Sing “ta” now', tap: 'Tap now', listen: 'Listening…' };
 
 /** Plain-words description of a round trip. */
 export function describeDelay(ms) {
@@ -29,6 +31,8 @@ export function mountSyncCheck({ root, engine, onChange }) {
     route: $('#mz-sync-route'),
     live: $('#mz-sync-live'),
     count: $('#mz-sync-count'),
+    bignum: $('#mz-sync-bignum'),
+    dots: $('#mz-sync-dots'),
     tap: $('#mz-sync-tap'),
     result: $('#mz-sync-result'),
     start: $('#mz-sync-start'),
@@ -129,6 +133,56 @@ export function mountSyncCheck({ root, engine, onChange }) {
     session = null;
   }
 
+
+  function buildDots() {
+    if (!el.dots) return;
+    el.dots.innerHTML = '';
+    for (let i = 0; i < SYNC_CLICKS; i++) {
+      const d = document.createElement('span');
+      d.className = 'mz-sync-dot' + (i < SYNC_WARMUP ? ' warm' : '');
+      el.dots.appendChild(d);
+    }
+  }
+
+  let lastBig = '';
+  /** Draw the count-in number / go words and the progress dots for the current heard moment. */
+  function renderLive(d) {
+    const phase = d?.phase || 'ready';
+    let big;
+    let cls = '';
+    let sub;
+    if (phase === 'countin') {
+      big = String(d.countNumber);
+      sub = 'Count-in: wait for the bright clicks';
+    } else if (phase === 'go' || phase === 'done') {
+      big = GO[mode];
+      cls = 'go';
+      sub =
+        'Measured click ' + Math.max(1, d.measuredHeard) + ' of ' + SYNC_CLICKS +
+        (d.measuredHeard <= SYNC_WARMUP ? ' · first 2 are practice' : '');
+    } else {
+      big = 'Get ready';
+      cls = 'ready';
+      sub = 'A 4-3-2-1 count-in comes first (lower clicks). Then ' + PROMPTS[mode].replace(/^./, (c) => c.toLowerCase()) + '.';
+    }
+    if (el.bignum && big !== lastBig) {
+      el.bignum.textContent = big;
+      el.bignum.className = 'mz-sync-bignum' + (cls ? ' ' + cls : '');
+      if (phase === 'countin') {
+        el.bignum.classList.remove('tick');
+        void el.bignum.offsetWidth;
+        el.bignum.classList.add('tick');
+      }
+      lastBig = big;
+    }
+    if (el.count && el.count.textContent !== sub) el.count.textContent = sub;
+    if (el.dots) {
+      const filled = d && (phase === 'go' || phase === 'done') ? d.measuredHeard : 0;
+      [...el.dots.children].forEach((dot, i) => dot.classList.toggle('on', i < filled));
+      el.dots.setAttribute('aria-label', filled + ' of ' + SYNC_CLICKS + ' measured clicks');
+    }
+  }
+
   function takesToRefit() {
     const total = Math.round(engine.latencyComp().totalSec * 1000);
     return engine.tracks.filter((t) => t.hasAudio && Number.isFinite(t.compMs) && Math.abs(total - t.compMs) >= 10).length;
@@ -181,10 +235,14 @@ export function mountSyncCheck({ root, engine, onChange }) {
     show(el.tap, mode === 'tap');
     el.count.textContent = 'Get ready… ' + PROMPTS[mode];
     session = new SyncCheckSession(engine, mode);
+    buildDots();
+    lastBig = '';
+    renderLive(null);
     timer = setInterval(() => {
-      const n = session?.currentClick() || 0;
-      el.count.textContent = n ? 'Click ' + n + ' of ' + SYNC_CLICKS + ' · ' + PROMPTS[mode] : 'Get ready… ' + PROMPTS[mode];
-    }, 80);
+      const sess = session;
+      if (!sess) return;
+      renderLive(sess.display(engine.syncVisualDelaySec().sec));
+    }, 30);
     try {
       const res = await session.run();
       clearInterval(timer);

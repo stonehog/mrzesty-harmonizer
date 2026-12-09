@@ -23,6 +23,14 @@ export const MAX_ROUND_TRIP_SEC = 0.6;
 export const MATCH_EARLY_SEC = 0.15;
 export const MIN_VALID_RESPONSES = 4;
 export const SPREAD_OK_MS = 45;
+/**
+ * v0.5.10 count-in before the measured clicks: 4 lower "count" clicks (4-3-2-1) so the singer is
+ * ready when the first measured click comes. Never measured.
+ */
+export const SYNC_COUNT_IN = 4;
+export const SYNC_LEAD_SEC = 0.6;
+/** Brian's AirPods measurements (222-250 ms): starting estimate for the visuals on Bluetooth. */
+export const BLUETOOTH_ESTIMATE_MS = 230;
 const STORE_KEY = 'mz-sync-cal';
 const OFFERED_KEY = 'mz-sync-offered';
 const DISMISS_KEY = 'mz-sync-nudge-off';
@@ -307,4 +315,66 @@ export function dismissNudge(key, s) {
   } catch {
     /* ignore */
   }
+}
+
+// ---------------------------------------------------------------- v0.5.10 count-in + display
+
+/**
+ * The whole sync-check timeline (audio-clock seconds).
+ *  - countIn: 4 lower count clicks, numbers 4, 3, 2, 1
+ *  - measured: the SYNC_CLICKS measured clicks; measured[0] is one period after the "1"
+ * @param {number} firstCountIn audio-clock time of the "4"
+ */
+export function syncTimeline(firstCountIn, { countIn = SYNC_COUNT_IN, measured = SYNC_CLICKS, period = SYNC_PERIOD_SEC } = {}) {
+  const countInTimes = Array.from({ length: countIn }, (_, i) => firstCountIn + i * period);
+  const measuredTimes = syncClickTimes(firstCountIn + countIn * period, measured, period);
+  return { countInTimes, measuredTimes, period };
+}
+
+/**
+ * What the sync-check screen shows at the moment the singer HEARS (audio clock minus output delay).
+ *  - 'ready'   before the "4" is heard
+ *  - 'countin' countNumber 4..1
+ *  - 'go'      measured clicks; measuredHeard = how many have been heard (0..n), dots fill
+ *  - 'done'    one period after the last measured click
+ */
+export function syncDisplayAt(heardSec, timeline) {
+  const { countInTimes, measuredTimes, period } = timeline;
+  const nCount = countInTimes.length;
+  const nMeas = measuredTimes.length;
+  const base = { countNumber: 0, measuredHeard: 0, measuredTotal: nMeas };
+  if (!Number.isFinite(heardSec) || !nCount || heardSec < countInTimes[0]) return { phase: 'ready', ...base };
+  const firstMeasured = measuredTimes[0];
+  if (heardSec < firstMeasured) {
+    let idx = 0;
+    for (let i = 0; i < nCount; i++) if (heardSec + 1e-9 >= countInTimes[i]) idx = i;
+    return { phase: 'countin', ...base, countNumber: nCount - idx };
+  }
+  let heard = 0;
+  for (let i = 0; i < nMeas; i++) if (heardSec + 1e-9 >= measuredTimes[i]) heard = i + 1;
+  const end = measuredTimes[nMeas - 1] + period;
+  return { phase: heardSec >= end ? 'done' : 'go', ...base, measuredHeard: heard };
+}
+
+/**
+ * Output delay used to line the sync-check visuals up with what is heard:
+ * the saved Sync check's output share, else ~230 ms when the route looks like Bluetooth
+ * (Brian measured 222-250 ms), else what the browser reports. Visuals only: take placement
+ * still uses latencyComp() and never this estimate.
+ */
+export function visualDelayEstimate({ calibratedOutputMs, bluetooth, reportedOutSec } = {}) {
+  if (Number.isFinite(calibratedOutputMs)) return { sec: Math.max(0, calibratedOutputMs) / 1000, source: 'calibrated' };
+  if (bluetooth) return { sec: BLUETOOTH_ESTIMATE_MS / 1000, source: 'bluetooth-estimate' };
+  const r = Number(reportedOutSec);
+  return { sec: Number.isFinite(r) && r > 0 ? r : 0, source: 'reported' };
+}
+
+/**
+ * Taps made during the count-in are not answers. Drop anything that belongs to a count-in click,
+ * i.e. earlier than MATCH_EARLY_SEC before the first measured click.
+ */
+export function dropCountInTaps(measuredClicks, taps, early = MATCH_EARLY_SEC) {
+  if (!measuredClicks.length) return taps.filter(Number.isFinite);
+  const cutoff = measuredClicks[0] - early;
+  return taps.filter((t) => Number.isFinite(t) && t >= cutoff);
 }

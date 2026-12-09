@@ -1861,7 +1861,7 @@ function sampledBassNote(ctx, dest, time, midi, dur, vel, style, voice, prevMidi
 export function triggerClick(ctx, dest, time, accent, opts = {}) {
   const osc = ctx.createOscillator();
   osc.type = 'sine';
-  osc.frequency.value = accent ? 1320 : 880;
+  osc.frequency.value = opts.freq ?? (accent ? 1320 : 880);
   const peak = opts.gain ?? (accent ? 0.22 : 0.12);
   const dur = opts.duration ?? 0.04;
   const g = ctx.createGain();
