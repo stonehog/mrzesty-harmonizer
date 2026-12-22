@@ -1,11 +1,14 @@
 /**
- * Voice Key Sync (v0.5.4): detect the key you sang in and map it onto the band's root.
+ * Voice Key Sync (v0.5.4 / Phase 1): detect the key you sang in and lock the band to it.
  *
  * Pitch comes from analyzeVoice() (NSDF f0 on clearly voiced frames only). Frames are folded
  * into a 12-bin pitch-class histogram weighted by loudness, after removing the singer's
  * overall tuning offset (so a slightly sharp/flat singer still lands on the right notes).
  * Krumhansl–Schmuckler profiles pick major vs minor; the last long note gets a small
  * tonic bonus because sung lines usually come home to the tonic.
+ *
+ * Phase 1 keeps the band on the singer's actual tonic and major/minor colour (no relative-key
+ * flip) and applies the measured `tuningCents` offset so the band sits with the take.
  */
 import { analyzeVoice } from './voice-analysis.js';
 import { BASS_ROOTS } from './kits.js';
@@ -15,6 +18,14 @@ const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29,
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 /** Style scales that sound major-ish (vs minor-ish). */
 const MAJOR_FAMILY = ['major', 'mixolydian'];
+const MINOR_FAMILY = ['minor', 'dorian', 'phrygian'];
+
+/** Ignore tiny offsets so near-concert takes stay at A=440. */
+export const TUNE_DEADBAND_CENTS = 6;
+/** Never pull the band more than a quarter-tone. */
+export const TUNE_CLAMP_CENTS = 50;
+/** Below this, keep the previous band key instead of guessing. */
+export const KEY_CONFIDENCE_MIN = 0.45;
 
 function corr(a, b) {
   const n = a.length;
@@ -124,21 +135,75 @@ export function rootSemisForPc(pc) {
 }
 
 /**
- * Map a sung key onto the band: same tonic when the style's scale has the same colour,
- * otherwise the relative major/minor (shares every note with what you sang).
- * @param {{ pc: number, mode: string }} key
- * @param {string} styleScale e.g. 'minor' | 'dorian' | 'major' | 'mixolydian' | 'phrygian'
+ * True when the sung line spends real time on the ♭2 (needed to keep a phrygian band).
+ * @param {{ pc: number, histogram?: number[] }} key
  */
-export function bandRootForKey(key, styleScale = 'minor') {
-  const styleMajor = MAJOR_FAMILY.includes(styleScale);
-  let pc = key.pc;
-  let relative = false;
-  if (key.mode === 'minor' && styleMajor) {
-    pc = (key.pc + 3) % 12;
-    relative = true;
-  } else if (key.mode === 'major' && !styleMajor) {
-    pc = (key.pc + 9) % 12;
-    relative = true;
+export function vocalHasFlatTwo(key) {
+  const hist = key?.histogram;
+  if (!hist || hist.length !== 12 || typeof key.pc !== 'number') return false;
+  const tonic = hist[((key.pc % 12) + 12) % 12] || 0;
+  const b2 = hist[(key.pc + 1) % 12] || 0;
+  let total = 0;
+  for (const h of hist) total += h;
+  return b2 >= Math.max(tonic * 0.28, (total || 1) * 0.08);
+}
+
+/**
+ * Clamp + deadband the singer's A=440 offset for the band.
+ * Manual key (Voice Key Sync off) always returns 0.
+ * @param {number} rawCents
+ * @param {boolean} [keySyncOn=true]
+ */
+export function bandTuningCents(rawCents, keySyncOn = true) {
+  if (!keySyncOn) return 0;
+  const c = Math.max(-TUNE_CLAMP_CENTS, Math.min(TUNE_CLAMP_CENTS, Number(rawCents) || 0));
+  return Math.abs(c) < TUNE_DEADBAND_CENTS ? 0 : Math.round(c);
+}
+
+/**
+ * Scale the band should use so it matches the singer's major/minor colour.
+ * Major vocal: minor/dorian/phrygian styles become major; mixolydian may stay mixolydian.
+ * Minor vocal: major/mixolydian styles become natural minor; phrygian keeps ♭2 only if sung.
+ * @param {{ mode: string, pc?: number, histogram?: number[] }} key
+ * @param {string} styleScale
+ */
+export function bandScaleForKey(key, styleScale = 'minor') {
+  const style = styleScale || 'minor';
+  if (!key || !key.mode) return style;
+  if (key.mode === 'major') {
+    if (style === 'mixolydian' || style === 'major') return style;
+    if (MINOR_FAMILY.includes(style)) return 'major';
+    return 'major';
   }
-  return { pc, semis: rootSemisForPc(pc), relative, name: NOTE_NAMES[pc] };
+  if (MAJOR_FAMILY.includes(style)) return 'minor';
+  if (style === 'phrygian') return vocalHasFlatTwo(key) ? 'phrygian' : 'minor';
+  if (style === 'dorian') return 'dorian';
+  return 'minor';
+}
+
+/**
+ * Compact plain-English key label, e.g. "G maj (+18¢)" or "A min (−22¢)".
+ * Cents are omitted when the applied offset is 0.
+ * @param {{ name?: string, pc?: number, mode?: string, label?: string }} key
+ * @param {number} [cents=0]
+ */
+export function formatSungKey(key, cents = 0) {
+  if (!key) return '';
+  const name = key.name || NOTE_NAMES[((key.pc % 12) + 12) % 12] || '';
+  const mode = key.mode === 'minor' ? 'min' : 'maj';
+  const c = Math.round(Number(cents) || 0);
+  if (!c) return name + ' ' + mode;
+  const sign = c > 0 ? '+' : '−';
+  return name + ' ' + mode + ' (' + sign + Math.abs(c) + '¢)';
+}
+
+/**
+ * Map a sung key onto the band root. Phase 1 keeps the singer's actual tonic
+ * (no relative-major / relative-minor flip).
+ * @param {{ pc: number, mode: string }} key
+ * @param {string} [_styleScale]
+ */
+export function bandRootForKey(key, _styleScale = 'minor') {
+  const pc = ((Number(key.pc) % 12) + 12) % 12;
+  return { pc, semis: rootSemisForPc(pc), relative: false, name: NOTE_NAMES[pc] };
 }

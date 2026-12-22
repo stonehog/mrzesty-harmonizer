@@ -120,7 +120,14 @@ import {
   MIX_LIMITER,
   applyLimiter,
 } from './mixLevels.js';
-import { detectVoiceKey, bandRootForKey } from './voice-key.js';
+import {
+  detectVoiceKey,
+  bandRootForKey,
+  bandScaleForKey,
+  bandTuningCents,
+  formatSungKey,
+  KEY_CONFIDENCE_MIN,
+} from './voice-key.js';
 import { STYLE_SCALES } from './groove.js';
 import {
   countInPlan,
@@ -215,9 +222,15 @@ export class SketchpadEngine {
     this.chopsVoice = 'auto';
     /** v0.5.4 Voice Key Sync: band root follows the key you sang in (manual Key turns it off). */
     this.keySync = true;
-    /** @type {null | { pc: number, mode: string, name: string, label: string, confidence: number, bandPc?: number, bandName?: string, relative?: boolean }} */
+    /** @type {null | { pc: number, mode: string, name: string, label: string, confidence: number, tuningCents?: number, histogram?: number[], bandPc?: number, bandName?: string, relative?: boolean }} */
     this.voiceKey = null;
     this._voiceKeyRev = null;
+    /** Applied band micro-tuning in cents (0 when Voice Key Sync is off or inside the deadband). */
+    this.bandTuningCents = 0;
+    /** Adapted band scale while Voice Key Sync is on; null = style's native scale. */
+    this.bandScaleName = null;
+    /** 'ok' | 'low' | 'none' — last lead-take key detection. */
+    this._keyDetectStatus = 'none';
     /** Sample bank status: 'idle' | 'loading' | 'ready' | 'fallback' */
     this.sampleStatus = 'idle';
     this.masterVolume = 0.7;
@@ -821,6 +834,9 @@ export class SketchpadEngine {
     this.keySync = true;
     this.voiceKey = null;
     this._voiceKeyRev = null;
+    this.bandTuningCents = 0;
+    this.bandScaleName = null;
+    this._keyDetectStatus = 'none';
     this.setMasterVolume(0.7);
     this.ideaId = null;
     this.ideaName = 'Untitled idea';
@@ -854,7 +870,8 @@ export class SketchpadEngine {
   /** Current band arrangement (memoized; rebuilt when style / feel / density / groove change). */
   arrangement() {
     const padRev = this.drumPatternId === PAD_ID ? this._padRev : -1;
-    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars), padRev, this.timeSignature].join('|');
+    const scaleName = this.keySync ? this.bandScaleName : null;
+    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars), padRev, this.timeSignature, scaleName || ''].join('|');
     if (!this._arrCache || this._arrCache.key !== key) {
       const built = buildArrangement({
         drumPatternId: this.drumPatternId,
@@ -864,6 +881,7 @@ export class SketchpadEngine {
         grooveSeed: this.grooveSeed,
         bars: this.bars,
         padPattern: this.padPattern,
+        scaleName: scaleName || undefined,
       });
       this._arrCache = applyMeter(built, this.timeSignature);
       this._arrCache.key = key;
@@ -884,7 +902,8 @@ export class SketchpadEngine {
     if (!this.autoLick) return null;
     const t = this._lickTrack();
     const style = this.bassPatternId;
-    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis, this.chopsVoice, this.timeSignature].join('|');
+    const scaleName = this.keySync ? this.bandScaleName : null;
+    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis, this.chopsVoice, this.timeSignature, scaleName || ''].join('|');
     if (this._lickCache && this._lickCache.key === key) return this._lickCache.plan;
     const events = buildLick({
       vocal: t?.hasAudio ? t.samples : null,
@@ -895,6 +914,7 @@ export class SketchpadEngine {
       grooveSeed: this.grooveSeed,
       bandFeel: this.bandFeel,
       stepsPerBar: this.stepsPerBar(),
+      scaleName: scaleName || undefined,
     });
     const stepSec = this.stepSeconds();
     const loopSteps = this.bars * this.stepsPerBar();
@@ -1452,7 +1472,13 @@ export class SketchpadEngine {
    */
   setBassRoot(semitones, opts = {}) {
     this.bassRootSemis = Math.max(-12, Math.min(12, Number(semitones) || 0));
-    if (!opts.fromKeySync) this.keySync = false;
+    if (!opts.fromKeySync) {
+      this.keySync = false;
+      this.bandTuningCents = 0;
+      this.bandScaleName = null;
+      this._arrCache = null;
+      this._lickCache = null;
+    }
     this._emitState();
   }
 
@@ -1470,37 +1496,54 @@ export class SketchpadEngine {
     return this.tracks.find((t) => t.hasAudio) || null;
   }
 
-  /** Detect (cached per take) the key of the lead vocal. */
+  /** Detect (cached per lead take) the key of the lead vocal. Overdubs never retune the band. */
   analyzeVoiceKey() {
     const t = this._keyTrack();
     if (!t) {
       this.voiceKey = null;
       this._voiceKeyRev = null;
+      this._keyDetectStatus = 'none';
       return null;
     }
     const raw = t.rawSamples || t.samples;
     const rev = this.tracks.indexOf(t) + ':' + (t.revision ?? 0) + ':' + (raw?.length || 0);
-    if (this._voiceKeyRev === rev && this.voiceKey) return this.voiceKey;
+    if (this._voiceKeyRev === rev) return this.voiceKey;
     const k = raw && raw.length ? detectVoiceKey(raw, t.sampleRate || 44100) : null;
-    this.voiceKey = k && k.found ? k : null;
     this._voiceKeyRev = rev;
+    if (k && k.found && k.confidence >= KEY_CONFIDENCE_MIN) {
+      this.voiceKey = k;
+      this._keyDetectStatus = 'ok';
+      return this.voiceKey;
+    }
+    // Low-confidence or unclear: keep the previous key instead of guessing a new root.
+    this._keyDetectStatus = k && k.found ? 'low' : 'none';
     return this.voiceKey;
   }
 
-  /** Apply the sung key to the band root (relative major/minor when the style needs it). */
+  _styleScaleName() {
+    return STYLE_SCALES[getBassPattern(this.bassPatternId).style || this.bassPatternId] || 'minor';
+  }
+
+  /** Apply the sung tonic, mode and micro-tuning to the band. */
   applyVoiceKey() {
     if (!this.keySync) return null;
     const k = this.analyzeVoiceKey();
-    if (!k) return null;
-    const scale = STYLE_SCALES[getBassPattern(this.bassPatternId).style || this.bassPatternId] || 'minor';
+    if (!k || this._keyDetectStatus !== 'ok') {
+      this._emitState();
+      return k;
+    }
+    const scale = this._styleScaleName();
     const band = bandRootForKey(k, scale);
     k.bandPc = band.pc;
     k.bandName = band.name;
-    k.relative = band.relative;
-    if (this.bassRootSemis !== band.semis) {
-      this.bassRootSemis = band.semis;
-      this._lickCache = null;
-    }
+    k.relative = false;
+    const nextScale = bandScaleForKey(k, scale);
+    const nextTune = bandTuningCents(k.tuningCents, true);
+    if (this.bassRootSemis !== band.semis) this.bassRootSemis = band.semis;
+    if (this.bandScaleName !== nextScale) this.bandScaleName = nextScale;
+    this.bandTuningCents = nextTune;
+    this._arrCache = null;
+    this._lickCache = null;
     this._emitState();
     return k;
   }
@@ -1509,16 +1552,33 @@ export class SketchpadEngine {
   setKeySync(on) {
     this.keySync = !!on;
     if (this.keySync) this.applyVoiceKey();
+    else {
+      this.bandTuningCents = 0;
+      this.bandScaleName = null;
+      this._arrCache = null;
+      this._lickCache = null;
+    }
     this._emitState();
   }
 
-  /** e.g. "Key Synced · D" / "Key Synced · A minor" / "Band key: E (manual)". */
+  /** Compact key label for the Key row, e.g. "G maj (+18¢)". */
+  keySyncShortLabel() {
+    const k = this.voiceKey;
+    if (!this.keySync || !k || this._keyDetectStatus !== 'ok') return '';
+    return formatSungKey(k, bandTuningCents(k.tuningCents, true));
+  }
+
+  /** e.g. "G maj (+18¢)" / "A min (−22¢)" / "No clear key — keeping the last key". */
   keySyncReadout() {
     const k = this.voiceKey || (this._keyTrack() ? this.analyzeVoiceKey() : null);
-    if (!this.keySync) return k ? 'You sang in ' + k.label + ' · band key is manual' : 'Band key is manual';
+    if (!this.keySync) return k ? 'You sang in ' + formatSungKey(k, k.tuningCents) + ' · band key is manual' : 'Band key is manual';
     if (!this._keyTrack()) return 'Sing a take — the band follows your key';
-    if (!k) return 'No clear key yet — keeping the band key';
-    return 'Key Synced · ' + k.label + (k.relative ? ' (band in ' + k.bandName + ')' : '');
+    if (this._keyDetectStatus === 'low' || this._keyDetectStatus === 'none' || !k) {
+      return this.voiceKey
+        ? 'No clear key — keeping ' + formatSungKey(this.voiceKey, bandTuningCents(this.voiceKey.tuningCents, true))
+        : 'No clear key yet — keeping the band key';
+    }
+    return formatSungKey(k, bandTuningCents(k.tuningCents, true));
   }
 
   setBassOctave(oct) {
@@ -1617,6 +1677,8 @@ export class SketchpadEngine {
     if (this.bassPatternId === this.drumPatternId) {
       this.styleId = this.bassPatternId;
     }
+    // A new bass style may change major/minor colour: keep the band on the sung key.
+    if (this.keySync && this.hasRecordedVocals()) this.applyVoiceKey();
     this._emitState();
   }
 
@@ -2395,6 +2457,7 @@ export class SketchpadEngine {
         loopSteps: stepsInLoop,
         lickHits: lick ? lick[this._currentStep % stepsInLoop] : null,
         meter: this.timeSignature,
+        tuningCents: this.keySync ? this.bandTuningCents : 0,
       });
 
       const bar = Math.floor(this._currentStep / stepsPerBar) + 1;
@@ -2526,6 +2589,8 @@ export class SketchpadEngine {
       bassOctave: this.bassOctave,
       bassVoice: this.bassVoice,
       chopsVoice: this.chopsVoice,
+      bandTuningCents: this.bandTuningCents,
+      bandScaleName: this.bandScaleName,
       masterVolume: this.masterVolume,
       micGainDb: this.micGainDb,
       micAutoLevel: this.micAutoLevel,
@@ -2606,6 +2671,9 @@ export class SketchpadEngine {
     this.keySync = idea.keySync !== false;
     this.voiceKey = idea.voiceKey && typeof idea.voiceKey.pc === 'number' ? { ...idea.voiceKey } : null;
     this._voiceKeyRev = null;
+    this._keyDetectStatus = this.voiceKey ? 'ok' : 'none';
+    this.bandTuningCents = this.keySync ? bandTuningCents(idea.bandTuningCents ?? this.voiceKey?.tuningCents, true) : 0;
+    this.bandScaleName = this.keySync ? idea.bandScaleName || (this.voiceKey ? bandScaleForKey(this.voiceKey, this._styleScaleName()) : null) : null;
 
     this.tracks.forEach((track, i) => {
       const t = (idea.tracks || [])[i];
@@ -2649,6 +2717,7 @@ export class SketchpadEngine {
       this.harmonizer.setEnabled(!!idea.harmony.enabled);
     }
 
+    if (this.keySync && this.hasRecordedVocals()) this.applyVoiceKey();
     this._status('Loaded “' + this.ideaName + '”');
     this._emitState();
   }
@@ -2715,6 +2784,8 @@ export class SketchpadEngine {
       bassOctave: this.bassOctave,
       bassVoice: this.bassVoice,
       chopsVoice: this.chopsVoice,
+      tuningCents: this.keySync ? this.bandTuningCents : 0,
+      scaleName: this.keySync ? this.bandScaleName || undefined : undefined,
       bpm: this.bpm,
       bars: this.bars,
       meter: this.timeSignature,

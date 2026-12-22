@@ -35,7 +35,7 @@ export const TIPS = {
   syncCheck: ['Sync check', 'Bluetooth headphones play sound a moment late, and their mic is late too, so a take can land off the beat even when you sing in time. After a 4-3-2-1 count-in it measures that delay; re-run it when you change headphones.'],
   vocalTiming: ['Vocal timing', 'Slide your take earlier or later in 5 ms steps, up to 300 ms, and hear it right away while it loops. Nothing is cut, and Reset puts it back exactly as recorded.'],
   syncModes: ['Match Voice / Lock to Beat', 'Match Voice moves the band to your speed. Lock to Beat keeps the band’s speed and gently squeezes your take to fit.'],
-  keySync: ['Voice Key Sync', 'Listens to the notes you sang and makes the band play in the same key, so it doesn’t clash. Leave it on.'],
+  keySync: ['Voice Key Sync', 'Listens to the notes you sang and makes the band play in the same key and tuning, so it doesn’t clash. Leave it on.'],
   key: ['Key', 'The musical home note the band plays in. Only change it if the band sounds off with your voice; it turns Voice Key Sync off.'],
   bassOctave: ['Bass octave', 'Moves the bass lower (rumbly) or higher (clearer). Try Low on phone speakers if the bass is too boomy.'],
   feel: ['Feel', 'Half makes the beat feel slower and heavier, Double makes it feel twice as busy. The tempo and your voice don’t change.'],

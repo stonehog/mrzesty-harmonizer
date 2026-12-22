@@ -36,6 +36,8 @@ import { BAND_LIMITER, MIX_LIMITER, DEFAULT_BAND_VOLUME, applyLimiter } from './
  * @param {object} [spec.padPattern]  v0.5.6 Beat Pad (when drumPatternId is 'pad')
  * @param {number} [spec.swing=0]
  * @param {number} [spec.bassRootSemis=0]
+ * @param {number} [spec.tuningCents=0]  singer micro-tuning applied to pitched band parts
+ * @param {string} [spec.scaleName]      adapted major/minor scale while Voice Key Sync is on
  * @param {number} [spec.bassOctave=0]   -1 | 0 | +1
  * @param {string} [spec.bassVoice='auto']
  * @param {string} [spec.chopsVoice='auto']  v0.5.4 Chops & Keys voice
@@ -115,6 +117,7 @@ export async function bounceMix(spec) {
   const totalSteps = Math.ceil(durationSec / stepSec);
   const swing = spec.swing ?? 0;
   const bassRootSemis = spec.bassRootSemis ?? 0;
+  const tuningCents = spec.tuningCents ?? 0;
   const variation = spec.variation || 'core';
   const bassOctave = spec.bassOctave ?? 0;
   const bassVoice = spec.bassVoice || 'auto';
@@ -129,6 +132,7 @@ export async function bounceMix(spec) {
     grooveSeed: spec.grooveSeed || 0,
     bars: spec.bars,
     padPattern: spec.padPattern || undefined,
+    scaleName: spec.scaleName || undefined,
   });
   arrangement = applyMeter(arrangement, meter.id);
   const loopSteps = Math.max(1, (spec.bars || 4) * meter.stepsPerBar);
@@ -159,6 +163,7 @@ export async function bounceMix(spec) {
       bassVoice,
       chopsVoice,
       variation,
+      tuningCents,
       arrangement,
       loopSteps,
       lickHits: lickPlan ? lickPlan[i % loopSteps] : null,

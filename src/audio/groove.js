@@ -115,8 +115,71 @@ export function rollGrooveSeed(seed, rand = Math.random) {
   return (cur + 1 + Math.floor(rand() * (GROOVE_COUNT - 1))) % GROOVE_COUNT;
 }
 
-export function scaleFor(style) {
-  return SCALES[STYLE_SCALES[style] || 'minor'];
+export function scaleFor(style, scaleName) {
+  return SCALES[scaleName || STYLE_SCALES[style] || 'minor'] || SCALES.minor;
+}
+
+const SCALE_PCS = {
+  minor: SCALES.minor,
+  phrygian: SCALES.phrygian,
+  dorian: SCALES.dorian,
+  mixolydian: SCALES.mixolydian,
+  major: SCALES.major,
+};
+
+/**
+ * Move a signature-pattern interval onto `scale` when it would clash
+ * (minor 3rd → major 3rd, ♭2 → 2, and the reverse for a minor vocal).
+ */
+export function adaptSemiToScale(semi, scale) {
+  if (semi === undefined || semi <= -90 || !scale) return semi;
+  const pc = ((semi % 12) + 12) % 12;
+  if (scale.includes(pc)) return semi;
+  const prefer = {
+    1: [2, 0],
+    3: [4, 2, 5],
+    4: [3, 5, 2],
+    6: [5, 7],
+    8: [9, 7, 10],
+    9: [8, 7, 10],
+    10: [11, 9, 0],
+    11: [10, 0, 9],
+  };
+  let mapped = pc;
+  for (const cand of prefer[pc] || []) {
+    if (scale.includes(cand)) {
+      mapped = cand;
+      break;
+    }
+  }
+  if (mapped === pc) {
+    let best = scale[0];
+    let bestD = 99;
+    for (const s of scale) {
+      const d = Math.min(Math.abs(s - pc), 12 - Math.abs(s - pc));
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    mapped = best;
+  }
+  return semi + (mapped - pc);
+}
+
+function adaptBass32(bass32, scale) {
+  return {
+    notes: bass32.notes.map((n) => (n > -90 ? adaptSemiToScale(n, scale) : n)),
+    gates: bass32.gates,
+    vels: bass32.vels,
+  };
+}
+
+function adaptChops32(chops32, scale) {
+  if (!chops32) return null;
+  return {
+    steps: chops32.steps.map((ivs) => (ivs ? ivs.map((iv) => adaptSemiToScale(iv, scale)) : null)),
+  };
 }
 
 /** Semitones above the root for a (possibly negative / >7) scale degree. */
@@ -141,12 +204,12 @@ function bassOnsets(p) {
 }
 
 /** Seeded bassline over 32 steps: keeps the style's rhythmic density, new contour + rhythm. */
-function variedBass(pattern, style, seedIdx) {
+function variedBass(pattern, style, seedIdx, scaleName) {
   const src = { notes: pattern.notes.slice(0, 32), gates: (pattern.gates || []).slice(0, 32), vels: (pattern.vels || []).slice(0, 32) };
   while (src.notes.length < 32) src.notes.push(...src.notes.slice(0, 32 - src.notes.length));
   if (seedIdx === 0) return src;
   const r = rng(hashStr(style + ':bass:' + seedIdx));
-  const scale = scaleFor(style);
+  const scale = scaleFor(style, scaleName);
   const prog = PROGRESSIONS[seedIdx];
   // Rhythm: displace / drop / add onsets on top of the original pattern.
   const orig = bassOnsets(src);
@@ -186,14 +249,14 @@ function variedBass(pattern, style, seedIdx) {
 }
 
 /** Seeded chops over 32 steps: new rhythm + progression voicings. */
-function variedChops(chopPattern, style, seedIdx, bassVar) {
+function variedChops(chopPattern, style, seedIdx, bassVar, scaleName) {
   if (!chopPattern) return null;
   const base = {
     steps: chopPattern.steps.slice(0, 32).map((v) => (v ? chopPattern.voicings[v] || chopPattern.voicings[1] : null)),
   };
   if (seedIdx === 0) return base;
   const r = rng(hashStr(style + ':chop:' + seedIdx));
-  const scale = scaleFor(style);
+  const scale = scaleFor(style, scaleName);
   const prog = PROGRESSIONS[seedIdx];
   const sizes = Object.values(chopPattern.voicings).map((v) => v.length);
   const size = Math.max(...sizes);
@@ -402,7 +465,7 @@ function makeDense(arr, feel, scale, seed, cycleBars) {
 
 /**
  * @param {{ drumPatternId: string, bassPatternId: string, variation?: string, bandFeel?: string,
- *   grooveSeed?: number, bars?: number }} o
+ *   grooveSeed?: number, bars?: number, scaleName?: string }} o
  * @returns {{ steps: number, cycleBars: number, drums: object[], bass: (object|null)[], chops: (object|null)[],
  *   chopPattern: object|null, key: string }}
  */
@@ -416,7 +479,9 @@ export function buildArrangement(o) {
   const seedIdx = grooveIndex(o.grooveSeed);
   const cycleBars = Math.max(1, Math.min(CYCLE_BARS, Number(o.bars) || CYCLE_BARS));
   const bStyle = bassPattern.style || bassPattern.id;
-  const scale = scaleFor(bStyle);
+  const nativeScale = STYLE_SCALES[bStyle] || 'minor';
+  const scaleName = o.scaleName && SCALE_PCS[o.scaleName] ? o.scaleName : nativeScale;
+  const scale = scaleFor(bStyle, scaleName);
 
   const pad32 = (a) => {
     const out = (a || []).slice(0, 32);
@@ -431,8 +496,14 @@ export function buildArrangement(o) {
     clap: drumPattern.clap ? pad32(drumPattern.clap) : null,
     scratch: drumPattern.scratch ? pad32(drumPattern.scratch) : null,
   };
-  const bass32 = variedBass(bassPattern, bStyle, seedIdx);
-  const chops32 = variedChops(chopPattern, bStyle, seedIdx, bass32);
+  let bass32 = variedBass(bassPattern, bStyle, seedIdx, scaleName);
+  let chops32 = variedChops(chopPattern, bStyle, seedIdx, bass32, scaleName);
+  // Seed 0 keeps the style's signature line; remap clash tones when Voice Key Sync
+  // asks for a different major/minor colour than the style was written in.
+  if (seedIdx === 0 && scaleName !== nativeScale) {
+    bass32 = adaptBass32(bass32, scale);
+    chops32 = adaptChops32(chops32, scale);
+  }
   const arr = applyFeel(drum32, bass32, chops32, feel);
   if (variation === 'sparse') makeSparse(arr, feel);
   else if (variation === 'busy') makeDense(arr, feel, scale, seedIdx * 31 + hashStr(bStyle), cycleBars);
@@ -451,7 +522,8 @@ export function buildArrangement(o) {
     drumStyle: drumPattern.style || drumPattern.id,
     bassStyle: bStyle,
     scale,
-    key: [o.drumPatternId, o.bassPatternId, variation, feel, seedIdx, cycleBars].join('|'),
+    scaleName,
+    key: [o.drumPatternId, o.bassPatternId, variation, feel, seedIdx, cycleBars, scaleName].join('|'),
   };
 }
 
@@ -548,7 +620,7 @@ export function buildLick(o) {
   const loopSec = loopSteps * stepSec;
   const feel = o.bandFeel || 'normal';
   const spacing = feel === 'double' ? 1 : feel === 'half' ? 3 : 2;
-  const scale = scaleFor(o.style || 'triphop');
+  const scale = scaleFor(o.style || 'triphop', o.scaleName);
   const seedIdx = grooveIndex(o.grooveSeed);
   const gaps = o.vocal ? findVocalGaps(o.vocal, o.sampleRate || 44100, { loopSec }) : [];
   const events = [];

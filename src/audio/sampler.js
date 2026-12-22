@@ -26,11 +26,11 @@ export const INSTRUMENTS = {
     label: 'Upright Bass (pizz)',
     zones: [
       ['upright_E1', 28],
-      ['upright_G1', 31],
+      ['upright_G1', 31.18],
       ['upright_As1', 34],
       ['upright_C2', 36],
       ['upright_E2', 40],
-      ['upright_A2', 45],
+      ['upright_A2', 44.76],
       ['upright_E3', 52],
     ],
   },
@@ -38,8 +38,8 @@ export const INSTRUMENTS = {
     label: 'Electric Finger Bass',
     zones: [
       ['ebass_E1', 28],
-      ['ebass_G1', 31],
-      ['ebass_As1', 34],
+      ['ebass_G1', 31.11],
+      ['ebass_As1', 34.16],
       ['ebass_Cs2', 37],
       ['ebass_Ds2', 39],
     ],
@@ -50,11 +50,11 @@ export const INSTRUMENTS = {
   },
   synth: {
     label: 'Synth Bass (electronic)',
-    zones: [['synth_bass_hard_C2', 36]],
+    zones: [['synth_bass_hard_C2', 35.91]],
   },
   synthThick: {
     label: 'Thick Synth Bass',
-    zones: [['synth_bass_thick_C2', 36]],
+    zones: [['synth_bass_thick_C2', 35.91]],
   },
   piano: {
     label: 'Upright Piano',
@@ -71,7 +71,7 @@ export const INSTRUMENTS = {
     label: 'Clean Electric Guitar (skank)',
     zones: [
       ['eguit_C3', 48],
-      ['eguit_E3', 52],
+      ['eguit_E3', 52.10],
       ['eguit_G3', 55],
       ['eguit_B3', 59],
       ['eguit_E4', 64],
