@@ -103,11 +103,23 @@ import {
   getStyleProfile,
   scheduleStepHits,
   triggerClick,
-  STEPS_PER_BAR,
-  BEATS_PER_BAR,
   CHOP_VOICE_IDS,
   lickVoiceInstrument,
 } from './kits.js';
+import {
+  resolveMeter,
+  applyMeter,
+  countInLabel,
+  quarterNotesPerBar,
+  DEFAULT_TIME_SIGNATURE,
+} from './meter.js';
+import {
+  DEFAULT_BAND_VOLUME,
+  DEFAULT_VOCAL_VOLUME,
+  BAND_LIMITER,
+  MIX_LIMITER,
+  applyLimiter,
+} from './mixLevels.js';
 import { detectVoiceKey, bandRootForKey } from './voice-key.js';
 import { STYLE_SCALES } from './groove.js';
 import {
@@ -152,6 +164,8 @@ export class SketchpadEngine {
 
     this.bpm = 84;
     this.bars = 4;
+    /** '4/4' | '3/4' | '6/8' | '2/4'. Locked once a take exists. */
+    this.timeSignature = DEFAULT_TIME_SIGNATURE;
     this.autoLoop = true;
     this.metronome = false;
     /** Groove swing: 0.0 (straight) to 0.65 (deep shuffle). 0.50 = 2:1 triplet swing. */
@@ -179,11 +193,11 @@ export class SketchpadEngine {
     this.bassOn = false;
     this.drumsMute = false;
     this.bassMute = false;
-    this.drumVolume = 0.85;
-    this.bassVolume = 0.85;
+    this.drumVolume = DEFAULT_BAND_VOLUME;
+    this.bassVolume = DEFAULT_BAND_VOLUME;
     this.chopsOn = false;
     this.chopsMute = false;
-    this.chopVolume = 0.85;
+    this.chopVolume = DEFAULT_BAND_VOLUME;
     this.styleId = 'triphop';
     this.drumPatternId = 'triphop';
     this.bassPatternId = 'triphop';
@@ -766,7 +780,7 @@ export class SketchpadEngine {
     this.tracks.forEach((t, i) => {
       t.clear();
       t.mute = false;
-      t.volume = 0.9;
+      t.volume = DEFAULT_VOCAL_VOLUME;
       const g = this.trackGains[i];
       if (g && this.ctx) g.gain.setTargetAtTime(t.volume, this.ctx.currentTime, 0.02);
     });
@@ -779,6 +793,7 @@ export class SketchpadEngine {
     this.beatSync = true;
     this.bpm = 84;
     this.bars = 4;
+    this.timeSignature = DEFAULT_TIME_SIGNATURE;
     this.autoLoop = true;
     this.metronome = false;
     this.swing = 0.3;
@@ -789,9 +804,9 @@ export class SketchpadEngine {
     this.drumsMute = false;
     this.bassMute = false;
     this.chopsMute = false;
-    this.drumVolume = 0.85;
-    this.bassVolume = 0.85;
-    this.chopVolume = 0.85;
+    this.drumVolume = DEFAULT_BAND_VOLUME;
+    this.bassVolume = DEFAULT_BAND_VOLUME;
+    this.chopVolume = DEFAULT_BAND_VOLUME;
     this.styleId = 'triphop';
     this.drumPatternId = 'triphop';
     this.bassPatternId = 'triphop';
@@ -839,9 +854,9 @@ export class SketchpadEngine {
   /** Current band arrangement (memoized; rebuilt when style / feel / density / groove change). */
   arrangement() {
     const padRev = this.drumPatternId === PAD_ID ? this._padRev : -1;
-    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars), padRev].join('|');
+    const key = [this.drumPatternId, this.bassPatternId, this.variation, this.bandFeel, grooveIndex(this.grooveSeed), Math.min(4, this.bars), padRev, this.timeSignature].join('|');
     if (!this._arrCache || this._arrCache.key !== key) {
-      this._arrCache = buildArrangement({
+      const built = buildArrangement({
         drumPatternId: this.drumPatternId,
         bassPatternId: this.bassPatternId,
         variation: this.variation,
@@ -850,6 +865,7 @@ export class SketchpadEngine {
         bars: this.bars,
         padPattern: this.padPattern,
       });
+      this._arrCache = applyMeter(built, this.timeSignature);
       this._arrCache.key = key;
     }
     return this._arrCache;
@@ -868,7 +884,7 @@ export class SketchpadEngine {
     if (!this.autoLick) return null;
     const t = this._lickTrack();
     const style = this.bassPatternId;
-    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis, this.chopsVoice].join('|');
+    const key = [t?.revision ?? -1, grooveIndex(this.grooveSeed), this.bandFeel, this.bpm, this.bars, style, this.bassRootSemis, this.chopsVoice, this.timeSignature].join('|');
     if (this._lickCache && this._lickCache.key === key) return this._lickCache.plan;
     const events = buildLick({
       vocal: t?.hasAudio ? t.samples : null,
@@ -878,9 +894,10 @@ export class SketchpadEngine {
       style,
       grooveSeed: this.grooveSeed,
       bandFeel: this.bandFeel,
+      stepsPerBar: this.stepsPerBar(),
     });
     const stepSec = this.stepSeconds();
-    const loopSteps = this.bars * STEPS_PER_BAR;
+    const loopSteps = this.bars * this.stepsPerBar();
     const plan = Array.from({ length: loopSteps }, () => null);
     const instrument = lickVoiceInstrument(lickInstrument(getBassPattern(style).style || style), this.chopsVoice);
     for (const e of events) {
@@ -937,13 +954,40 @@ export class SketchpadEngine {
     this._emitState();
   }
 
-  /** Loop / frame length in seconds: bars × 4 beats × (60 / BPM). */
-  loopSeconds() {
-    return (60 / this.bpm) * BEATS_PER_BAR * this.bars;
+  meterSpec() {
+    return resolveMeter(this.timeSignature);
   }
 
+  stepsPerBar() {
+    return this.meterSpec().stepsPerBar;
+  }
+
+  /** Loop / frame length in seconds: bars × the meter's quarter-note length × (60 / BPM). */
+  loopSeconds() {
+    return (60 / this.bpm) * quarterNotesPerBar(this.timeSignature) * this.bars;
+  }
+
+  /** One 16th note. BPM is the quarter note in every meter. */
   stepSeconds() {
     return 60 / this.bpm / 4;
+  }
+
+  /**
+   * Pick a time signature. Refused once a take exists (the recorded loop would
+   * no longer match the bar) and while a take is counting in or recording.
+   * @returns {'ok'|'same'|'locked'|'busy'}
+   */
+  setTimeSignature(id) {
+    const next = resolveMeter(id).id;
+    if (next === this.timeSignature) return 'same';
+    if (this.recording || this.countingIn) return 'busy';
+    if (this.hasRecordedVocals()) return 'locked';
+    this.timeSignature = next;
+    this._lickCache = null;
+    const m = this.meterSpec();
+    this._status(m.label + ' · count-in ' + countInLabel(m.id) + ' · ' + m.blurb);
+    this._emitState();
+    return 'ok';
   }
 
   get isRecording() {
@@ -983,25 +1027,36 @@ export class SketchpadEngine {
     this.masterGain.connect(this.ctx.destination);
 
     this.mixBus = this.ctx.createGain();
-    // Gentle bus limiter so stacked samples (808 + bass + vocals) never clip the output
+    // Safety limiter on the sum only. The band has its own compressor so a kick
+    // does not duck the vocal.
     this.busLimiter = createBusLimiter(this.ctx);
     this.mixBus.connect(this.busLimiter);
     this.busLimiter.connect(this.masterGain);
-    // One shared reverb + delay for every lane, returning into the mix bus.
-    setFxReturn(this.ctx, this.mixBus);
+
+    this.vocalBus = this.ctx.createGain();
+    this.vocalBus.gain.value = 1;
+    this.vocalBus.connect(this.mixBus);
+
+    this.bandBus = this.ctx.createGain();
+    this.bandBus.gain.value = 1;
+    this.bandLimiter = createBandLimiter(this.ctx);
+    this.bandBus.connect(this.bandLimiter);
+    this.bandLimiter.connect(this.mixBus);
+    // Reverb + delay return into the band, so the room is limited with the band.
+    setFxReturn(this.ctx, this.bandBus);
     setFxEnabled(this.ctx, !this.liteMode);
 
     this.drumGain = this.ctx.createGain();
     this.drumGain.gain.value = this.drumsMute ? 0 : this.drumVolume;
-    this.drumGain.connect(this.mixBus);
+    this.drumGain.connect(this.bandBus);
 
     this.bassGain = this.ctx.createGain();
     this.bassGain.gain.value = this.bassMute ? 0 : this.bassVolume;
-    this.bassGain.connect(this.mixBus);
+    this.bassGain.connect(this.bandBus);
 
     this.chopGain = this.ctx.createGain();
     this.chopGain.gain.value = this.chopsMute ? 0 : this.chopVolume;
-    this.chopGain.connect(this.mixBus);
+    this.chopGain.connect(this.bandBus);
 
     this.metroGain = this.ctx.createGain();
     this.metroGain.gain.value = clickLevelGain(this.clickLevel);
@@ -1010,11 +1065,11 @@ export class SketchpadEngine {
     this.trackGains = this.tracks.map((t) => {
       const g = this.ctx.createGain();
       g.gain.value = t.volume;
-      g.connect(this.mixBus);
+      g.connect(this.vocalBus);
       return g;
     });
 
-    this.harmonizer = new HarmonizerModule(this.ctx, this.mixBus);
+    this.harmonizer = new HarmonizerModule(this.ctx, this.vocalBus);
     this.harmonizer.onPitch = (info) => this.onPitch?.(info);
     await this.harmonizer.init();
 
@@ -1304,6 +1359,7 @@ export class SketchpadEngine {
         clickBars: t.clickBars || undefined,
         clickLeadSec: t.clickLead ? t.clickLead / sr : undefined,
         gridLocked: t.gridLoop > 0 && !(this._syncModeChosen && this.syncMode === 'voice'),
+        quarterBeats: quarterNotesPerBar(this.timeSignature),
       });
       if (!res.info.silent || res.info.gridLocked) res.info = { ...res.info, mode: this.syncMode };
       samples = res.samples;
@@ -1362,21 +1418,23 @@ export class SketchpadEngine {
     if (!this.ctx) return idle;
     const heard = this.ctx.currentTime - this.heardLatencySec();
     const stepSec = this.stepSeconds();
+    const m = this.meterSpec();
+    const spb = m.stepsPerBar;
     if (this.countingIn && this._countInBeats && this._countInBeats.length) {
       const countStart = this._countInBeats[0].time;
       if (heard < this._recAlignTime) {
         const rel = Math.max(0, heard - countStart);
-        const step = Math.min(15, Math.floor(rel / stepSec + 1e-6));
-        return { phase: 'countin', step: heard < countStart ? -1 : step, beat: Math.floor(step / 4) + 1, bar: 0, countIn: this.countInDisplay(heard) };
+        const step = Math.min(spb - 1, Math.floor(rel / stepSec + 1e-6));
+        return { phase: 'countin', step: heard < countStart ? -1 : step, beat: Math.floor(step / m.stepsPerClick) + 1, bar: 0, countIn: this.countInDisplay(heard) };
       }
     }
     if (!this.playing) return idle;
     const steps = Math.floor((heard - this._playStart) / stepSec + 1e-6);
     if (steps < 0) return idle;
-    const loopSteps = Math.max(16, this.bars * 16);
+    const loopSteps = Math.max(spb, this.bars * spb);
     const inLoop = this.autoLoop ? steps % loopSteps : steps;
-    const step = ((inLoop % 16) + 16) % 16;
-    return { phase: 'playing', step, beat: Math.floor(step / 4) + 1, bar: Math.floor(inLoop / 16) + 1, countIn: 0 };
+    const step = ((inLoop % spb) + spb) % spb;
+    return { phase: 'playing', step, beat: Math.floor(step / m.stepsPerClick) + 1, bar: Math.floor(inLoop / spb) + 1, countIn: 0 };
   }
 
   setMetronome(on) {
@@ -1913,12 +1971,13 @@ export class SketchpadEngine {
       now,
       bpm: this.bpm,
       bars: this.bars,
+      meter: this.timeSignature,
       playing: this.playing,
       playStart: this._playStart,
       autoLoop: this.autoLoop,
     });
     this.countingIn = true;
-    this.countInNumber = 4;
+    this.countInNumber = plan.beats[0]?.number || 4;
     this._countInBeats = plan.beats;
     this._recAlignTime = plan.recordStart;
     this._scheduleCountInClicks(plan.beats);
@@ -1931,7 +1990,7 @@ export class SketchpadEngine {
     }
     this.captureMode = this.capture?.mode || 'none';
     this._status(
-      'Count-in · 4-3-2-1 · start singing on the next downbeat · headphones keep the clicks out of the take'
+      'Count-in · ' + countInLabel(this.timeSignature) + ' · start singing on the next downbeat · headphones keep the clicks out of the take'
     );
     this.onCountIn?.(this.countInDisplay());
     this._emitState();
@@ -1978,8 +2037,9 @@ export class SketchpadEngine {
       // accent — higher and louder than the 4-3-2 before it — so "1" is easy to hear.
       const accent = b.number === 1;
       const node = triggerClick(this.ctx, this.metroGain, b.time, accent, {
-        gain: accent ? 0.2 : 0.09,
+        gain: accent ? 0.2 : b.medium ? 0.14 : 0.09,
         duration: accent ? 0.035 : 0.025,
+        freq: !accent && b.medium ? 1100 : undefined,
       });
       if (node) this._countInNodes.push(node);
     }
@@ -2279,7 +2339,8 @@ export class SketchpadEngine {
     const bass = getBassPattern(this.bassPatternId);
     const chops = chopPatternFor(this.drumPatternId, this.bassPatternId);
     const stepSec = this.stepSeconds();
-    const stepsInLoop = this.bars * STEPS_PER_BAR;
+    const stepsPerBar = this.stepsPerBar();
+    const stepsInLoop = this.bars * stepsPerBar;
     const arrangement = this.arrangement();
     const lick = this.lickPlan();
 
@@ -2304,7 +2365,7 @@ export class SketchpadEngine {
     const ahead = scheduleAheadFor({ lite: this.liteMode, background });
     const gate = this._gate || {};
     while (this._nextNoteTime < now + ahead) {
-      const stepInBar = this._currentStep % STEPS_PER_BAR;
+      const stepInBar = ((this._currentStep % stepsPerBar) + stepsPerBar) % stepsPerBar;
       if (this._nextNoteTime < now) stats.lateSteps += 1;
       stats.booked += 1;
       scheduleStepHits({
@@ -2333,10 +2394,11 @@ export class SketchpadEngine {
         arrangement,
         loopSteps: stepsInLoop,
         lickHits: lick ? lick[this._currentStep % stepsInLoop] : null,
+        meter: this.timeSignature,
       });
 
-      const bar = Math.floor(this._currentStep / STEPS_PER_BAR) + 1;
-      const beat = Math.floor(stepInBar / 4) + 1;
+      const bar = Math.floor(this._currentStep / stepsPerBar) + 1;
+      const beat = Math.floor(stepInBar / this.meterSpec().stepsPerClick) + 1;
       // The UI hears about a step when it actually sounds, not when it was booked.
       this._beatQueue.push({ time: this._nextNoteTime, step: this._currentStep, bar, beat });
 
@@ -2442,6 +2504,7 @@ export class SketchpadEngine {
       name: this.ideaName,
       bpm: this.bpm,
       bars: this.bars,
+      timeSignature: this.timeSignature,
       autoLoop: this.autoLoop,
       metronome: this.metronome,
       swing: this.swing,
@@ -2501,6 +2564,7 @@ export class SketchpadEngine {
     this.ideaName = idea.name || 'Untitled idea';
     this.bpm = idea.bpm ?? 90;
     this.bars = idea.bars ?? 4;
+    this.timeSignature = resolveMeter(idea.timeSignature).id;
     this.autoLoop = idea.autoLoop !== false;
     this.metronome = !!idea.metronome;
     this.swing = typeof idea.swing === 'number' ? idea.swing : 0;
@@ -2510,9 +2574,9 @@ export class SketchpadEngine {
     this.drumsMute = !!idea.drumsMute;
     this.bassMute = !!idea.bassMute;
     this.chopsMute = !!idea.chopsMute;
-    this.drumVolume = typeof idea.drumVolume === 'number' ? idea.drumVolume : 0.85;
-    this.bassVolume = typeof idea.bassVolume === 'number' ? idea.bassVolume : 0.85;
-    this.chopVolume = typeof idea.chopVolume === 'number' ? idea.chopVolume : 0.85;
+    this.drumVolume = typeof idea.drumVolume === 'number' ? idea.drumVolume : DEFAULT_BAND_VOLUME;
+    this.bassVolume = typeof idea.bassVolume === 'number' ? idea.bassVolume : DEFAULT_BAND_VOLUME;
+    this.chopVolume = typeof idea.chopVolume === 'number' ? idea.chopVolume : DEFAULT_BAND_VOLUME;
     if (idea.padPattern) {
       this.padPattern = normalizePad(idea.padPattern);
       installPadPattern(this.padPattern);
@@ -2551,7 +2615,7 @@ export class SketchpadEngine {
       }
       track.name = t.name || track.name;
       track.mute = !!t.mute;
-      track.volume = typeof t.volume === 'number' ? t.volume : 0.9;
+      track.volume = typeof t.volume === 'number' ? t.volume : DEFAULT_VOCAL_VOLUME;
       if (t.samples && t.samples.length) {
         track.setSamples(this.ctx, t.samples, t.sampleRate || this.ctx.sampleRate);
         track.rawSamples = t.rawSamples && t.rawSamples.length ? t.rawSamples : t.samples;
@@ -2653,6 +2717,7 @@ export class SketchpadEngine {
       chopsVoice: this.chopsVoice,
       bpm: this.bpm,
       bars: this.bars,
+      meter: this.timeSignature,
       autoLoop: this.autoLoop,
       bandFeel: this.bandFeel,
       grooveSeed: this.grooveSeed,
@@ -2682,13 +2747,12 @@ function fakeBuffer(channels, length, sampleRate) {
  * @param {BaseAudioContext} ctx
  */
 export function createBusLimiter(ctx) {
-  const c = ctx.createDynamicsCompressor();
-  c.threshold.value = -8;
-  c.knee.value = 6;
-  c.ratio.value = 8;
-  c.attack.value = 0.004;
-  c.release.value = 0.18;
-  return c;
+  return applyLimiter(ctx.createDynamicsCompressor(), MIX_LIMITER);
+}
+
+/** Band-only compressor. Vocals do not pass through this node. */
+export function createBandLimiter(ctx) {
+  return applyLimiter(ctx.createDynamicsCompressor(), BAND_LIMITER);
 }
 
 /** Safari Audio Session API (no-op elsewhere). */

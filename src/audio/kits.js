@@ -41,6 +41,7 @@ import {
 } from './beats-v057.js';
 import { playScratch } from './scratch.js';
 import { PAD_ID, padToDrumPattern, emptyPad, normalizePad } from './beatPad.js';
+import { metronomeClick } from './meter.js';
 
 export const STEPS_PER_BAR = 16;
 export const BEATS_PER_BAR = 4;
@@ -1858,6 +1859,17 @@ function sampledBassNote(ctx, dest, time, midi, dur, vel, style, voice, prevMidi
 /**
  * Soft metronome click. Accent = downbeat (always straight on the beat).
  */
+/**
+ * Schedule one metronome click. `click.accent` is the downbeat; `click.medium`
+ * is the second big beat in 6/8 (a little higher and louder than a plain eighth).
+ */
+export function playMetronomeClick(ctx, dest, time, click) {
+  if (!click) return null;
+  if (click.accent) return triggerClick(ctx, dest, time, true);
+  if (click.medium) return triggerClick(ctx, dest, time, false, { freq: 1100, gain: 0.16 });
+  return triggerClick(ctx, dest, time, false);
+}
+
 export function triggerClick(ctx, dest, time, accent, opts = {}) {
   const osc = ctx.createOscillator();
   osc.type = 'sine';
@@ -2064,8 +2076,9 @@ export function scheduleStepHits(opts) {
     }
   }
 
-  if (metronome && metroDest && stepInBar % 4 === 0) {
-    triggerClick(ctx, metroDest, time, stepInBar === 0);
+  if (metronome && metroDest) {
+    const click = metronomeClick(stepInBar, opts.meter || '4/4');
+    if (click) playMetronomeClick(ctx, metroDest, time, click);
   }
 }
 
@@ -2197,7 +2210,8 @@ export function scheduleArrangedStep(opts) {
     }
   }
 
-  if (metronome && metroDest && stepInBar % 4 === 0) {
-    triggerClick(ctx, metroDest, time, stepInBar === 0);
+  if (metronome && metroDest) {
+    const click = metronomeClick(stepInBar, opts.meter || '4/4');
+    if (click) playMetronomeClick(ctx, metroDest, time, click);
   }
 }

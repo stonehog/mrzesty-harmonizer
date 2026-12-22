@@ -1,11 +1,15 @@
 /**
  * 1-bar record count-in timing (audio-clock based, no setTimeout).
  *
- * A 4/4 bar of clicks (4-3-2-1, accented downbeat) is scheduled before
- * `recordStart`. Capture can begin earlier; `takeAlignOffsetSamples` drops
- * that pre-roll plus the output latency the singer hears, so the first kept
- * sample is the vocal that belongs on beat 1.
+ * One bar of clicks is scheduled before `recordStart`. In 4/4 that is
+ * 4-3-2-1; 3/4 counts 3-2-1, 2/4 counts 2-1, and 6/8 counts 6-5-4-3-2-1
+ * (eighth notes, with a medium accent on the second big beat). The last
+ * click is always "1". Capture can begin earlier; `takeAlignOffsetSamples`
+ * drops that pre-roll plus the output latency the singer hears, so the
+ * first kept sample is the vocal that belongs on beat 1.
  */
+
+import { resolveMeter, DEFAULT_TIME_SIGNATURE } from './meter.js';
 
 export const BEATS_PER_BAR = 4;
 /** How soon a count-in may begin when the transport is stopped. */
@@ -19,8 +23,15 @@ export function beatSeconds(bpm) {
   return 60 / Math.max(1, Number(bpm) || 120);
 }
 
-export function barSeconds(bpm) {
-  return beatSeconds(bpm) * BEATS_PER_BAR;
+/**
+ * Length of one bar. With no meter this stays a 4/4 bar (4 quarter notes),
+ * which is what older callers and the sync-check count-in depend on.
+ * @param {string} [meter]
+ */
+export function barSeconds(bpm, meter) {
+  if (!meter || meter === DEFAULT_TIME_SIGNATURE) return beatSeconds(bpm) * BEATS_PER_BAR;
+  const m = resolveMeter(meter);
+  return beatSeconds(bpm) * (m.stepsPerBar / 4);
 }
 
 /**
@@ -34,18 +45,21 @@ export function barSeconds(bpm) {
  *   now: number,
  *   bpm: number,
  *   bars?: number,
+ *   meter?: string,
  *   playing?: boolean,
  *   playStart?: number,
  *   autoLoop?: boolean,
  * }} opts
- * @returns {{ countStart: number, recordStart: number, beats: { time: number, number: number }[] }}
+ * @returns {{ countStart: number, recordStart: number, beats: { time: number, number: number, accent: boolean, medium: boolean }[], meter: string }}
  */
 export function countInPlan(opts) {
+  const meter = resolveMeter(opts.meter);
   const now = Number(opts.now) || 0;
   const bpm = Number(opts.bpm) || 120;
   const bars = Math.max(1, Number(opts.bars) || 4);
-  const beatSec = beatSeconds(bpm);
-  const barSec = beatSec * BEATS_PER_BAR;
+  const step = beatSeconds(bpm) / 4;
+  const barSec = step * meter.stepsPerBar;
+  const clickSec = step * meter.stepsPerClick;
   const loopSec = barSec * bars;
 
   let recordStart;
@@ -64,11 +78,13 @@ export function countInPlan(opts) {
   }
 
   const countStart = recordStart - barSec;
-  const beats = [4, 3, 2, 1].map((number, i) => ({
-    time: countStart + i * beatSec,
+  const beats = meter.clicks.map((number, i) => ({
+    time: countStart + i * clickSec,
     number,
+    accent: number === 1,
+    medium: meter.mediumSteps.includes(i * meter.stepsPerClick),
   }));
-  return { countStart, recordStart, beats };
+  return { countStart, recordStart, beats, meter: meter.id };
 }
 
 /**

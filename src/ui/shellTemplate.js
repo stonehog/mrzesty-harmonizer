@@ -12,6 +12,16 @@ import { BAND_FEELS } from '../audio/groove.js';
 import { EXPORT_PRESETS, CREDIT_TEXT, VENMO_URL, VENMO_HANDLE } from '../audio/backingTrack.js';
 import { tip } from './tips.js';
 import { beatPadHtml } from './beatPadUi.js';
+import { TIME_SIGNATURES } from '../audio/meter.js';
+import { guideLedsHtml } from './meterChrome.js';
+
+function meterPills(engine) {
+  const cur = engine.timeSignature || '4/4';
+  return TIME_SIGNATURES.map(
+    (m) =>
+      `<button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="${m.id === cur ? 'true' : 'false'}" data-mz-meter="${m.id}" title="${m.blurb}">${m.label}</button>`,
+  ).join('');
+}
 
 /** One style button (Stage 2 picker). */
 function styleButton(sp) {
@@ -74,13 +84,13 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <span class="mz-rec-tip">${tip('record')}</span>
       </div>
 
-      <div class="mz-guide" id="mz-guide" aria-label="Beat guide: 16 steps per bar">
+      <div class="mz-guide" id="mz-guide" aria-label="Beat guide: 16 steps per bar, 4/4">
         <div class="mz-guide-head">
           <span class="mz-guide-label">Beat guide ${tip('beatGuide')}</span>
           <span class="mz-guide-readout" id="mz-guide-readout">Step 01 / 16</span>
         </div>
         <div class="mz-guide-leds" id="mz-guide-leds" aria-hidden="true">
-          ${Array.from({ length: 16 }, (_, s) => `<span class="mz-guide-led${s % 4 === 0 ? ' beat' : ''}" data-guide-step="${s}"></span>`).join('')}
+          ${guideLedsHtml(engine.timeSignature || '4/4')}
         </div>
         <div class="mz-guide-count" id="mz-guide-count" aria-live="off"></div>
       </div>
@@ -89,7 +99,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
       <p class="mz-status" id="mz-status" role="status" aria-live="polite"></p>
 
       <div class="mz-strip" role="group" aria-label="Recording options">
-        <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of clicks (4-3-2-1) before the take starts; the last click is accented">
+        <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of clicks counted down to 1 (4-3-2-1 in 4/4) before the take starts; the last click is accented">
           <span class="mz-dot"></span>Count-in
         </button>${tip('countin')}
         <div class="mz-bpm" title="Tempo of the loop">
@@ -100,6 +110,10 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <span class="mz-cap">Loop ${tip('loopLength')}</span>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
+        </div>
+        <div class="mz-loopsel mz-meter" role="radiogroup" aria-label="Time signature">
+          <span class="mz-cap">Time ${tip('timeSignature')}</span>
+          ${meterPills(engine)}
         </div>
         <div class="mz-loopsel mz-clicks" role="radiogroup" aria-label="Click volume">
           <span class="mz-cap">Click ${tip('clickVolume')}</span>
@@ -142,6 +156,10 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <span class="mz-cap">Loop ${tip('loopLength')}</span>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
+        </div>
+        <div class="mz-loopsel mz-meter" role="radiogroup" aria-label="Time signature">
+          <span class="mz-cap">Time ${tip('timeSignature')}</span>
+          ${meterPills(engine)}
         </div>
       </div>
       <div class="mz-session mz-session-takes" role="group" aria-label="Takes">
