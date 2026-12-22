@@ -5,6 +5,7 @@
  */
 
 import { mountSyncCheck } from './syncCheckUi.js';
+import { syncMeterChrome } from './meterChrome.js';
 import { BASS_ROOTS, getStyleProfile } from '../audio/kits.js';
 import {
   getExportPreset,
@@ -379,8 +380,9 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     els.play.classList.toggle('playing', playing);
     els.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     els.loopText.textContent = engine.autoLoop
-      ? `Looping · ${engine.bars} bars · ${engine.loopSeconds().toFixed(1)}s`
+      ? `Looping · ${engine.timeSignature || '4/4'} · ${engine.bars} bars · ${engine.loopSeconds().toFixed(1)}s`
       : 'Single pass';
+    syncMeterChrome(root, engine.timeSignature, engine.hasRecordedVocals());
     const unified = engine.drumPatternId === engine.bassPatternId;
     root.querySelectorAll('[data-mz-style]').forEach((b) => setRadio(b, unified && b.dataset.mzStyle === engine.drumPatternId));
     const myBeat = $('#mz-mybeat');
@@ -662,6 +664,17 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncExperiment();
   });
   root.addEventListener('click', (e) => {
+    const meterBtn = e.target.closest('[data-mz-meter]');
+    if (meterBtn) {
+      const result = engine.setTimeSignature(meterBtn.dataset.mzMeter);
+      if (result === 'locked') {
+        setMzStatus(`Time signature stays at ${engine.timeSignature} because you already recorded. Use Start from Scratch to change it.`);
+      } else if (result === 'busy') {
+        setMzStatus('Finish this take before changing the time signature.');
+      }
+      syncAll();
+      return;
+    }
     const barsBtn = e.target.closest('[data-mz-bars]');
     if (barsBtn) {
       const b = Number(barsBtn.dataset.mzBars);

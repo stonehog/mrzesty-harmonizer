@@ -19,6 +19,9 @@ import {
   STYLE_PROFILES,
   VARIATION_MODES,
 } from '../audio/kits.js';
+import { TIME_SIGNATURES } from '../audio/meter.js';
+import { DEFAULT_BAND_VOLUME } from '../audio/mixLevels.js';
+import { guideLedsHtml, chaserLedsHtml, beatDotsHtml } from './meterChrome.js';
 
 export const COMPACT_INTERVAL_PILLS = [
   { semitones: -12, short: '-Oct', title: 'Octave Down (-12 st)' },
@@ -135,8 +138,18 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
               <input type="number" id="bpm" min="40" max="200" step="1" value="${engine.bpm}" aria-label="BPM" />
             </div>
 
+            <div class="lcd-cell lcd-meter">
+              <span class="lcd-caption">TIME</span>
+              <div class="bars-pills" role="group" aria-label="Time signature">
+                ${TIME_SIGNATURES.map(
+                  (m) =>
+                    `<button type="button" class="lcd-pill ${(engine.timeSignature || '4/4') === m.id ? 'active' : ''}" data-meter-pill="${m.id}" title="${m.blurb}">${m.label}</button>`,
+                ).join('')}
+              </div>
+            </div>
+
             <div class="lcd-cell lcd-bars">
-              <span class="lcd-caption">BARS (4/4)</span>
+              <span class="lcd-caption">BARS (${engine.timeSignature || '4/4'})</span>
               <div class="bars-pills" role="group" aria-label="Loop Bars">
                 ${[1, 2, 4, 8]
                   .map(
@@ -170,10 +183,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
             <div class="lcd-cell lcd-clock">
               <div class="pos" id="pos">Bar 1 · Beat 1</div>
               <div class="beats" id="beats" aria-hidden="true">
-                <span class="dot" data-beat="1">1</span>
-                <span class="dot" data-beat="2">2</span>
-                <span class="dot" data-beat="3">3</span>
-                <span class="dot" data-beat="4">4</span>
+                ${beatDotsHtml(engine.timeSignature || '4/4')}
               </div>
               <div class="frame-hint" id="frame-hint"></div>
             </div>
@@ -275,17 +285,13 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
             </div>
 
             <!-- 16-STEP LIVE LED CHASER -->
-            <div class="step-chaser-strip" aria-label="16-Step Groove Chaser">
+            <div class="step-chaser-strip" aria-label="16-step groove chaser, 4/4">
               <div class="chaser-head">
-                <span class="silk-label">16-STEP POCKET CHASER</span>
+                <span class="silk-label">POCKET CHASER</span>
                 <span class="chaser-step-readout" id="chaser-readout">STEP 01 / 16</span>
               </div>
               <div class="step-leds" id="step-leds" aria-hidden="true">
-                ${Array.from(
-                  { length: 16 },
-                  (_, s) =>
-                    `<span class="step-led ${s % 4 === 0 ? 'downbeat' : ''}" data-step="${s}" title="Step ${s + 1}"></span>`
-                ).join('')}
+                ${chaserLedsHtml(engine.timeSignature || '4/4')}
               </div>
             </div>
 
@@ -361,7 +367,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
                   </label>
                   <div class="fader-inline">
                     <span class="silk-label">LVL</span>
-                    <input type="range" id="chop-vol" min="0" max="1" step="0.01" value="${engine.chopVolume ?? 0.85}" aria-label="Chops and keys volume" />
+                    <input type="range" id="chop-vol" min="0" max="1" step="0.01" value="${engine.chopVolume ?? DEFAULT_BAND_VOLUME}" aria-label="Chops and keys volume" />
                   </div>
                 </div>
               </div>
@@ -733,7 +739,7 @@ export function buildConsoleHtml(engine, currentFinish, scaleTypeId) {
       <div class="count-in-caption">Get ready &middot; start singing on the downbeat</div>
       <div class="mz-guide mz-guide-overlay" id="mz-guide-overlay" aria-hidden="true">
         <div class="mz-guide-leds">
-          ${Array.from({ length: 16 }, (_, s) => `<span class="mz-guide-led${s % 4 === 0 ? ' beat' : ''}" data-guide-step="${s}"></span>`).join('')}
+          ${guideLedsHtml(engine.timeSignature || '4/4')}
         </div>
       </div>
     </div>

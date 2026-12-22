@@ -7,31 +7,40 @@
 export function mountBeatGuide({ root, engine }) {
   // The count-in shows a big 4-3-2-1 overlay that covers the page, so the overlay carries a copy
   // of the same strip (#mz-guide-overlay); both are painted together.
-  const leds = [...root.querySelectorAll('#mz-guide [data-guide-step]')];
-  const overlayGuide = document.querySelector('#mz-guide-overlay');
-  const overlayLeds = overlayGuide ? [...overlayGuide.querySelectorAll('[data-guide-step]')] : [];
   const readout = root.querySelector('#mz-guide-readout');
   const count = root.querySelector('#mz-guide-count');
   const guide = root.querySelector('#mz-guide');
-  if (!guide || !leds.length) return null;
+  if (!guide) return null;
   let lastStep = -2;
   let lastPhase = '';
   let lastCount = -1;
   let raf = 0;
 
+  function ledSets() {
+    const leds = [...root.querySelectorAll('#mz-guide [data-guide-step]')];
+    const overlayGuide = document.querySelector('#mz-guide-overlay');
+    const overlayLeds = overlayGuide ? [...overlayGuide.querySelectorAll('[data-guide-step]')] : [];
+    return [leds, overlayLeds];
+  }
+
   function paint() {
     const pos = engine.guidePosition ? engine.guidePosition() : { phase: 'idle', step: -1 };
     const step = pos.phase === 'idle' ? -1 : pos.step;
-    if (step !== lastStep) {
-      for (const set of [leds, overlayLeds]) {
+    const sets = ledSets();
+    const steps = engine.stepsPerBar ? engine.stepsPerBar() : 16;
+    const current = step >= 0 ? sets[0][step] : null;
+    const missing = step >= 0 && (!current || !current.classList.contains('active'));
+    if (step !== lastStep || missing) {
+      for (const set of sets) {
         if (lastStep >= 0 && set[lastStep]) set[lastStep].classList.remove('active');
         if (step >= 0 && set[step]) set[step].classList.add('active');
       }
-      if (readout) readout.textContent = `Step ${String(Math.max(0, step) + 1).padStart(2, '0')} / 16`;
+      if (readout) readout.textContent = `Step ${String(Math.max(0, step) + 1).padStart(2, '0')} / ${String(steps).padStart(2, '0')}`;
       lastStep = step;
     }
     if (pos.phase !== lastPhase) {
       guide.dataset.phase = pos.phase;
+      const overlayGuide = document.querySelector('#mz-guide-overlay');
       if (overlayGuide) overlayGuide.dataset.phase = pos.phase;
       lastPhase = pos.phase;
     }

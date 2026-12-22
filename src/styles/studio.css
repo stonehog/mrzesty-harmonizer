@@ -729,8 +729,19 @@ body.help-open {
 /* ---- Drums page: tempo & feel ---------------------------------------------- */
 .mzs .lcd-master {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
+}
+
+.mzs .lcd-meter .bars-pills {
+  flex-wrap: nowrap;
+}
+
+.mzs .lcd-meter .lcd-pill {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .mzs .lcd-cell {
@@ -800,6 +811,10 @@ body.help-open {
   color: var(--s-ink-3);
   font-size: 0.72rem;
   font-weight: 650;
+}
+
+.mzs .dot.strong {
+  border-width: 2px;
 }
 
 .mzs .dot.on {
@@ -960,7 +975,7 @@ body.help-open {
 
 .mzs .step-leds {
   display: grid;
-  grid-template-columns: repeat(16, 1fr);
+  grid-template-columns: repeat(var(--guide-steps, 16), 1fr);
   gap: 4px;
 }
 
@@ -970,8 +985,12 @@ body.help-open {
   background: #d9d7cf;
 }
 
+.mzs .step-led.beat {
+  background: #d0cec6;
+}
+
 .mzs .step-led.downbeat {
-  background: #c4c2b9;
+  background: #b7b5ac;
 }
 
 .mzs .step-led.active {

@@ -542,8 +542,9 @@ export function findVocalGaps(samples, sr, opts = {}) {
  * @returns {Array<{ step: number, semi: number, durSteps: number, vel: number, fallback?: boolean }>}
  */
 export function buildLick(o) {
+  const stepsPerBar = Math.max(1, Number(o.stepsPerBar) || 16);
   const stepSec = 60 / o.bpm / 4;
-  const loopSteps = Math.max(16, (o.bars || 4) * 16);
+  const loopSteps = Math.max(stepsPerBar, (o.bars || 4) * stepsPerBar);
   const loopSec = loopSteps * stepSec;
   const feel = o.bandFeel || 'normal';
   const spacing = feel === 'double' ? 1 : feel === 'half' ? 3 : 2;
@@ -557,7 +558,7 @@ export function buildLick(o) {
     const endStep = Math.floor((b - 0.2) / stepSec); // last step a lick note may start on
     const room = endStep - first;
     if (room < spacing) return;
-    const bar = Math.floor(first / 16);
+    const bar = Math.floor(first / stepsPerBar);
     if (bar === lastBar) return; // at most one answer per bar keeps it tasteful
     const motif = LICK_MOTIFS[(seedIdx + gi) % LICK_MOTIFS.length];
     const n = Math.max(2, Math.min(motif.length, Math.floor(room / spacing) + 1, 4));

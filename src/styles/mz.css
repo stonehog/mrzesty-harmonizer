@@ -1562,17 +1562,18 @@ body.mz-sheet-open {
 }
 .mz-guide-leds {
   display: grid;
-  grid-template-columns: repeat(16, 1fr);
+  grid-template-columns: repeat(var(--guide-steps, 16), 1fr);
   gap: 4px;
   align-items: end;
-  height: 26px;
+  height: 28px;
 }
 .mz-guide-led {
   height: 14px;
   border-radius: 3px;
   background: var(--mz-led);
 }
-.mz-guide-led.beat { height: 24px; background: var(--mz-led-beat); }
+.mz-guide-led.beat { height: 22px; background: var(--mz-led-beat); }
+.mz-guide-led.down { height: 28px; }
 .mz-guide-led.active, .mz-guide-led.beat.active { background: #ff3b30; }
 .mz-guide[data-phase='countin'] .mz-guide-led.active { background: #f5a623; }
 .mz-guide-count {

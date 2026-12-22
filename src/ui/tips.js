@@ -8,9 +8,10 @@
 export const TIPS = {
   // ---- Stage 1: capture
   record: ['Record', 'Tap the red button and sing, hum or rap. It records one short loop, then takes you to the fun part.'],
-  countin: ['Count-in', 'Plays four clicks (4-3-2-1) before recording so you know when to start; the last one is louder. Leave it on unless you want to start right away.'],
-  beatGuide: ['Beat guide', 'Shows where the beat is: the light moves across 16 steps in a bar, and the taller marks are beats 1, 2, 3 and 4. Watch it during the count-in and while you record to stay in time.'],
+  countin: ['Count-in', 'Plays one bar of clicks counted down to 1 (4-3-2-1 in 4/4; 3-2-1, 2-1 or six eighths in the other meters), and the last click is louder. Leave it on unless you want to start right away.'],
+  beatGuide: ['Beat guide', 'Shows where the beat is: the light moves across the steps in one bar (16 in 4/4) and the taller marks are the beats. Watch it during the count-in and while you record to stay in time.'],
   loopLength: ['Loop length', 'How long each take and the loop are: 2 bars is a short idea, 4 bars is the usual length. Pick it before you record; with a take already recorded it stays as it was.'],
+  timeSignature: ['Time signature', 'Groups the beats: 4/4 (default), 3/4 waltz, 6/8 two big beats, or 2/4 march, and the count-in, click and band follow it. Pick it before you record; a finished take keeps it until Start from Scratch.'],
   clickVolume: ['Click volume', 'How loud the count-in and metronome clicks are. Try Loud if the click is hard to hear; the last count-in click (“1”) is always accented.'],
   bpm: ['BPM (tempo)', 'How fast the beat is, in beats per minute. 70–90 is chill, 90–110 is a normal groove, 120+ is fast.'],
   tap: ['Tap tempo', 'Tap this button in time with the song in your head and the tempo follows your taps. Do it before you record.'],

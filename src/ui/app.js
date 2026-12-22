@@ -28,6 +28,9 @@ import {
 import { helpBodyHtml } from './helpContent.js';
 import { buildShellHtml } from './shellTemplate.js';
 import { mountShell } from './shellController.js';
+import { syncMeterChrome } from './meterChrome.js';
+import { countInLabel } from '../audio/meter.js';
+import { DEFAULT_BAND_VOLUME } from '../audio/mixLevels.js';
 
 const LITE_STORAGE_KEY = 'mrzesty.lite';
 const COUNT_IN_STORAGE_KEY = 'mrzesty.countIn';
@@ -168,7 +171,6 @@ export function mountApp(root, engine) {
   const chopLcdName = $('#chop-lcd-name');
   const bassRootLabel = $('#bass-root-label');
   const chaserReadout = $('#chaser-readout');
-  const stepLeds = [...root.querySelectorAll('.step-led')];
   const harmOnEl = $('#harm-on');
   const harmSourceEl = $('#harm-source');
   const harmVolEl = $('#harm-vol');
@@ -197,7 +199,6 @@ export function mountApp(root, engine) {
   const dlLink = $('#dl-link');
   const saveStatus = $('#save-status');
   const masterVol = $('#master-vol');
-  const beatDots = [...root.querySelectorAll('.dot')];
   const btnDrawerToggle = $('#btn-drawer-toggle');
   const drawerContent = $('#drawer-content');
   const drawerBadge = $('#drawer-summary-badge');
@@ -277,7 +278,7 @@ export function mountApp(root, engine) {
     }
     syncCountInToggle();
     statusEl.textContent = on
-      ? 'Count-in on · one bar of clicks (4-3-2-1) before each take'
+      ? 'Count-in on · one bar of clicks (' + countInLabel(engine.timeSignature) + ') before each take'
       : 'Count-in off · recording starts right away';
   }
 
@@ -328,7 +329,7 @@ export function mountApp(root, engine) {
 
   function frameLabel() {
     const sec = engine.loopSeconds();
-    return `${engine.bars}B · ${sec.toFixed(1)}s`;
+    return `${engine.timeSignature || '4/4'} · ${engine.bars}B · ${sec.toFixed(1)}s`;
   }
 
   function updateRhythmDisplays() {
@@ -713,7 +714,7 @@ export function mountApp(root, engine) {
       waveformRaf = requestAnimationFrame(updateWaveformLoop);
     }
     if (!engine.playing && lastStepLed >= 0) {
-      stepLeds[lastStepLed]?.classList.remove('active');
+      root.querySelectorAll('#step-leds .step-led').forEach((led) => led.classList.remove('active'));
       lastStepLed = -1;
     }
     syncMicCheck();
@@ -752,7 +753,8 @@ export function mountApp(root, engine) {
     bassRootEl.value = String(engine.bassRootSemis);
     drumVolEl.value = String(engine.drumVolume);
     bassVolEl.value = String(engine.bassVolume);
-    if (chopVolEl) chopVolEl.value = String(engine.chopVolume ?? 0.85);
+    if (chopVolEl) chopVolEl.value = String(engine.chopVolume ?? DEFAULT_BAND_VOLUME);
+    syncMeterChrome(root, engine.timeSignature, engine.hasRecordedVocals());
     updateRhythmDisplays();
     syncHarmonizerControls();
     ideaNameEl.value = engine.ideaName;
@@ -773,16 +775,18 @@ export function mountApp(root, engine) {
       lastPos = pos;
     }
     if (beat !== lastBeat) {
-      beatDots.forEach((d) => d.classList.toggle('on', Number(d.dataset.beat) === beat));
+      root.querySelectorAll('#beats .dot').forEach((d) => d.classList.toggle('on', Number(d.dataset.beat) === beat));
       lastBeat = beat;
     }
 
-    const stepInBar = ((Number(step) || 0) % 16 + 16) % 16;
+    const spb = engine.stepsPerBar ? engine.stepsPerBar() : 16;
+    const stepInBar = ((Number(step) || 0) % spb + spb) % spb;
+    const leds = [...root.querySelectorAll('#step-leds .step-led')];
     const ledIdx = engine.playing ? stepInBar : -1;
-    if (ledIdx !== lastStepLed) {
-      chaserReadout.textContent = `STEP ${String(stepInBar + 1).padStart(2, '0')} / 16`;
-      if (lastStepLed >= 0 && stepLeds[lastStepLed]) stepLeds[lastStepLed].classList.remove('active');
-      if (ledIdx >= 0 && stepLeds[ledIdx]) stepLeds[ledIdx].classList.add('active');
+    if (ledIdx !== lastStepLed || (lastStepLed >= 0 && !leds[lastStepLed])) {
+      if (chaserReadout) chaserReadout.textContent = `STEP ${String(stepInBar + 1).padStart(2, '0')} / ${String(spb).padStart(2, '0')}`;
+      if (lastStepLed >= 0 && leds[lastStepLed]) leds[lastStepLed].classList.remove('active');
+      if (ledIdx >= 0 && leds[ledIdx]) leds[ledIdx].classList.add('active');
       lastStepLed = ledIdx;
     }
   };
@@ -932,6 +936,18 @@ export function mountApp(root, engine) {
       barsEl.value = String(b);
       engine.setBars(b);
       updateFrameHint();
+    });
+  });
+  root.querySelectorAll('[data-meter-pill]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const result = engine.setTimeSignature(btn.dataset.meterPill);
+      if (result === 'locked') {
+        statusEl.textContent = `Time signature stays at ${engine.timeSignature} because you already recorded. Use Start from Scratch to change it.`;
+      } else if (result === 'busy') {
+        statusEl.textContent = 'Finish this take before changing the time signature.';
+      }
+      updateFrameHint();
+      syncMeterChrome(root, engine.timeSignature, engine.hasRecordedVocals());
     });
   });
 

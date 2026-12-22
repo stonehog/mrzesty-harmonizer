@@ -2,6 +2,7 @@
  * Vocal / overdub tracks — buffers that play together on the loop frame.
  */
 import { foldTake } from './takeGrid.js';
+import { DEFAULT_VOCAL_VOLUME } from './mixLevels.js';
 
 export class VocalTrack {
   /**
@@ -15,7 +16,7 @@ export class VocalTrack {
     /** @type {AudioBuffer | null} */
     this.buffer = null;
     this.mute = false;
-    this.volume = 0.9;
+    this.volume = DEFAULT_VOCAL_VOLUME;
     this.armed = false;
     this.revision = 0;
     /** Untouched take as recorded (v0.5.2 Beat Sync is non-destructive). */

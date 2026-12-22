@@ -289,8 +289,15 @@ export function ioiTempo(onsets, minBpm = MIN_SYNC_BPM, maxBpm = MAX_SYNC_BPM) {
   return bpm;
 }
 
-function barSeconds(bpm) {
-  return (4 * 60) / bpm;
+/** Quarter notes in a bar. 4/4 is 4; 3/4 is 3; 2/4 is 2; 6/8 is 3 (not 6). */
+function quarterBeatsOf(opts) {
+  const q = Number(opts && opts.quarterBeats);
+  if (q === 2 || q === 3 || q === 4) return q;
+  return 4;
+}
+
+function barSeconds(bpm, quarterBeats = 4) {
+  return (quarterBeats * 60) / bpm;
 }
 
 /** Bar count (1/2/4/8) whose length is closest to the phrase at this BPM. */
@@ -543,14 +550,15 @@ function clickSync(raw, sr, analysis, onset, opts, mode, nudgeMs) {
   }
   // Bars: the record frame, re-expressed at the output tempo (half/double-time folds).
   // Phrase take (no fixed frame): the smallest bar count that holds the sung content.
+  const q = quarterBeatsOf(opts);
   const sungSec = contentEnd(analysis, raw.length, sr) / sr - lead - offset;
-  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * 4 * P >= sungSec - 0.3 * P) || 8;
+  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * q * P >= sungSec - 0.3 * P) || 8;
   let bars = opts.fixedBars;
   if (!bars) {
     const want = (frameBars * ratio * bpm) / clickBpm;
     bars = BAR_CHOICES.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), BAR_CHOICES[0]);
   }
-  const loopLen = Math.round(bars * barSeconds(bpm) * sr);
+  const loopLen = Math.round(bars * barSeconds(bpm, q) * sr);
   const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(raw, sr, Math.round(raw.length * ratio)) : Float32Array.from(raw);
   const shift = Math.round((nudgeMs / 1000 - (lead + offset) * ratio) * sr);
   const out = placeLoop(body, loopLen, shift, sr, false);
@@ -606,14 +614,15 @@ function gridSync(raw, sr, analysis, onset, opts, mode, nudgeMs) {
     ratio = clampRatio(r);
   }
   const P = 60 / clickBpm;
+  const q = quarterBeatsOf(opts);
   const sungSec = Math.max(0, contentEnd(analysis, raw.length, sr) / sr - lead);
-  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * 4 * P >= sungSec - 0.3 * P) || 8;
+  const frameBars = opts.clickBars || BAR_CHOICES.find((b) => b * q * P >= sungSec - 0.3 * P) || 8;
   let bars = opts.fixedBars;
   if (!bars) {
     const want = (frameBars * ratio * bpm) / clickBpm;
     bars = BAR_CHOICES.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), BAR_CHOICES[0]);
   }
-  const loopLen = Math.round(bars * barSeconds(bpm) * sr);
+  const loopLen = Math.round(bars * barSeconds(bpm, q) * sr);
   const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(raw, sr, Math.round(raw.length * ratio)) : Float32Array.from(raw);
   const fin = Math.min(body.length, Math.round(sr * 0.005));
   for (let i = 0; i < fin; i++) body[i] *= i / fin;
@@ -749,7 +758,8 @@ export function syncTake(raw, sr, opts) {
   // pickup that wraps in front of it. Release tails may overlap the pickup a little.
   const afterDownSec = Math.max(0, (contentEnd(analysis, raw.length, sr) - downbeat) / sr);
   const aligned = raw.subarray(onset.onsetSample, end);
-  const fits = (b, beatSec, r) => b * 4 * beatSec >= (afterDownSec + pickupSec) * r - 0.3 * beatSec;
+  const q = quarterBeatsOf(opts);
+  const fits = (b, beatSec, r) => b * q * beatSec >= (afterDownSec + pickupSec) * r - 0.3 * beatSec;
 
   let bpm = bpmIn;
   let bars;
@@ -775,7 +785,7 @@ export function syncTake(raw, sr, opts) {
     else bars = BAR_CHOICES.find((b) => fits(b, 60 / bpmIn, ratio)) || 8;
   }
 
-  const loopLen = Math.round(bars * barSeconds(bpm) * sr);
+  const loopLen = Math.round(bars * barSeconds(bpm, q) * sr);
   const stretchedLen = Math.round(aligned.length * ratio);
   const body = Math.abs(ratio - 1) > 0.0005 ? wsolaStretch(aligned, sr, stretchedLen) : Float32Array.from(aligned);
 

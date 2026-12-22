@@ -11,10 +11,11 @@ import {
   getBassPattern,
   chopPatternFor,
   scheduleStepHits,
-  STEPS_PER_BAR,
 } from './kits.js';
 import { setFxReturn, setFxLaneLevel } from './sampler.js';
 import { buildArrangement } from './groove.js';
+import { applyMeter, resolveMeter } from './meter.js';
+import { BAND_LIMITER, MIX_LIMITER, DEFAULT_BAND_VOLUME, applyLimiter } from './mixLevels.js';
 
 /**
  * @param {object} spec
@@ -40,6 +41,7 @@ import { buildArrangement } from './groove.js';
  * @param {string} [spec.chopsVoice='auto']  v0.5.4 Chops & Keys voice
  * @param {number} spec.bpm
  * @param {number} spec.bars
+ * @param {string} [spec.meter]  '4/4' | '3/4' | '6/8' | '2/4'
  * @param {boolean} spec.autoLoop
  * @param {'half'|'normal'|'double'} [spec.bandFeel]
  * @param {number} [spec.grooveSeed]
@@ -60,19 +62,27 @@ export async function bounceMix(spec) {
 
   const mix = offline.createGain();
   const limiter = offline.createDynamicsCompressor();
-  limiter.threshold.value = -8;
-  limiter.knee.value = 6;
-  limiter.ratio.value = 8;
-  limiter.attack.value = 0.004;
-  limiter.release.value = 0.18;
+  applyLimiter(limiter, MIX_LIMITER);
   mix.connect(limiter);
   limiter.connect(master);
+
+  // Vocals (and later the harmonizer) sum here, after the band compressor.
+  const vocalBus = offline.createGain();
+  vocalBus.gain.value = 1;
+  vocalBus.connect(mix);
+
+  const bandBus = offline.createGain();
+  bandBus.gain.value = 1;
+  const bandLimiter = offline.createDynamicsCompressor();
+  applyLimiter(bandLimiter, BAND_LIMITER);
+  bandBus.connect(bandLimiter);
+  bandLimiter.connect(mix);
 
   for (const track of spec.tracks) {
     if (!track.buffer || track.mute) continue;
     const g = offline.createGain();
     g.gain.value = track.volume;
-    g.connect(mix);
+    g.connect(vocalBus);
     const src = offline.createBufferSource();
     src.buffer = track.buffer;
     src.loop = !!spec.autoLoop;
@@ -86,14 +96,14 @@ export async function bounceMix(spec) {
   const drumsMuted = !!spec.drumsMute;
   const bassMuted = !!spec.bassMute;
   const chopsMuted = !!spec.chopsMute;
-  drumGain.gain.value = drumsMuted ? 0 : (spec.drumVolume ?? 0.85);
-  bassGain.gain.value = bassMuted ? 0 : (spec.bassVolume ?? 0.85);
-  chopGain.gain.value = chopsMuted ? 0 : (spec.chopVolume ?? 0.85);
-  drumGain.connect(mix);
-  bassGain.connect(mix);
-  chopGain.connect(mix);
-  // One shared reverb / delay for the bounce, returning to the mix; lane sends follow lane levels.
-  setFxReturn(offline, mix);
+  drumGain.gain.value = drumsMuted ? 0 : (spec.drumVolume ?? DEFAULT_BAND_VOLUME);
+  bassGain.gain.value = bassMuted ? 0 : (spec.bassVolume ?? DEFAULT_BAND_VOLUME);
+  chopGain.gain.value = chopsMuted ? 0 : (spec.chopVolume ?? DEFAULT_BAND_VOLUME);
+  drumGain.connect(bandBus);
+  bassGain.connect(bandBus);
+  chopGain.connect(bandBus);
+  // Reverb / delay return into the band bus so they are limited with the band, not on top of the vocal.
+  setFxReturn(offline, bandBus);
   setFxLaneLevel(offline, drumGain, drumGain.gain.value);
   setFxLaneLevel(offline, bassGain, bassGain.gain.value);
   setFxLaneLevel(offline, chopGain, chopGain.gain.value);
@@ -110,7 +120,8 @@ export async function bounceMix(spec) {
   const bassVoice = spec.bassVoice || 'auto';
   const chopsVoice = spec.chopsVoice || 'auto';
   // v0.5.3: same arrangement (groove seed, band feel, density) and Auto Lick plan as live playback.
-  const arrangement = buildArrangement({
+  const meter = resolveMeter(spec.meter);
+  let arrangement = buildArrangement({
     drumPatternId: spec.drumPatternId,
     bassPatternId: spec.bassPatternId,
     variation,
@@ -119,7 +130,8 @@ export async function bounceMix(spec) {
     bars: spec.bars,
     padPattern: spec.padPattern || undefined,
   });
-  const loopSteps = Math.max(1, (spec.bars || 4) * STEPS_PER_BAR);
+  arrangement = applyMeter(arrangement, meter.id);
+  const loopSteps = Math.max(1, (spec.bars || 4) * meter.stepsPerBar);
   const lickPlan = spec.lickPlan || null;
 
   for (let i = 0; i < totalSteps; i++) {
@@ -131,7 +143,7 @@ export async function bounceMix(spec) {
       bassDest: bassGain,
       chopDest: chopGain,
       time,
-      stepInBar: i % STEPS_PER_BAR,
+      stepInBar: i % meter.stepsPerBar,
       stepIndex: i,
       drumsOn: spec.drumsOn && !drumsMuted,
       bassOn: spec.bassOn && !bassMuted,
@@ -150,11 +162,12 @@ export async function bounceMix(spec) {
       arrangement,
       loopSteps,
       lickHits: lickPlan ? lickPlan[i % loopSteps] : null,
+      meter: meter.id,
     });
   }
 
   if (spec.harmony && spec.harmony.enabled && spec.harmony.sourceSamples) {
-    scheduleOfflineHarmony(offline, mix, spec.harmony, durationSec, !!spec.autoLoop);
+    scheduleOfflineHarmony(offline, vocalBus, spec.harmony, durationSec, !!spec.autoLoop);
   }
 
   const rendered = await offline.startRendering();

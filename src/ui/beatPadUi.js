@@ -359,7 +359,9 @@ export function mountBeatPad({ root, engine, powerUp, onChange, storage = global
   const prevOnBeat = engine.onBeat;
   engine.onBeat = (step, bar, beat) => {
     prevOnBeat?.(step, bar, beat);
-    const col = engine.playing && engine.usingBeatPad() && !body.classList.contains('hidden') ? ((Number(step) % PAD_STEPS) + PAD_STEPS) % PAD_STEPS : -1;
+    const spb = engine.stepsPerBar ? engine.stepsPerBar() : PAD_STEPS;
+    const stepInBar = ((Number(step) % spb) + spb) % spb;
+    const col = engine.playing && engine.usingBeatPad() && !body.classList.contains('hidden') && stepInBar < PAD_STEPS ? stepInBar : -1;
     if (col === lastCol) return;
     if (lastCol >= 0) card.querySelectorAll(`[data-pad-col="${lastCol}"]`).forEach((el) => el.classList.remove('now'));
     if (col >= 0) card.querySelectorAll(`[data-pad-col="${col}"]`).forEach((el) => el.classList.add('now'));
