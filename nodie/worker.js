@@ -35,6 +35,16 @@ self.onmessage = async (ev) => {
       }
       out = JSON.parse(api.analyze_json(JSON.stringify(fields), pyFiles));
       pyFiles.destroy();
+    } else if (op === 'preview') {
+      const pyFiles = py.globals.get('dict')();
+      for (const [name, f] of Object.entries(files || {})) {
+        const t = py.toPy([f.name, new Uint8Array(f.bytes)]);
+        const tup = py.runPython('lambda a: (a[0], bytes(a[1]))')(t);
+        pyFiles.set(name, tup);
+        t.destroy(); tup.destroy();
+      }
+      out = JSON.parse(api.preview_json(pyFiles));
+      pyFiles.destroy();
     } else if (op === 'ballistics') {
       out = JSON.parse(api.ballistics_json(JSON.stringify(fields || {})));
     } else {

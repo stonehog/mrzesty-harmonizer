@@ -154,6 +154,18 @@
   .cart-status b { color: var(--ink); font-weight: 600; }
   .cart-legal { margin: 10px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
   .basic-note { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; color: var(--muted); font-size: 16px; }
+  .gmp-summary { margin-top: 16px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 15px; }
+  .gmp-summary h4 { margin: 0 0 8px; font-size: 16px; }
+  .gmp-summary dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 0; }
+  .gmp-summary dt { color: var(--muted); }
+  .gmp-summary dd { margin: 0; }
+  .gmp-tabs { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+  .gmp-tabs label { font-weight: 500; margin: 0; display: flex; gap: 8px; align-items: center; }
+  .gmp-add { display: inline-block; margin-top: 10px; color: var(--accent); cursor: pointer; font-weight: 600; }
+  .gmp-add input { display: none; }
+  .badge.nodie { background: rgba(122,162,255,.14); color: var(--accent); }
+  .badge.gmp { background: rgba(74,222,128,.12); color: var(--good); margin-left: 6px; }
+  .pick .badges { margin-top: 8px; }
   .legal { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
   .legal a { color: var(--muted); }
 </style>
@@ -172,10 +184,15 @@
       <div class="step"><span class="num">1</span>Add your chronograph file</div>
       <label class="drop" id="drop" for="chrono_file">
         <div class="big">Drop your file here, or tap to choose</div>
-        <div class="muted" style="font-size:15px">Garmin Xero <b>.fit</b> · Garmin ShotView <b>.csv</b> · LabRadar <b>SR#### Report.csv</b> (pick several at once) · MagnetoSpeed <b>LOG.CSV</b> · Competition Electronics Pro Chrono <b>.csv</b> · or a simple <b>.csv</b> table</div>
+        <div class="muted" style="font-size:15px">Garmin .fit, chrono CSV, GRT/GMP .grtload, or GMP results (.json/.xml)</div>
         <div class="fname" id="fname"></div>
-        <input type="file" id="chrono_file" name="chrono_file" accept=".fit,.csv,.CSV,.txt" multiple />
+        <input type="file" id="chrono_file" name="chrono_file" accept=".fit,.csv,.CSV,.txt,.grtload,.json,.xml" multiple />
       </label>
+      <div class="gmp-summary" id="gmpSummary" style="display:none"></div>
+      <label class="gmp-add" id="gmpAddWrap" for="gmp_results" style="display:none">Add GMP simulation results (optional)
+        <input type="file" id="gmp_results" name="gmp_results" accept=".json,.xml" />
+      </label>
+      <div class="fname" id="gmpFname"></div>
     </div>
 
     <div class="card">
@@ -275,7 +292,7 @@
 
         <div class="sub">Pressure limits</div>
         <div class="row3">
-          <div><label for="max_psi">Max pressure (PSI) <span class="help">Blank = industry max.</span></label><input type="number" id="max_psi" name="max_psi" step="500" /></div>
+          <div><label for="max_psi">Max pressure (PSI) <span class="help">Blank = industry max.</span></label><input type="number" id="max_psi" name="max_psi" step="1" /></div>
           <div><label>Everyday range (% of max)</label><div class="row" style="gap:0 8px"><input type="number" name="daily_lo_pct" placeholder="85" /><input type="number" name="daily_hi_pct" placeholder="90" /></div></div>
           <div><label for="hunting_max_pct">Sports Car cap (% of max)</label><input type="number" id="hunting_max_pct" name="hunting_max_pct" placeholder="95" /></div>
         </div>
@@ -368,7 +385,7 @@
 
     <div class="card" id="nodesCard">
       <h3>Sweet-spot speeds for your barrel<span class="muted" style="font-size:15px;font-weight:400" id="chartFor"></span></h3>
-      <p class="note">A barrel whips a little as the bullet travels. At these speeds the bullet leaves at a calm moment, so groups tend to tighten. Faded rows are over the pressure limit — skip them.</p>
+      <p class="note">A barrel whips a little as the bullet travels. At these speeds the bullet leaves at a calm moment, so groups tend to tighten. Barrel times come from Chris Long's published Optimal Barrel Time equation for your barrel length. Faded rows are over the pressure limit — skip them.</p>
       <div class="bars" id="bars"></div>
       <div class="legend"><span><i style="background:var(--good)"></i>Comfortable</span><span><i style="background:var(--warn)"></i>Near the limit</span><span><i style="background:var(--bad)"></i>Over the limit</span><span>▲ your average</span></div>
       <p class="note" style="margin:14px 0 0">How sure are we? <span class="badge" id="accBadge"></span> <span id="accHelp"></span></p>
@@ -532,10 +549,109 @@ function toggleAmmoMode() {
 
 // Drop zone
 const drop = $('drop'), fileIn = $('chrono_file');
+const USER_EDITED = new Set();
+['cartridge_q','bullet_weight_gr','barrel_length_in','powder_name','bullet_name','rifle_name','twist_rate',
+ 'case_h2o_override_gr','max_psi','notes','charges_text'].forEach(id => {
+  const el = $(id); if (!el) return;
+  el.addEventListener('input', () => USER_EDITED.add(id));
+  el.addEventListener('change', () => USER_EDITED.add(id));
+});
+function fillFromFile(id, value, { onlyIfEmpty = false } = {}) {
+  if (value == null || value === '') return;
+  const el = $(id); if (!el) return;
+  const cur = String(el.value || '').trim();
+  const next = String(value);
+  if (onlyIfEmpty && cur) return;
+  if (USER_EDITED.has(id) && cur && cur !== next) {
+    if (!confirm(`Replace the ${id.replace(/_/g, ' ')} you typed with the value from the GRT file (${next})?`)) return;
+  }
+  el.value = next;
+}
+async function previewUploads() {
+  const fd = new FormData();
+  for (const f of Array.from(fileIn.files || [])) fd.append('chrono_file', f);
+  const gmp = $('gmp_results') && $('gmp_results').files[0];
+  if (gmp) fd.append('gmp_results', gmp);
+  if (![...fd.keys()].length) { $('gmpSummary').style.display = 'none'; $('gmpAddWrap').style.display = 'none'; return; }
+  try {
+    const resp = await fetch('/api/preview', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok || data.error) throw new Error(data.error || 'Could not read that file.');
+    applyPreview(data);
+  } catch (e) {
+    $('gmpSummary').style.display = '';
+    $('gmpSummary').innerHTML = `<p class="note" style="margin:0">${esc(e.message)}</p>`;
+  }
+}
+function applyPreview(data) {
+  const meta = data.gmp_meta;
+  const box = $('gmpSummary');
+  if (!meta && !data.gmp_results) { box.style.display = 'none'; $('gmpAddWrap').style.display = 'none'; return; }
+  box.style.display = '';
+  $('gmpAddWrap').style.display = '';
+  if (meta) {
+    if (meta.cartridge_name) {
+      const cur = $('cartridge').value;
+      if (!USER_EDITED.has('cartridge_q') || !cur) setCartridge(meta.cartridge_name);
+      else if (normC(cur) !== normC(meta.cartridge_name) && confirm(`Replace the cartridge you typed with ${meta.cartridge_name} from the GRT file?`))
+        setCartridge(meta.cartridge_name);
+    }
+    fillFromFile('bullet_weight_gr', meta.bullet_weight_gr);
+    fillFromFile('barrel_length_in', meta.barrel_length_in);
+    fillFromFile('powder_name', meta.powder_name);
+    fillFromFile('bullet_name', meta.bullet_name);
+    fillFromFile('rifle_name', meta.rifle_name);
+    fillFromFile('twist_rate', meta.twist);
+    fillFromFile('case_h2o_override_gr', meta.case_h2o_gr);
+    fillFromFile('max_psi', meta.max_pressure_psi, { onlyIfEmpty: true });
+    if (meta.max_pressure_psi && $('max_psi').value) $('moreDetails').open = true;
+    if (meta.handload) {
+      document.querySelectorAll('input[name="ammo_type"]').forEach(r => { r.checked = (r.value === 'handload'); });
+      toggleAmmoMode();
+    }
+    if (meta.notes && meta.notes.length && !$('notes').value) {
+      $('notes').value = meta.notes.filter(n => /OAL|lot|Ba in file|Seating depth|Max pressure from GRT/i.test(n)).join(' ');
+    }
+    if ((meta.g7bc || meta.g1bc) && !$('b_bc').value) {
+      $('b_bc').value = meta.g7bc || meta.g1bc;
+      if (meta.g7bc) $('b_model').value = 'G7';
+      else $('b_model').value = 'G1';
+    }
+  }
+  const rows = [];
+  const add = (k, v) => { if (v != null && v !== '') rows.push(`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`); };
+  if (meta) {
+    add('Cartridge', meta.cartridge_name);
+    add('Bullet', [meta.bullet_name, meta.bullet_weight_gr != null ? meta.bullet_weight_gr + ' gr' : ''].filter(Boolean).join(' · '));
+    add('Barrel', meta.barrel_length_in != null ? meta.barrel_length_in + ' in' : '');
+    add('Powder', [meta.powder_name, meta.powder_lot].filter(Boolean).join(' · lot '));
+    if (meta.max_pressure_source) add('Max pressure', meta.max_pressure_source);
+    if (meta.ba != null) add('Ba in file', meta.ba);
+  }
+  let tabs = '';
+  const meas = data.measurements || [];
+  if (meas.length > 1) {
+    tabs = '<div class="gmp-tabs"><b>Measurement tabs</b>' + meas.map((m, i) =>
+      `<label><input type="checkbox" class="gmpTab" data-index="${i + 1}" checked /> ${esc(m.title)} · ${m.shot_count} shot${m.shot_count === 1 ? '' : 's'}</label>`
+    ).join('') + '</div>';
+  } else if (meas.length === 1) {
+    tabs = `<p class="note" style="margin:8px 0 0">${esc(meas[0].title)} · ${meas[0].shot_count} shots</p>`;
+  }
+  let gmpLine = '';
+  if (data.gmp_results) gmpLine = `<p class="note" style="margin:8px 0 0">GMP results: ${esc(data.gmp_results.filename)} · ${data.gmp_results.row_count} charge row(s). Unmatched simulated charges are dropped.</p>`;
+  const notes = (data.notes || []).map(n => `<p class="note" style="margin:6px 0 0">${esc(n)}</p>`).join('');
+  box.innerHTML = `<h4>Loaded from GRT file</h4><dl>${rows.join('')}</dl>${tabs}${gmpLine}${notes}`;
+}
 fileIn.addEventListener('change', () => {
   $('sample_preset').value = ''; $('series_pick').value = '';
   const fl = Array.from(fileIn.files);
   $('fname').textContent = !fl.length ? '' : fl.length === 1 ? '✓ ' + fl[0].name : `✓ ${fl.length} files: ` + fl.map(f => f.name).join(', ');
+  previewUploads();
+});
+if ($('gmp_results')) $('gmp_results').addEventListener('change', () => {
+  const f = $('gmp_results').files[0];
+  $('gmpFname').textContent = f ? '✓ GMP results: ' + f.name : '';
+  previewUploads();
 });
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
@@ -543,7 +659,9 @@ drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) { fileIn.f
 
 async function runPreset(id) {
   const p = SAMPLES[id]; if (!p) return;
-  fileIn.value = ''; $('series_pick').value = ''; $('sample_preset').value = id; $('fname').textContent = '✓ Example: ' + p.filename;
+  fileIn.value = ''; if ($('gmp_results')) $('gmp_results').value = '';
+  $('gmpSummary').style.display = 'none'; $('gmpAddWrap').style.display = 'none'; $('gmpFname').textContent = '';
+  $('series_pick').value = ''; $('sample_preset').value = id; $('fname').textContent = '✓ Example: ' + p.filename;
   setCartridge(p.cartridge);
   $('bullet_weight_gr').value = p.bullet_weight_gr; $('barrel_length_in').value = p.barrel_length_in;
   document.querySelectorAll('input[name="ammo_type"]').forEach(r => { r.checked = (r.value === p.ammo_type); }); toggleAmmoMode();
@@ -555,7 +673,15 @@ async function runPreset(id) {
   await sendAnalyzeRequest(new FormData($('form')));
 }
 
-async function submitForm(e) { e.preventDefault(); await sendAnalyzeRequest(new FormData($('form'))); }
+async function submitForm(e) {
+  e.preventDefault();
+  const tabs = [...document.querySelectorAll('.gmpTab')];
+  if (tabs.length) {
+    const on = tabs.filter(c => c.checked).map(c => c.dataset.index);
+    $('series_pick').value = on.length && on.length < tabs.length ? on.join(',') : '';
+  }
+  await sendAnalyzeRequest(new FormData($('form')));
+}
 
 async function sendAnalyzeRequest(fd) {
   const err = $('errorBox'), btn = $('goBtn'); err.style.display = 'none';
@@ -596,9 +722,27 @@ function pickCard(kind, blurb, r, note, points) {
   const charge = st ? `Your closest tested charge: <b>${st.charge_gr} gr</b> (${st.velocity_fps} fps, shot ${st.shot_num})`
                     : `Charge: work up from published data until you reach this speed.`;
   return `<div class="pick"><div class="kind">${kind}</div>
+    <div class="badges">${sourceBadges()}</div>
     <div class="speed">${fmt(t)} <small>fps</small></div><div class="at">${at} · ${esc(nodeName(r.node))}</div>
     <span class="pill ${cls}">${txt} · ~${Math.round(r.pct_of_limit)}% of max</span>
+    ${gmpPressureLine(st)}
     <div class="line">${blurb}</div><div class="charge">${charge}</div></div>`;
+}
+function sourceBadges() {
+  const gmp = LAST_RESULT && LAST_RESULT.gmp;
+  if (!(gmp && gmp.matched_count)) return '';
+  return `<span class="badge nodie">Nodie estimate</span><span class="badge gmp">GMP modeled</span>`;
+}
+function gmpForCharge(charge) {
+  const rows = (LAST_RESULT && LAST_RESULT.gmp && LAST_RESULT.gmp.matched) || [];
+  if (charge == null) return null;
+  return rows.find(r => Math.abs(Number(r.matched_charge_gr ?? r.charge_gr) - Number(charge)) <= 0.05) || null;
+}
+function gmpPressureLine(st) {
+  const row = st ? gmpForCharge(st.charge_gr) : null;
+  if (!row || row.peak_psi == null) return '';
+  const pct = row.pct_of_max != null ? ` · ${row.pct_of_max}% of max` : '';
+  return `<div class="line muted">GMP modeled peak: ${fmt(row.peak_psi)} psi${pct} (display only)</div>`;
 }
 
 function topFuelCard(r) {
@@ -607,8 +751,10 @@ function topFuelCard(r) {
   const at = r.shoot_temp_f == null ? 'at 59 °F (standard day)' : `at ${r.shoot_temp_f} °F · ${r.target_fps_59f} fps at 59 °F`;
   const book = r.book_max_checked ? `At or under your book max (${r.book_max_gr} gr).` : `You didn't enter a book max charge, so check your published load data before loading this.`;
   return `<div class="pick fuel"><div class="kind">Top Fuel</div>
+    <div class="badges">${sourceBadges()}</div>
     <div class="speed">${fmt(t)} <small>fps</small></div><div class="at">${at} · ${esc(nodeName(r.node))}</div>
     <span class="pill ${cls}">${txt} · ~${Math.round(r.pct_of_limit)}% of max</span>
+    ${gmpPressureLine({ charge_gr: r.tested_charge_gr })}
     <div class="line">Fastest sweet spot you actually reached that still estimates under the limit.</div>
     <div class="charge">Charge you fired: <b>${r.tested_charge_gr} gr</b> (${r.tested_fps} fps, ~${Math.round(r.tested_pct_of_limit)}% of max)<br><span class="muted">${esc(book)}</span></div>
     <div class="warn-box"><b>Watch for pressure signs.</b> ${esc(r.warning)}</div></div>`;
@@ -695,7 +841,7 @@ function renderResults(d) {
   $('bars').innerHTML = showRows.map(r => {
     const [cls] = level(r.pct_of_limit, r.over_limit);
     const tag = r.node === tfN ? 'Top Fuel' : (r.node === huN ? 'Sports Car' : (r.node === ddN ? 'Daily Driver' : ''));
-    return `<div class="bar ${r.over_limit ? 'off' : ''}" title="Est. ${fmt(r.est_psi)} PSI (${r.pct_of_limit}% of max)">
+    return `<div class="bar ${r.over_limit ? 'off' : ''}" title="OBT ${r.time_ms.toFixed(4)} ms · Est. ${fmt(r.est_psi)} PSI (${r.pct_of_limit}% of max)">
       <div class="name">${esc(nodeName(r.node))}</div>
       <div class="track"><div class="fill" style="width:${pos(fpsOf(r))}%;background:var(--${cls})"></div>${tag ? `<span class="tag">${tag}</span>` : ''}
         <div style="position:absolute;top:0;bottom:0;left:calc(${pos(ch.avg_fps)}% - 1px);width:2px;background:#fff;opacity:.7"></div></div>
@@ -759,10 +905,12 @@ function renderWarnings(d) {
   if (d.weather && d.weather.ok) add('info', 'Weather source', `${esc(d.weather.source)} (reading at ${esc(d.weather.obs_time_local)}). Thanks to the Iowa Environmental Mesonet / Open-Meteo for free weather records.`);
   else if (d.weather) add('warn', 'Weather lookup failed', esc(d.weather.reason));
   const inp = d.inputs;
-  if (inp.pressure_model && !nodesHidden) add('info', 'Where the sweet spots come from', 'Chris Long\'s Optimal Barrel Time idea, scaled to your barrel length. Pressure is estimated from speed, bullet weight and case size.');
+  if (inp.pressure_model && !nodesHidden) add('info', 'Where the sweet spots come from', 'Chris Long\'s published Optimal Barrel Time equation, using your barrel length and separate odd- and even-node coefficients. Pressure is estimated from speed, bullet weight and case size.');
   if (inp.pressure_model && inp.cartridge_status === 'full' && !inp.case_capacity_in_table)
     add('info', 'Pressure uses the cited reference load', 'It treats the listed factory load (figures cited from ANSI/SAAMI Z299.4-2025) as if it were at max pressure and assumes a short barrel loses a lot of speed, so the estimate leans high (cautious). Case water capacity isn\'t in that standard, so water capacity and COAL aren\'t used for this cartridge.');
   if (!inp.pressure_model) add('info', 'Cartridge data', esc(inp.source_note));
+  if (d.gmp && d.gmp.notes) d.gmp.notes.forEach(n => add('info', 'GMP files', esc(n)));
+  if (d.chrono && d.chrono.gmp_meta) add('info', 'Loaded from GRT file', 'Cartridge, rifle, bullet and powder details came from the .grtload. Pressure and sweet spots stay Nodie estimates.');
   $('wlist').innerHTML = W.join('');
 }
 
@@ -779,8 +927,22 @@ function renderRange(ex) {
   const showSD = rows.some(r => r.charge_gr !== 'All shots' && (r.n || 0) >= (ex.sd_min_shots || 10));
   const sdHead = showSD ? '<th class="rt"><span class="tip" title="Sample standard deviation (n−1). Shown only for groups of 10 or more shots.">SD</span></th>' : '';
   const sdCell = r => showSD ? `<td class="rt">${f1(r.sd_fps)}</td>` : '';
-  $('statsTable').innerHTML = `<table class="tbl"><thead><tr>${multi ? '<th>Ladder</th>' : ''}<th class="rt">Charge (gr)</th><th class="rt">n</th><th class="rt">Average</th><th class="rt"><span class="tip" title="Extreme spread: fastest minus slowest">ES</span></th>${sdHead}<th class="rt">Min</th><th class="rt">Max</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="${r.charge_gr === 'All shots' ? 'sub' : ''}">${multi ? `<td>${esc(r.ladder)}</td>` : ''}<td class="rt">${typeof r.charge_gr === 'number' ? r.charge_gr.toFixed(1) : (r.charge_gr ? esc(r.charge_gr) : 'All shots')}</td><td class="rt">${r.n}</td><td class="rt">${f1(r.avg_fps)}</td><td class="rt">${f1(r.es_fps)}</td>${sdCell(r)}<td class="rt">${f1(r.min_fps)}</td><td class="rt">${f1(r.max_fps)}</td></tr>`).join('') +
+  const gmpOn = !!(LAST_RESULT && LAST_RESULT.gmp && LAST_RESULT.gmp.matched_count);
+  const gmpHead = gmpOn ? '<th class="rt">GMP peak (psi / % max)</th><th class="rt">Lead time (ms)</th><th>Nearest OBT node (offset)</th><th class="rt">Burn %</th><th class="rt">Fill %</th>' : '';
+  const gmpCell = r => {
+    if (!gmpOn) return '';
+    const g = typeof r.charge_gr === 'number' ? gmpForCharge(r.charge_gr) : null;
+    if (!g) return '<td class="rt muted">—</td><td class="rt muted">—</td><td class="muted">—</td><td class="rt muted">—</td><td class="rt muted">—</td>';
+    const peak = g.peak_psi == null ? '—' : `${fmt(g.peak_psi)}${g.pct_of_max != null ? ' / ' + g.pct_of_max + '%' : ''}`;
+    const lead = g.bullet_lead_time_ms == null ? '—' : Number(g.bullet_lead_time_ms).toFixed(4);
+    let node = g.obt_node || '—';
+    if (g.obt_offset_ms != null) node += ` (${g.obt_offset_ms > 0 ? '+' : ''}${Number(g.obt_offset_ms).toFixed(4)} ms)`;
+    const burn = g.burn_ratio_pct == null ? '—' : Number(g.burn_ratio_pct).toFixed(1);
+    const fill = g.load_ratio_pct == null ? '—' : Number(g.load_ratio_pct).toFixed(1);
+    return `<td class="rt">${peak}</td><td class="rt">${lead}</td><td>${esc(node)}</td><td class="rt">${burn}</td><td class="rt">${fill}</td>`;
+  };
+  $('statsTable').innerHTML = `<table class="tbl"><thead><tr>${multi ? '<th>Ladder</th>' : ''}<th class="rt">Charge (gr)</th><th class="rt">n</th><th class="rt">Average</th><th class="rt"><span class="tip" title="Extreme spread: fastest minus slowest">ES</span></th>${sdHead}<th class="rt">Min</th><th class="rt">Max</th>${gmpHead}</tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.charge_gr === 'All shots' ? 'sub' : ''}">${multi ? `<td>${esc(r.ladder)}</td>` : ''}<td class="rt">${typeof r.charge_gr === 'number' ? r.charge_gr.toFixed(1) : (r.charge_gr ? esc(r.charge_gr) : 'All shots')}</td><td class="rt">${r.n}</td><td class="rt">${f1(r.avg_fps)}</td><td class="rt">${f1(r.es_fps)}</td>${sdCell(r)}<td class="rt">${f1(r.min_fps)}</td><td class="rt">${f1(r.max_fps)}</td>${gmpCell(r)}</tr>`).join('') +
     '</tbody></table>';
 }
 

@@ -15,6 +15,21 @@
       const r = await call({ op: 'cartridges' });
       return json(r.data, r.ok ? 200 : 400);
     }
+    if (path.endsWith('/api/preview')) {
+      const files = {}, transfer = [];
+      if (init.body instanceof FormData) {
+        for (const [k, v] of init.body.entries()) {
+          if (v instanceof File && v.name) {
+            const bytes = await v.arrayBuffer();
+            let key = k, n = 2;
+            while (key in files) key = `${k}__${n++}`;
+            files[key] = { name: v.name, bytes }; transfer.push(bytes);
+          }
+        }
+      }
+      const r = await call({ op: 'preview', files }, transfer);
+      return json(r.data, r.ok ? 200 : 400);
+    }
     if (path.endsWith('/api/ballistics')) {
       const r = await call({ op: 'ballistics', fields: JSON.parse(init.body || '{}') });
       return json(r.data, r.ok ? 200 : 400);
