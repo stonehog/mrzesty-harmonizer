@@ -36,7 +36,7 @@ These change the band, never your voice. Feel works like Music Memos: Half makes
 
 ### 8. Key and Bass octave
 
-With Voice Key Sync on, the band plays in the key you sang, so you do not have to pick one. If your song is in a minor key and the style is a bright one (or the other way round), the band uses the matching relative key, which has the same notes you sang. You can still pick a Key by hand (C, D, E and so on); doing that turns Voice Key Sync off, and tapping Voice Key Sync back on returns the band to your sung key. Bass octave moves the bass lower (-1), normal (0) or higher (+1).
+With Voice Key Sync on, the band plays in the key you sang, so you do not have to pick one. The bass and chords stay on the same home note you sang, in major or minor to match your line, and they follow a slightly sharp or flat take so the band stays in tune with your voice. The readout beside Key looks like G maj (+18¢) or A min (−22¢). If the take has no clear key, the band keeps the last key. You can still pick a Key by hand (C, D, E and so on); doing that turns Voice Key Sync off and puts the band back at concert pitch, and tapping Voice Key Sync back on returns the band to your sung key. Bass octave moves the bass lower (-1), normal (0) or higher (+1).
 
 ### 9. Make your own beat (Beat Pad)
 

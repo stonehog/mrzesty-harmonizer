@@ -163,7 +163,7 @@ export function isSynthKeys(instrument) {
  * play the same in live playback and OfflineAudioContext exports.
  */
 export function playKeysSynth(ctx, dest, kind, midi, time, o = {}) {
-  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const f = midiToHz(midi);
   const vel = Math.max(0.15, Math.min(1.2, o.vel ?? 0.9));
   const dur = Math.max(0.06, o.dur ?? 0.3);
   const peak = (o.gain ?? 0.3) * vel;
@@ -294,7 +294,7 @@ export function playChopNote(ctx, dest, patch, midi, time, o = {}) {
       delay: o.delay ?? patch.dly,
       delayTime: o.delayTime,
     });
-  if (!ok) triggerChop(ctx, dest, time, 440 * Math.pow(2, (midi - 69) / 12), o.dur ?? patch.dur, o.vel ?? 0.9, patch.instrument);
+  if (!ok) triggerChop(ctx, dest, time, midiToHz(midi), o.dur ?? patch.dur, o.vel ?? 0.9, patch.instrument);
   return true;
 }
 
@@ -1826,11 +1826,21 @@ export function bassMidiFor(semi, bassRootSemis = 0, bassOctave = 0, voiceOctave
   return midi;
 }
 
+/** Continuous MIDI: integer note plus a cents offset (`2^(d/12)` pitch math). */
+export function tunedMidi(midi, tuningCents = 0) {
+  const c = Number(tuningCents) || 0;
+  return c ? midi + c / 100 : midi;
+}
+
+export function midiToHz(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
 function sampledBassNote(ctx, dest, time, midi, dur, vel, style, voice, prevMidi, stepSec) {
   const kit = getStyleKit(style);
   if (isSynthBass(style, voice)) {
     const sb = kit.bass;
-    return triggerSquareBass(ctx, dest, time, 440 * Math.pow(2, (midi - 69) / 12), dur * (sb.sustain ?? 1), vel * (sb.gain ?? 1));
+    return triggerSquareBass(ctx, dest, time, midiToHz(midi), dur * (sb.sustain ?? 1), vel * (sb.gain ?? 1));
   }
   const b = kit.bass;
   const rv = resolveBassVoice(style, voice);
@@ -1924,6 +1934,7 @@ export function scheduleStepHits(opts) {
     bassOctave = 0,
     bassVoice = 'auto',
     variation = 'core',
+    tuningCents = 0,
   } = opts;
   if (opts.arrangement) return scheduleArrangedStep(opts);
   const useSamples = samplesReady();
@@ -2016,7 +2027,7 @@ export function scheduleStepHits(opts) {
       let played = false;
       if (useSamples && ivs) {
         for (const iv of ivs) {
-          const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
+          const midi = tunedMidi(chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48), tuningCents);
           const ok = playPitched(ctx, chops, chopPat.instrument, midi, hitTime, {
             vel: 0.9,
             gain: (chopPat.gain ?? 0.4) / Math.max(1, ivs.length * 0.72),
@@ -2032,8 +2043,8 @@ export function scheduleStepHits(opts) {
       }
       if (!played && ivs) {
         for (const iv of ivs) {
-          const midi = chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48);
-          const freq = 440 * Math.pow(2, (midi - 69) / 12);
+          const midi = tunedMidi(chopMidiFor(iv, bassRootSemis, chopPat.register ?? 48), tuningCents);
+          const freq = midiToHz(midi);
           triggerChop(ctx, chops, hitTime, freq, chopPat.dur ?? 0.12, 0.9, chopPat.instrument);
         }
       }
@@ -2059,18 +2070,18 @@ export function scheduleStepHits(opts) {
       const gateSteps = bassPattern.gates ? bassPattern.gates[bStep] || 1.6 : 1.6;
       const vel = bassPattern.vels ? bassPattern.vels[bStep] || 1.0 : 1.0;
       const kitBass = getStyleKit(bStyle).bass;
-      const midi = bassMidiFor(semi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
+      const midi = tunedMidi(bassMidiFor(semi, bassRootSemis, bassOctave, kitBass.octave ?? -1), tuningCents);
       let played = false;
       const synthBass = isSynthBass(bStyle, bassVoice);
       if (useSamples || synthBass) {
         const prevSemi = previousBassSemi(bassPattern, bStep);
         const prevMidi =
-          prevSemi === null ? undefined : bassMidiFor(prevSemi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
+          prevSemi === null ? undefined : tunedMidi(bassMidiFor(prevSemi, bassRootSemis, bassOctave, kitBass.octave ?? -1), tuningCents);
         played = sampledBassNote(ctx, bass, hitTime, midi, stepSec * gateSteps, vel, bStyle, bassVoice, prevMidi, stepSec);
       }
       if (!played) {
         // Synthesis fallback (same pitch as the sampled path)
-        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const freq = midiToHz(midi);
         triggerBass(ctx, bass, hitTime, freq, stepSec * gateSteps, vel, bStyle);
       }
     }
@@ -2111,6 +2122,7 @@ export function scheduleArrangedStep(opts) {
     arrangement: arr,
     loopSteps,
     lickHits,
+    tuningCents = 0,
   } = opts;
   const useSamples = samplesReady();
   const drums = drumDest || kitDest;
@@ -2164,7 +2176,7 @@ export function scheduleArrangedStep(opts) {
     const patch = resolveChopVoice(chopPat, chopsVoice);
     const dur = patch.dur * (c.durMul || 1);
     for (const iv of c.ivs) {
-      const midi = chopMidiFor(iv, bassRootSemis, patch.register);
+      const midi = tunedMidi(chopMidiFor(iv, bassRootSemis, patch.register), tuningCents);
       playChopNote(ctx, chops, patch, midi, hitTime, {
         useSamples,
         vel: c.vel ?? 0.9,
@@ -2179,26 +2191,27 @@ export function scheduleArrangedStep(opts) {
   if (bassOn && bass && b) {
     const bStyle = arr.bassStyle;
     const kitBass = getStyleKit(bStyle).bass;
-    const midi = bassMidiFor(b.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1);
+    const midi = tunedMidi(bassMidiFor(b.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1), tuningCents);
     let played = false;
     if (useSamples || isSynthBass(bStyle, bassVoice)) {
       let prev = null;
       for (let k = 1; k < arr.steps && !prev; k++) prev = arr.bass[(i - k + arr.steps) % arr.steps];
-      const prevMidi = prev ? bassMidiFor(prev.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1) : undefined;
+      const prevMidi = prev ? tunedMidi(bassMidiFor(prev.semi, bassRootSemis, bassOctave, kitBass.octave ?? -1), tuningCents) : undefined;
       played = sampledBassNote(ctx, bass, hitTime, midi, stepSec * b.gate, b.vel, bStyle, bassVoice, prevMidi, stepSec);
     }
-    if (!played) triggerBass(ctx, bass, hitTime, 440 * Math.pow(2, (midi - 69) / 12), stepSec * b.gate, b.vel, bStyle);
+    if (!played) triggerBass(ctx, bass, hitTime, midiToHz(midi), stepSec * b.gate, b.vel, bStyle);
   }
 
   if (lickHits && lickHits.length && chops) {
     for (const h of lickHits) {
+      const midi = tunedMidi(h.midi, tuningCents);
       if (isSynthKeys(h.instrument)) {
-        playKeysSynth(ctx, chops, h.instrument, h.midi, hitTime, { vel: h.vel, gain: 0.26, dur: h.durSec });
+        playKeysSynth(ctx, chops, h.instrument, midi, hitTime, { vel: h.vel, gain: 0.26, dur: h.durSec });
         continue;
       }
       const ok =
         useSamples &&
-        playPitched(ctx, chops, h.instrument, h.midi, hitTime, {
+        playPitched(ctx, chops, h.instrument, midi, hitTime, {
           vel: h.vel,
           gain: 0.3,
           dur: h.durSec,
@@ -2206,7 +2219,7 @@ export function scheduleArrangedStep(opts) {
           delay: 0.18,
           delayTime: stepSec ? stepSec * 3 : undefined,
         });
-      if (!ok) triggerChop(ctx, chops, hitTime, 440 * Math.pow(2, (h.midi - 69) / 12), h.durSec, h.vel, h.instrument);
+      if (!ok) triggerChop(ctx, chops, hitTime, midiToHz(midi), h.durSec, h.vel, h.instrument);
     }
   }
 

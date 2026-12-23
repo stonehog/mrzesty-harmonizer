@@ -135,11 +135,11 @@ test('Voice Key Sync detects major and minor keys, transposed and out-of-tune si
   }
 });
 
-test('band root follows the sung key, using the relative key when the style colour differs', () => {
-  // D major vocal over a minor-family style → B (relative minor); over a major style → D.
-  assert.equal(bandRootForKey({ pc: 2, mode: 'major' }, 'minor').name, 'B');
+test('band root follows the sung tonic, even when the style colour differs', () => {
+  // Phase 1: keep the singer's tonic; scale/voicings adapt instead of flipping to the relative key.
+  assert.equal(bandRootForKey({ pc: 2, mode: 'major' }, 'minor').name, 'D');
   assert.equal(bandRootForKey({ pc: 2, mode: 'major' }, 'major').name, 'D');
-  assert.equal(bandRootForKey({ pc: 9, mode: 'minor' }, 'mixolydian').name, 'C');
+  assert.equal(bandRootForKey({ pc: 9, mode: 'minor' }, 'mixolydian').name, 'A');
   assert.equal(bandRootForKey({ pc: 9, mode: 'minor' }, 'dorian').name, 'A');
   for (let pc = 0; pc < 12; pc++) assert.ok(BASS_ROOTS.some((r) => r.semitones === rootSemisForPc(pc)));
 });
@@ -162,17 +162,18 @@ test('engine: Voice Key Sync sets the band root; manual key turns it off; toggli
   assert.equal(e.keySync, true);
   e.applyVoiceKey();
   assert.equal(e.voiceKey.label, 'D minor');
-  assert.equal(e.bassRootSemis, BASS_ROOTS.find((r) => r.id === 'D').semitones); // trip-hop is minor → D
-  assert.equal(e.keySyncReadout(), 'Key Synced · D minor');
+  assert.equal(e.bassRootSemis, BASS_ROOTS.find((r) => r.id === 'D').semitones); // singer's tonic, not relative
+  assert.equal(e.keySyncReadout(), 'D min');
   e.setBassRoot(BASS_ROOTS.find((r) => r.id === 'G').semitones);
   assert.equal(e.keySync, false);
   assert.match(e.keySyncReadout(), /manual/);
   e.setKeySync(true);
   assert.equal(e.bassRootSemis, BASS_ROOTS.find((r) => r.id === 'D').semitones);
-  // Ska is a major style → relative major (F) for a D-minor line.
+  // Ska is a major style, but a D-minor line keeps the band on D (now in minor).
   e.applyStyle('ska');
-  assert.equal(e.bassRootSemis, BASS_ROOTS.find((r) => r.id === 'F').semitones);
-  assert.match(e.keySyncReadout(), /Key Synced · D minor \(band in F\)/);
+  assert.equal(e.bassRootSemis, BASS_ROOTS.find((r) => r.id === 'D').semitones);
+  assert.equal(e.bandScaleName, 'minor');
+  assert.equal(e.keySyncReadout(), 'D min');
 });
 
 test('engine: keySync, detected vocal key and Chops & Keys voice persist in saved ideas', async () => {
@@ -338,7 +339,7 @@ test('Studio Controls: no duplicate Style / Band feel cards, no Style Lab; Densi
 
 test('Help covers Voice Key Sync, the tighter Beat Sync and Chops & Keys voices', () => {
   const md = helpMarkdown();
-  for (const w of ['Voice Key Sync', 'Key Synced · D', 'Key Synced · A minor', 'pickup', 'Rhodes', 'Organ', 'Funk Gtr', 'Synth', 'Density']) {
+  for (const w of ['Voice Key Sync', 'G maj (+18¢)', 'A min (−22¢)', 'pickup', 'Rhodes', 'Organ', 'Funk Gtr', 'Synth', 'Density']) {
     assert.ok(md.includes(w), w);
   }
   assert.ok(!/Style lab/i.test(md));

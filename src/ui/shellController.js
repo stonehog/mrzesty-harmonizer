@@ -410,6 +410,11 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     if (els.keySyncReadout) els.keySyncReadout.textContent = txt;
     const small = $('#mzs-keysync-readout');
     if (small) small.textContent = txt;
+    const keySub = $('#mz-key-sub');
+    if (keySub) {
+      const beside = engine.keySync ? engine.keySyncShortLabel() : '';
+      keySub.textContent = beside || 'Pick one by hand (turns Voice Key Sync off)';
+    }
   }
 
   function syncAutoAlign() {
