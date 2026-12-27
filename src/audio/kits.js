@@ -51,9 +51,7 @@ import {
   synthIndianDrum,
   synthTumbi,
   synthSitar,
-  synthSitarBass,
   synthHarmonium,
-  synthHarmoniumBass,
   synthTanpura,
   synthGroupClap,
 } from './indianSynths.js';
@@ -1520,16 +1518,8 @@ export function isSynthBass(style, voiceOverride = 'auto') {
 }
 
 export function triggerBass(ctx, dest, time, freq, dur, vel = 1, style = 'triphop') {
-  if (style === 'ragagroove') {
+  if (style === 'ragagroove' || style === 'bhangra' || style === 'qawwali') {
     synthTanpura(ctx, dest, time, freq, dur, vel, 0.11);
-    return;
-  }
-  if (style === 'bhangra') {
-    synthSitarBass(ctx, dest, time, freq, dur, vel, 0.16);
-    return;
-  }
-  if (style === 'qawwali') {
-    synthHarmoniumBass(ctx, dest, time, freq, dur, vel, 0.13);
     return;
   }
   const v = Math.max(0.2, Math.min(1.35, vel));
@@ -1880,8 +1870,6 @@ export function resolveBassVoice(style, voiceOverride = 'auto') {
   if (v === 'synth') return { instrument: 'synth', slide: false };
   if (v === 'upright' || v === 'electric') return { instrument: v, slide: false };
   if (v === 'tanpura') return { instrument: 'tanpura', slide: false };
-  if (v === 'sitarBass') return { instrument: 'sitarBass', slide: false };
-  if (v === 'harmoniumBass') return { instrument: 'harmoniumBass', slide: false };
   return { instrument: 'upright', slide: false };
 }
 
