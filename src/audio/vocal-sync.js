@@ -18,8 +18,9 @@
 export const SYNC_MODES = ['off', 'voice', 'lock'];
 export const MIN_SYNC_BPM = 70;
 export const MAX_SYNC_BPM = 145;
-export const MIN_STRETCH = 0.7;
-export const MAX_STRETCH = 1.4;
+/** Stretch limits sit just outside the octave-fold window [1/√2, √2] ≈ [0.707, 1.414]. */
+export const MIN_STRETCH = 0.68;
+export const MAX_STRETCH = 1.45;
 export const CLICK_OFFSET_LIMIT = 0.12;
 const PREROLL_MS = 15;
 export const NUDGE_LIMIT_MS = 100;
@@ -328,7 +329,7 @@ function fitBpmToBars(phraseSec, guess, minBpm, maxBpm) {
 
 /**
  * Pick the loop bar count for a stretched phrase, preferring a ratio near 1 (0.85–1.18)
- * and never outside 0.70–1.40. ratio = loop length / phrase length.
+ * and never outside 0.68–1.45. ratio = loop length / phrase length.
  */
 export function chooseBars(phraseSec, bpm, opts = {}) {
   const bar = barSeconds(bpm);

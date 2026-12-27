@@ -6,6 +6,12 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.12 — iPhone 4-bar sync, brighter Beat Guide, count flash
+
+- Mic capture is frame-accurate against the audio clock: empty iOS quanta and `currentFrame` gaps are zero-filled so a take cannot rush against the band over 4 bars.
+- Looping vocal (and harmony) sources pin `loopEnd` to the musical loop length. Stretch limits now cover the full octave-fold window. Tempo / bar changes re-sync every recorded lane, not only the lead take.
+- Beat Guide blocks are brighter. During count-in and recording the screen flashes on each count (strongest on beat 1; 6/8 beat 4 is a secondary accent). Flash is on by default and can be turned off per device.
+
 ## v0.5.11 — Simple / Musician, Mix strip, style resync, bolder Beat Guide
 
 - **Simple / Musician** (saved on this device). Small phones open in Simple: Record, Play, Export, one tap-to-cycle Style button, and the Mix sliders. Musician shows the full style grid, key / BPM / time signature, and Studio Controls.

@@ -148,13 +148,119 @@ export function encodeWav(samples, sampleRate) {
   return buffer;
 }
 
+/** Web Audio render quantum (samples). iOS can deliver empty / missing quanta. */
+export const RENDER_QUANTUM = 128;
+/** Cap a single gap fill so a suspended context cannot allocate unbounded silence. */
+export const CAPTURE_GAP_FILL_MAX = 48000 * 5;
+
+/**
+ * Capture clock: sample index in the take always equals `currentFrame - firstFrame`.
+ * Empty quanta and `currentFrame` jumps are zero-filled so the timeline never compresses.
+ */
+export function createCaptureClock() {
+  return { firstFrame: -1, nextFrame: -1 };
+}
+
+/**
+ * Plan one render quantum against the audio-thread frame counter.
+ * @param {{ firstFrame: number, nextFrame: number }} clock
+ * @param {number} currentFrame
+ * @param {number} channelLength  0 when the mic buffer is missing / empty
+ * @returns {{ zerosBefore: number, skip: number, take: number, firstFrame: number }}
+ */
+export function planCaptureQuantum(clock, currentFrame, channelLength) {
+  const frame = Number(currentFrame) || 0;
+  const len = channelLength > 0 ? channelLength | 0 : RENDER_QUANTUM;
+  if (clock.firstFrame < 0) {
+    clock.firstFrame = frame;
+    clock.nextFrame = frame;
+  }
+  if (frame < clock.nextFrame) {
+    const skip = clock.nextFrame - frame;
+    if (skip >= len) return { zerosBefore: 0, skip, take: 0, firstFrame: clock.firstFrame };
+    return { zerosBefore: 0, skip, take: len - skip, firstFrame: clock.firstFrame };
+  }
+  let zerosBefore = 0;
+  if (frame > clock.nextFrame) {
+    zerosBefore = Math.min(frame - clock.nextFrame, CAPTURE_GAP_FILL_MAX);
+  }
+  clock.nextFrame = frame + len;
+  return { zerosBefore, skip: 0, take: len, firstFrame: clock.firstFrame };
+}
+
+/**
+ * Materialize one planned quantum: leading zeros for a frame gap, then the mic
+ * samples (or zeros when the input channel is missing).
+ * @param {{ zerosBefore: number, skip: number, take: number }} plan
+ * @param {ArrayLike<number> | null | undefined} channel
+ * @returns {Float32Array}
+ */
+export function samplesForQuantum(plan, channel) {
+  const zeros = Math.max(0, plan.zerosBefore | 0);
+  const take = Math.max(0, plan.take | 0);
+  const out = new Float32Array(zeros + take);
+  if (take > 0 && channel && channel.length) {
+    const srcOff = Math.max(0, plan.skip | 0);
+    const n = Math.min(take, Math.max(0, channel.length - srcOff));
+    for (let i = 0; i < n; i++) out[zeros + i] = channel[srcOff + i];
+  }
+  return out;
+}
+
+/**
+ * Drive a list of `{ frame, channel }` quanta through the capture clock.
+ * Used by unit tests; the AudioWorklet runs the same planner.
+ * @param {Array<{ frame: number, channel?: ArrayLike<number> | null }>} quanta
+ */
+export function runCaptureTimeline(quanta) {
+  const clock = createCaptureClock();
+  const parts = [];
+  let total = 0;
+  for (const q of quanta || []) {
+    const ch = q && q.channel;
+    const plan = planCaptureQuantum(clock, q ? q.frame : 0, ch && ch.length ? ch.length : 0);
+    const part = samplesForQuantum(plan, ch);
+    if (part.length) {
+      parts.push(part);
+      total += part.length;
+    }
+  }
+  const samples = new Float32Array(total);
+  let o = 0;
+  for (const p of parts) {
+    samples.set(p, o);
+    o += p.length;
+  }
+  return { samples, firstFrame: clock.firstFrame, nextFrame: clock.nextFrame };
+}
+
+/**
+ * ScriptProcessor fallback: samples missing between two `playbackTime` stamps
+ * (main-thread stall dropped a buffer). 0 when the callbacks are contiguous.
+ */
+export function scriptProcessorGapSamples(prevEndTime, playbackTime, sampleRate) {
+  const sr = Number(sampleRate) || 0;
+  if (!(sr > 0) || !Number.isFinite(prevEndTime) || !Number.isFinite(playbackTime)) return 0;
+  const gap = Math.round((playbackTime - prevEndTime) * sr);
+  return gap > 1 ? Math.min(gap, CAPTURE_GAP_FILL_MAX) : 0;
+}
+
 /**
  * AudioWorklet capture processor (inlined as a Blob URL so it works in Vite dev, the
  * production build, and the plain `python3 -m http.server` no-build path).
  * Batches 128-frame render quanta into 1024-sample chunks (v0.5.8: smaller, so a stop loses at most ~23 ms and the engine drains it) so the main thread gets ~43
  * small messages per second instead of running a ScriptProcessor callback on its own thread.
+ *
+ * Frame-accurate: every process() call advances the take by the quantum length, even when
+ * `inputs[0][0]` is missing. A jump in `currentFrame` is zero-filled so sample index always
+ * equals `currentFrame - firstFrame`.
  */
-const CAPTURE_WORKLET_SRC = `
+export const CAPTURE_WORKLET_SRC = `
+const RENDER_QUANTUM = ${RENDER_QUANTUM};
+const CAPTURE_GAP_FILL_MAX = ${CAPTURE_GAP_FILL_MAX};
+${createCaptureClock.toString()}
+${planCaptureQuantum.toString()}
+${samplesForQuantum.toString()}
 class MrZestyCapture extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -162,33 +268,40 @@ class MrZestyCapture extends AudioWorkletProcessor {
     this.buf = new Float32Array(this.size);
     this.n = 0;
     this.on = true;
-    this.first = -1;
+    this.clock = createCaptureClock();
+    this.chunkFrame = -1;
+    this.written = 0;
     this.port.onmessage = (e) => {
       if (e.data === 'stop') {
-        if (this.n > 0) this.port.postMessage({ chunk: this.buf.slice(0, this.n), frame: this.first });
+        if (this.n > 0) this.port.postMessage({ chunk: this.buf.slice(0, this.n), frame: this.chunkFrame });
         this.port.postMessage({ done: true });
         this.on = false;
       }
     };
   }
+  _append(samples) {
+    let i = 0;
+    while (i < samples.length) {
+      if (this.n === 0) this.chunkFrame = this.clock.firstFrame + this.written;
+      const take = Math.min(samples.length - i, this.size - this.n);
+      this.buf.set(samples.subarray(i, i + take), this.n);
+      this.n += take;
+      this.written += take;
+      i += take;
+      if (this.n === this.size) {
+        this.port.postMessage({ chunk: this.buf, frame: this.chunkFrame }, [this.buf.buffer]);
+        this.buf = new Float32Array(this.size);
+        this.n = 0;
+        this.chunkFrame = -1;
+      }
+    }
+  }
   process(inputs) {
     if (!this.on) return false;
     const ch = inputs[0] && inputs[0][0];
-    if (ch) {
-      if (this.first < 0) this.first = currentFrame;
-      let i = 0;
-      while (i < ch.length) {
-        const take = Math.min(ch.length - i, this.size - this.n);
-        this.buf.set(ch.subarray(i, i + take), this.n);
-        this.n += take;
-        i += take;
-        if (this.n === this.size) {
-          this.port.postMessage({ chunk: this.buf, frame: this.first }, [this.buf.buffer]);
-          this.buf = new Float32Array(this.size);
-          this.n = 0;
-        }
-      }
-    }
+    const plan = planCaptureQuantum(this.clock, currentFrame, ch && ch.length ? ch.length : 0);
+    const block = samplesForQuantum(plan, ch);
+    if (block.length) this._append(block);
     return true;
   }
 }
@@ -245,6 +358,10 @@ export class MicCapture {
     this._onFull = null;
     /** Context frame (sample index) of the first captured sample, when known. */
     this.startFrame = -1;
+    /** Next expected context frame (worklet chunk tags / ScriptProcessor playbackTime). */
+    this._nextChunkFrame = -1;
+    /** ScriptProcessor: audio time at the end of the last captured buffer. */
+    this._spNextTime = null;
     /** @type {((input: Float32Array) => Float32Array) | null} */
     this.process = null;
   }
@@ -273,6 +390,8 @@ export class MicCapture {
     this._maxSamples = Math.floor(this.ctx.sampleRate * maxSeconds);
     this._onFull = onFull;
     this.startFrame = -1;
+    this._nextChunkFrame = -1;
+    this._spNextTime = null;
 
     // Keep the tap in the graph so it is pulled, but output silence so we never
     // monitor the mic to speakers (feedback).
@@ -291,7 +410,14 @@ export class MicCapture {
           const d = e.data;
           if (!d || !d.chunk || !this.recording) return;
           if (this.startFrame < 0 && typeof d.frame === 'number') this.startFrame = d.frame;
+          // Defence in depth: if a worklet chunk arrives late / a frame tag jumps, pad zeros
+          // so the main-thread timeline still matches currentFrame.
+          if (typeof d.frame === 'number' && this._nextChunkFrame >= 0 && d.frame > this._nextChunkFrame) {
+            const gap = Math.min(d.frame - this._nextChunkFrame, CAPTURE_GAP_FILL_MAX);
+            if (gap > 0) this._push(new Float32Array(gap), false);
+          }
           this._push(d.chunk, false); // transferred buffer: already ours, no copy needed
+          if (typeof d.frame === 'number') this._nextChunkFrame = d.frame + d.chunk.length;
         };
         this._processor = node;
         this.mode = 'worklet';
@@ -305,8 +431,17 @@ export class MicCapture {
       const sp = this.ctx.createScriptProcessor(bufferSize, 1, 1);
       sp.onaudioprocess = (e) => {
         if (!this.recording) return;
+        const input = e.inputBuffer.getChannelData(0);
+        const sr = this.ctx.sampleRate;
+        const t = Number(e.playbackTime);
+        if (this.startFrame < 0 && Number.isFinite(t)) this.startFrame = Math.round(t * sr);
+        if (this._spNextTime != null) {
+          const gap = scriptProcessorGapSamples(this._spNextTime, t, sr);
+          if (gap > 0) this._push(new Float32Array(gap), false);
+        }
         // Copy — ScriptProcessor reuses the underlying buffer.
-        this._push(e.inputBuffer.getChannelData(0), true);
+        this._push(input, true);
+        if (Number.isFinite(t)) this._spNextTime = t + input.length / sr;
       };
       this._processor = sp;
       this.mode = 'scriptprocessor';

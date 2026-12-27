@@ -146,20 +146,43 @@ export class VocalTrack {
 }
 
 /**
+ * Pin a looping source to the musical loop length so a 1-sample buffer mismatch
+ * cannot compound across wraps. `loopEnd` is clamped to the buffer duration.
+ * @param {AudioBufferSourceNode} src
+ * @param {boolean} loop
+ * @param {number} [loopSeconds]
+ * @param {number} [bufferDuration]
+ */
+export function pinLoopRegion(src, loop, loopSeconds, bufferDuration) {
+  if (!src) return;
+  src.loop = !!loop;
+  if (!loop) return;
+  src.loopStart = 0;
+  const dur = Number(bufferDuration);
+  const want = Number(loopSeconds);
+  if (Number.isFinite(want) && want > 0) {
+    src.loopEnd = Number.isFinite(dur) && dur > 0 ? Math.min(want, dur) : want;
+  } else if (Number.isFinite(dur) && dur > 0) {
+    src.loopEnd = dur;
+  }
+}
+
+/**
  * Start a buffer on the mix, optionally looping.
  * @param {AudioContext} ctx
  * @param {VocalTrack} track
  * @param {GainNode} dest
  * @param {number} when
  * @param {boolean} loop
+ * @param {number} [loopSeconds] musical loop length; pins `loopEnd` when looping
  * @returns {AudioBufferSourceNode | null}
  */
-export function startTrackSource(ctx, track, dest, when, loop) {
+export function startTrackSource(ctx, track, dest, when, loop, loopSeconds) {
   if (!track.buffer || track.mute) return null;
   dest.gain.setTargetAtTime(track.volume, ctx.currentTime, 0.01);
   const src = ctx.createBufferSource();
   src.buffer = track.buffer;
-  src.loop = loop;
+  pinLoopRegion(src, loop, loopSeconds, track.buffer.duration);
   src.connect(dest);
   src.start(when);
   return src;

@@ -64,6 +64,7 @@ const DONATE_LINK = `<a class="mz-donate" href="${VENMO_URL}" target="_blank" re
 export function buildShellHtml(engine, currentFinish, scaleTypeId) {
   return `
   <div class="mz" id="mz" data-stage="capture" data-ux-mode="musician">
+    <div class="mz-count-flash" id="mz-count-flash" aria-hidden="true"></div>
     <header class="mz-head" role="banner">
       <div class="mz-head-brand">
         <div class="mz-word" aria-label="MrZesty">Mr<b>Zesty</b></div>
@@ -110,6 +111,9 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of clicks counted down to 1 (4-3-2-1 in 4/4) before the take starts; the last click is accented">
           <span class="mz-dot"></span>Count-in
         </button>${tip('countin')}
+        <button type="button" id="mz-flash" class="mz-chip" aria-pressed="true" title="Flash the screen on every beat while you count in and record. Turn it off in a dark room.">
+          <span class="mz-dot"></span>Flash
+        </button>${tip('beatFlash')}
         <div class="mz-bpm mz-musician-only" title="Tempo of the loop">
           <span class="mz-cap">BPM ${tip('bpm')}</span><strong id="mz-bpm">90</strong>
           <button type="button" id="mz-tap" class="mz-chip mz-chip-small">Tap</button>${tip('tap')}
@@ -333,7 +337,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.11</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.12</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
