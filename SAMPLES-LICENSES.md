@@ -60,6 +60,22 @@ Every audio file in `src/assets/samples/` is a trimmed, mono, 44.1 kHz/16-bit, p
 | `eguit_B3.wav` | FreePats “FSBS Electric Guitar Clean #1” — `samples/bridge/small/B3_s5_01.flac` | CC0 1.0 |
 | `eguit_E4.wav` | FreePats “FSBS Electric Guitar Clean #1” — `samples/bridge/small/E4_s6_01.flac` | CC0 1.0 |
 | `eguit_G4.wav` | FreePats “FSBS Electric Guitar Clean #1” — `samples/bridge/small/G4_s6_01.flac` | CC0 1.0 |
+| `tabla_bayan.wav` | Sonic Pi sample library `:tabla_ghe1` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130406/ | CC0 1.0 (Sonic Pi etc/samples/README.md: all samples placed in the public domain via CC0) |
+| `tabla_dayan.wav` | Sonic Pi sample library `:tabla_tun1` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130416/ | CC0 1.0 (Sonic Pi etc/samples/README.md) |
+| `tabla_na.wav` | Sonic Pi sample library `:tabla_na` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130421/ | CC0 1.0 (Sonic Pi etc/samples/README.md) |
+| `tabla_tas.wav` | Sonic Pi sample library `:tabla_tas1` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130427/ | CC0 1.0 (Sonic Pi etc/samples/README.md) |
+| `tabla_te.wav` | Sonic Pi sample library `:tabla_te1` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130429/ | CC0 1.0 (Sonic Pi etc/samples/README.md) |
+| `tabla_dhec.wav` | Sonic Pi sample library `:tabla_dhec` (https://github.com/sonic-pi-net/sonic-pi/tree/main/etc/samples); original: https://freesound.org/people/dio_333/sounds/130407/ | CC0 1.0 (Sonic Pi etc/samples/README.md) |
+| `dhol_dagga.wav` | Freesound “Dhol outside.wav” by makbulchowdhury — https://freesound.org/people/makbulchowdhury/sounds/172446/ (low dagga hit excerpted from the public HQ preview) | CC0 1.0 |
+| `dhol_tilli.wav` | Freesound “Dhol outside.wav” by makbulchowdhury — https://freesound.org/people/makbulchowdhury/sounds/172446/ (high tilli slap excerpted and high-passed from the public HQ preview) | CC0 1.0 |
+| `dholak_bass.wav` | Freesound “DHOLAK (BASS SKIN)” by curesforbrokenhearts — https://freesound.org/people/curesforbrokenhearts/sounds/536872/ (from the public HQ preview) | CC0 1.0 |
+| `dholak_treble.wav` | Freesound “DHOLAK (TREBLE SKIN)” by curesforbrokenhearts — https://freesound.org/people/curesforbrokenhearts/sounds/536871/ (from the public HQ preview) | CC0 1.0 |
+| `chimta.wav` | Versilian Community Sample Library (VCSL) — `Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav` (https://github.com/sgossner/VCSL); used as chimta-style metallic shimmer | CC0 1.0 (VCSL LICENSE) |
+| `tumbi_C5.wav` | thgrund/samples-tumbi — `04_c4_long_sharp.wav` (https://github.com/thgrund/samples-tumbi). Measured fundamental ≈ C5 (522 Hz); filename in the source pack says C4 | CC0 1.0 (repo LICENSE) |
+| `sitar_E3.wav` | Discord SFZ GM Bank `105-Sitar/Str10.flac` by Dr. Narayan Bhagawan Raikar (https://github.com/sfzinstruments/Discord-SFZ-GM-Bank). SFZ: “License: CC0” | CC0 1.0 |
+| `sitar_C4.wav` | Discord SFZ GM Bank `105-Sitar/Str15.flac` by Dr. Narayan Bhagawan Raikar (https://github.com/sfzinstruments/Discord-SFZ-GM-Bank). SFZ: “License: CC0” | CC0 1.0 |
+| `tanpura_E2.wav` | Freesound “Tanpura in E” by iluppai — https://freesound.org/people/iluppai/sounds/148850/ (drone excerpt from the public HQ preview). Measured Sa ≈ 80.8 Hz / MIDI 39.67 | CC0 1.0 |
+| `harmonium_C4.wav` | Freesound “Harmonium-C3” by cabled_mess, cut from donyaquick’s CC0 harmonium recording — https://freesound.org/people/cabled_mess/sounds/523878/ (original: https://freesound.org/people/donyaquick/sounds/330410/). Measured fundamental ≈ C4 (262.4 Hz) | CC0 1.0 |
 
 ## Library license references
 
@@ -68,5 +84,8 @@ Every audio file in `src/assets/samples/` is a trimmed, mono, 44.1 kHz/16-bit, p
 - VSCO-2-CE: https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE — CC0 1.0 Universal.
 - FreePats Finger Bass YR: https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html — “Published under the terms of Creative Commons CC0 public domain dedication.”
 - FreePats FSBS Electric Guitar Clean #1: https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html — “Published under the terms of the Creative Commons CC0 1.0 public domain dedication.” (repo: https://github.com/freepats/electric-guitar-FSBS-clean)
+- Tumbi samples: https://github.com/thgrund/samples-tumbi — CC0 1.0 Universal.
+- Discord SFZ GM Bank sitar: https://github.com/sfzinstruments/Discord-SFZ-GM-Bank — instrument SFZ header “License: CC0, Dr. Narayan Bhagawan Raikar”.
+- Freesound CC0 pages used for v0.5.14 list Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/). HQ WAV download requires a Freesound login, so the public HQ preview was converted; the underlying recording remains the CC0 original cited above.
 
 Edits made for MrZesty: leading silence removed, trimmed to a short one-shot length, short fade-out, converted to mono 44.1 kHz 16-bit WAV, normalized to −1 dBFS peak. Pitched zones (bass, piano, vibes) were measured for their root note. Electric guitar roots follow the FreePats SFZ `pitch_keycenter` values.

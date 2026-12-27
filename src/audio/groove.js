@@ -17,6 +17,7 @@
 import { getDrumPattern, getBassPattern, chopPatternFor, STEPS_PER_BAR } from './kits.js';
 import { NEW_STYLE_SCALES, NEW_LICK_INSTRUMENTS } from './beats-v056.js';
 import { V057_STYLE_SCALES, V057_LICK_INSTRUMENTS } from './beats-v057.js';
+import { V0514_STYLE_SCALES, V0514_LICK_INSTRUMENTS } from './beats-v0514.js';
 
 export const BAND_FEELS = [
   { id: 'half', label: 'Half', title: 'Half-time: snare on beat 3, roomy and heavy' },
@@ -45,6 +46,7 @@ export const STYLE_SCALES = {
   ska: 'major',
   ...NEW_STYLE_SCALES,
   ...V057_STYLE_SCALES,
+  ...V0514_STYLE_SCALES,
 };
 
 /** Scale-degree chord roots for bar 1 / bar 2 of each 2-bar groove (seed 0 = signature line). */
@@ -667,6 +669,8 @@ const DEFAULT_VOICE_LICKS = { triphop: 'rhodes' };
 
 export function lickInstrument(style) {
   if (DEFAULT_VOICE_LICKS[style]) return DEFAULT_VOICE_LICKS[style];
-  if (NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style]) return NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style];
+  if (NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style] || V0514_LICK_INSTRUMENTS[style]) {
+    return NEW_LICK_INSTRUMENTS[style] || V057_LICK_INSTRUMENTS[style] || V0514_LICK_INSTRUMENTS[style];
+  }
   return ['ska', 'altrock', 'ween', 'byrne'].includes(style) ? 'eguitar' : 'vibes';
 }

@@ -33,15 +33,18 @@ function styleButton(sp) {
             </button>`;
 }
 
-/** v0.5.6: originals first, then the new beats, then "My Beat" from the Beat Pad. */
+/** v0.5.6: originals first, then the new beats, then Indian styles, then "My Beat". */
 function styleGrid() {
-  const originals = STYLE_PROFILES.filter((s) => s.group !== 'beats');
+  const originals = STYLE_PROFILES.filter((s) => s.group !== 'beats' && s.group !== 'indian');
   const beats = STYLE_PROFILES.filter((s) => s.group === 'beats');
+  const indian = STYLE_PROFILES.filter((s) => s.group === 'indian');
   return `
           <p class="mz-style-group">MrZesty originals</p>
           ${originals.map(styleButton).join('')}
           <p class="mz-style-group">New beats ${tip('newBeats')}</p>
           ${beats.map(styleButton).join('')}
+          <p class="mz-style-group">Indian styles ${tip('indianStyles')}</p>
+          ${indian.map(styleButton).join('')}
           <p class="mz-style-group">Your own ${tip('myBeat')}</p>
             <button type="button" class="mz-style mz-style-mine" role="radio" aria-checked="false" id="mz-mybeat" title="Your Beat Pad pattern">
               <span class="mz-style-name">My Beat</span>
@@ -337,7 +340,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.13</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.14</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
