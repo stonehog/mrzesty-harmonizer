@@ -361,7 +361,7 @@ test('first 4-bar take in Simple mode is grid-locked with count-in on or off', (
     assert.ok(t.syncInfo?.gridLocked, 'first take is grid-locked (count-in ' + countIn + ')');
     assert.equal(t.syncInfo.ratio, 1);
     assert.equal(t.samples.length, loop);
-    assert.equal(e.syncMode, countIn > 0 ? 'lock' : e.drumsOn || e.metronome ? 'lock' : e.syncMode);
+    assert.equal(e.syncMode, 'voice');
   }
 });
 

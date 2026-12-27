@@ -62,6 +62,21 @@ export function nextStyleId(currentId, ids = styleCycleIds()) {
   return ids[(i + 1) % ids.length];
 }
 
+/** True when drums, bass or chops are already sounding as the band. */
+export function bandIsActive(engine) {
+  return !!(engine?.drumsOn || engine?.bassOn || engine?.chopsOn);
+}
+
+/**
+ * Simple-screen Style tap target. Before the band is on, the first tap starts
+ * Trip-Hop instead of skipping ahead to Noir Rap. Later taps advance normally.
+ */
+export function styleCycleTarget(engine, ids = styleCycleIds()) {
+  if (!bandIsActive(engine)) return ids[0] || 'triphop';
+  const current = engine?.usingBeatPad?.() ? '' : engine?.styleId || engine?.drumPatternId;
+  return nextStyleId(current, ids);
+}
+
 export function currentStyleLabel(engine) {
   if (engine?.usingBeatPad?.()) return 'My Beat';
   const id = engine?.styleId || engine?.drumPatternId || 'triphop';

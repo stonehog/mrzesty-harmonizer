@@ -32,7 +32,7 @@ test('Stage 1, Stage 2, Beat Pad and export each carry their own tips', () => {
   for (const id of [
     'record', 'countin', 'bpm', 'tap', 'demo', 'openStudio',
     'play', 'newTake', 'style', 'newBeats', 'myBeat', 'harmonizer', 'voicing', 'doubler', 'beatSync', 'syncModes', 'keySync', 'key',
-    'bassOctave', 'feel', 'groove', 'autoLick', 'export', 'studio',
+    'bassOctave', 'feel', 'density', 'groove', 'autoLick', 'export', 'studio',
     'beatPad', 'padGrid', 'padKit', 'padBpm', 'padSwing', 'padLive', 'padRecord', 'padPresets', 'padUse', 'padBand', 'padSave', 'padClear',
     'exportLength', 'credit', 'uxMode', 'styleCycle', 'bandMix',
   ]) {

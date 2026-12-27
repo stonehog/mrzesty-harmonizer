@@ -221,7 +221,7 @@ ${beatPadHtml()}
             <button type="button" id="mz-sync" class="mz-switch" role="switch" aria-checked="false" aria-label="Beat Sync"><span></span></button>
           </div>
           <div class="mz-voicing mz-sync-modes hidden" id="mz-sync-modes" role="radiogroup" aria-label="Beat Sync mode">
-            <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="voice" title="The band changes tempo to match how you sang">Match Voice</button>
+            <button type="button" class="mz-seg active" role="radio" aria-checked="true" data-mz-sync="voice" title="The band changes tempo to match how you sang">Match Voice</button>
             <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-sync="lock" title="Keep the band's tempo and gently fit your take to it">Lock to Beat</button>
             <span class="mz-voicing-tip">${tip('syncModes')}</span>
           </div>
@@ -273,6 +273,10 @@ ${beatPadHtml()}
           <div class="mz-row mz-row-feel">
             <div class="mz-row-text"><strong>Feel ${tip('feel')}</strong><span>Half or double time</span></div>
             ${bandFeelSegs()}
+          </div>
+          <div class="mz-row mz-row-density">
+            <div class="mz-row-text"><strong>Density ${tip('density')}</strong><span>Sparse, Normal or Dense</span></div>
+            ${densitySegs()}
           </div>
           <div class="mz-row mz-row-groove">
             <div class="mz-row-text"><strong>Groove ${tip('groove')}</strong><span class="mz-groove-label">Groove #1</span></div>
@@ -340,7 +344,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.15</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.16</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 
@@ -420,4 +424,18 @@ export function bandFeelSegs() {
   return `<div class="mz-segs" role="radiogroup" aria-label="Band feel">${BAND_FEELS.map(
     (f) => `<button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-feel="${f.id}" title="${escapeHtml(f.title)}">${f.label}</button>`
   ).join('')}</div>`;
+}
+
+/** Sparse · Normal · Dense, synced with engine.variation and Studio #variation-pills. */
+export function densitySegs() {
+  return `<div class="mz-segs" role="radiogroup" aria-label="Density">${[
+    { id: 'sparse', label: 'Sparse' },
+    { id: 'core', label: 'Normal' },
+    { id: 'busy', label: 'Dense' },
+  ]
+    .map(
+      (d) =>
+        `<button type="button" class="mz-seg" role="radio" aria-checked="${d.id === 'core' ? 'true' : 'false'}" data-mz-density="${d.id}">${d.label}</button>`
+    )
+    .join('')}</div>`;
 }

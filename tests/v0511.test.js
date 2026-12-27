@@ -86,7 +86,7 @@ test('shell markup: mode toggle, Simple cycler, Mix strip, Musician-only deeper 
   assert.match(css, /max-width:\s*640px/);
   const ctl = readFileSync(new URL('../src/ui/shellController.js', import.meta.url), 'utf8');
   assert.match(ctl, /switchStyle/);
-  assert.match(ctl, /nextStyleId/);
+  assert.match(ctl, /styleCycleTarget/);
   assert.match(ctl, /setVocalMix/);
 });
 
