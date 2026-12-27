@@ -335,7 +335,7 @@ test('production bundle worklet source has no .toString() interpolation and runs
   assert.equal(joined[RENDER_QUANTUM * 4], 0.4000000059604645);
 });
 
-test('package version is 0.5.15', () => {
+test('package version is 0.5.16', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.15');
+  assert.equal(pkg.version, '0.5.16');
 });

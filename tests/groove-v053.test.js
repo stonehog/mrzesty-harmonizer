@@ -383,6 +383,6 @@ test('Stage 2 shows Feel (Half · Normal · Double), New Groove and Auto Lick', 
 test('Help explains Feel, Sparse / Normal / Dense, New Groove and Auto Lick', () => {
   const md = helpMarkdown();
   for (const w of ['Half', 'Double', 'Sparse', 'Dense', 'New Groove', 'Auto Lick', 'bar 4']) assert.ok(md.includes(w), w);
-  assert.ok(HELP_STEPS.some((s) => /Feel, New Groove and Auto Lick/.test(s.title)));
+  assert.ok(HELP_STEPS.some((s) => /Feel, Density, New Groove and Auto Lick/.test(s.title)));
   assert.equal(readFileSync(new URL('../HOW-TO-USE.md', import.meta.url), 'utf8'), md);
 });

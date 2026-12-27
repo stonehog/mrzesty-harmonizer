@@ -17,7 +17,7 @@ export const V0514_STYLE_PROFILES = [
     defaultRootSemis: -2,
     harmonyPreset: 'double-triad',
     timbreDesc:
-      'Lively swung Punjabi chaal: two-head dhol dagga boom + tilli slap, clap / chimta shimmer, punchy root-fifth bass and a bright tumbi pluck with space for the vocal',
+      'Lively swung Punjabi chaal: two-head dhol dagga boom + tilli slap, clap / chimta shimmer, woody low-sitar root-fifth bass and a bright tumbi pluck with space for the vocal',
   },
   {
     id: 'ragagroove',
@@ -45,7 +45,7 @@ export const V0514_STYLE_PROFILES = [
     defaultRootSemis: -4,
     harmonyPreset: 'double-triad',
     timbreDesc:
-      'Driving dholak two-head groove, layered group handclaps, grounded root-fifth bass and warm harmonium chords carved so the lead vocal stays forward',
+      'Driving dholak two-head groove, layered group handclaps, warm low harmonium bass reed and mid harmonium chords carved so the lead vocal stays forward',
   },
 ];
 
@@ -251,7 +251,7 @@ export const V0514_STYLE_KITS = {
     perc1: { s: 'clap', g: 0.42, rev: 0.18 },
     perc2: { s: 'chimta', g: 0.3, hp: 2800 },
     clap: { s: ['clap', 'clap_solo'], g: 0.5, rev: 0.22 },
-    bass: { voice: 'electric', lp: 1400, octave: -1, gain: 1.05, rev: 0.06 },
+    bass: { voice: 'sitarBass', lp: 1200, octave: -1, gain: 1.08, rev: 0.06 },
   },
   ragagroove: {
     kick: { s: 'tabla_bayan', g: 0.95, lp: 1800 },
@@ -273,7 +273,7 @@ export const V0514_STYLE_KITS = {
     perc1: { s: 'clap', g: 0.4, rev: 0.2 },
     perc2: { s: 'clap_solo', g: 0.36, rev: 0.18 },
     clap: { s: ['clap', 'clap_solo'], g: 0.55, rev: 0.28 },
-    bass: { voice: 'electric', lp: 900, octave: -1, gain: 1.08, rev: 0.08, sustain: 1.15 },
+    bass: { voice: 'harmoniumBass', lp: 800, octave: -1, gain: 1.02, rev: 0.08, sustain: 1.15 },
   },
 };
 

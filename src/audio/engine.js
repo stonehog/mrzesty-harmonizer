@@ -315,7 +315,7 @@ export class SketchpadEngine {
     this.beatSync = true;
     /** 'voice' = Match Voice (groove follows singer), 'lock' = Lock to Beat (stretch singer). */
     this.syncMode = 'voice';
-    /** User picked a mode explicitly; otherwise each new lead take picks a sensible default. */
+    /** User picked a mode explicitly. Default stays Match Voice; grid-lock still applies until then. */
     this._syncModeChosen = false;
     /** Timing nudge applied after alignment, -100..+100 ms. */
     this.syncNudgeMs = 0;
@@ -2474,8 +2474,9 @@ export class SketchpadEngine {
       if (syncThis) {
         this.syncTrackIndex = this.armedIndex;
         this.syncNudgeMs = 0;
-        // Sang to a click or groove → keep that tempo; sang freely → groove follows you.
-        if (!this._syncModeChosen) this.syncMode = usedClick ? 'lock' : 'voice';
+        // Keep Match Voice as the default Beat Sync mode. Grid-lock still places a click take
+        // from the count-in until the singer explicitly chooses Match Voice or Lock to Beat.
+        if (!this._syncModeChosen) this.syncMode = 'voice';
         const wasPlaying = this.playing;
         this.playing = false; // restart handled below
         synced = this._resync({ keepTempo: this.syncMode === 'lock' });

@@ -6,6 +6,13 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.16 — acoustic Indian bass, Simple Density
+
+- Bhangra bass is a CC0 low sitar pluck (`sitar_C2`, MIDI 36.13) low-passed at 1200 Hz; Qawwali bass is a CC0 low-octave harmonium reed (`harmonium_C2`, MIDI 36.01) low-passed at 800 Hz. Both replace the Western electric bass, follow Voice Key Sync `tuningCents`, and keep synth fallbacks for live playback and WAV export.
+- **Density** (Sparse / Normal / Dense) sits on **The band** card beside Feel and New Groove in Simple and Musician mode, stays in sync with Studio Controls, and switches live mid-loop.
+- Simple Style: the first tap starts **Trip-Hop** when the band is still off; later taps advance as before.
+- Beat Sync starts with **Match Voice** checked and stays on Match Voice after a default take unless you pick Lock to Beat or Off. 4-bar grid-lock capture is unchanged.
+
 ## v0.5.15 — New Groove and Feel in Simple mode
 
 - Simple mode now shows **New Groove** and **Feel** (Half / Normal / Double) on **The band** card, right under the Mix sliders, on phones and desktop. Key, Bass octave and Auto Lick stay Musician-only.

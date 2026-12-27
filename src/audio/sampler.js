@@ -90,9 +90,18 @@ export const INSTRUMENTS = {
       ['sitar_C4', 60.13],
     ],
   },
+  // v0.5.16 acoustic Indian bass — roots measured from the bundled WAVs (autocorr + harmonic FFT).
+  sitarBass: {
+    label: 'Sitar bass (low C string)',
+    zones: [['sitar_C2', 36.13]],
+  },
   harmonium: {
     label: 'Harmonium',
     zones: [['harmonium_C4', 60.05]],
+  },
+  harmoniumBass: {
+    label: 'Harmonium bass reed',
+    zones: [['harmonium_C2', 36.01]],
   },
   tanpura: {
     label: 'Tanpura drone',

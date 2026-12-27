@@ -33,8 +33,8 @@ import {
   resolveUxMode,
   readSavedUxMode,
   saveUxMode,
-  nextStyleId,
   currentStyleLabel,
+  styleCycleTarget,
 } from './uxMode.js';
 
 /** v0.5.6: inline tip next to each Studio card title. */
@@ -132,7 +132,7 @@ function syncCard() {
     <div class="mzs-card-head"><h3>Vocal timing &amp; sync ${tip('vocalSync')}</h3><span>Lines your take up with beat 1 and the groove tempo</span></div>
     <div class="mzs-sync-modes" role="radiogroup" aria-label="Sync mode">
       <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="off">Off</button>
-      <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="voice">Match Voice</button>
+      <button type="button" class="mz-seg active" role="radio" aria-checked="true" data-mzs-sync="voice">Match Voice</button>
       <button type="button" class="mz-seg" role="radio" aria-checked="false" data-mzs-sync="lock">Lock to Beat</button>
     </div>
     <p class="mzs-sync-readout" id="mzs-sync-readout" aria-live="polite">Record a take to sync it</p>
@@ -434,6 +434,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncKeySync();
     root.querySelectorAll('[data-mz-oct]').forEach((b) => setRadio(b, Number(b.dataset.mzOct) === (engine.bassOctave || 0)));
     root.querySelectorAll('[data-mz-feel]').forEach((b) => setRadio(b, b.dataset.mzFeel === engine.bandFeel));
+    root.querySelectorAll('[data-mz-density]').forEach((b) => setRadio(b, b.dataset.mzDensity === (engine.variation || 'core')));
     root.querySelectorAll('.mz-groove-label').forEach((el) => {
       el.textContent = engine.grooveLabel();
     });
@@ -472,8 +473,12 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     els.sync.disabled = !has;
     els.syncReadout.textContent = has ? (on ? sum.label : 'Off · raw take') : 'Lines your take up with the beat';
     els.syncModes.classList.toggle('hidden', !on);
-    root.querySelectorAll('[data-mz-sync]').forEach((b) => setRadio(b, on && b.dataset.mzSync === engine.syncMode));
-    const mode = on ? engine.syncMode : 'off';
+    const voiceDefault = engine.beatSync && engine.syncMode === 'voice';
+    root.querySelectorAll('[data-mz-sync]').forEach((b) => {
+      const checked = engine.beatSync && b.dataset.mzSync === engine.syncMode;
+      setRadio(b, checked || (voiceDefault && b.dataset.mzSync === 'voice' && !has));
+    });
+    const mode = !engine.beatSync ? 'off' : engine.syncMode || 'voice';
     root.querySelectorAll('[data-mzs-sync]').forEach((b) => setRadio(b, b.dataset.mzsSync === mode));
     const ro = $('#mzs-sync-readout');
     if (ro) ro.textContent = has ? (on ? sum.label + ' · ' + sum.detail : sum.detail) : 'Record a take to sync it';
@@ -634,8 +639,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
   });
 
   $('#mz-style-cycle')?.addEventListener('click', () => {
-    const current = engine.usingBeatPad() ? '' : engine.styleId || engine.drumPatternId;
-    applyUserStyle(nextStyleId(current));
+    applyUserStyle(styleCycleTarget(engine));
   });
 
   const mixMap = {
@@ -770,6 +774,12 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     const feel = e.target.closest('[data-mz-feel]');
     if (feel) {
       engine.setBandFeel(feel.dataset.mzFeel);
+      syncExperiment();
+      return;
+    }
+    const density = e.target.closest('[data-mz-density]');
+    if (density) {
+      engine.setVariation(density.dataset.mzDensity);
       syncExperiment();
       return;
     }

@@ -45,12 +45,12 @@ export const HELP_STEPS = [
   {
     group: 'Step 2 · Experiment',
     title: '6b. Mix the band and your voice',
-    body: 'On The band card, four sliders set Vocals, Drums, Bass and Chops. Vocals start louder than the band. Move them while the loop plays; Studio Controls faders stay in sync. Simple mode keeps these sliders, plus New Groove and Feel, and hides Key, Bass octave and Auto Lick until you switch to Musician.',
+    body: 'On The band card, four sliders set Vocals, Drums, Bass and Chops. Vocals start louder than the band. Move them while the loop plays; Studio Controls faders stay in sync. Simple mode keeps these sliders, plus New Groove, Feel and Density, and hides Key, Bass octave and Auto Lick until you switch to Musician.',
   },
   {
     group: 'Step 2 · Experiment',
-    title: '7. Feel, New Groove and Auto Lick',
-    body: 'These change the band, never your voice. Feel and New Groove sit on The band card in both Simple and Musician. Feel works like Music Memos: Half makes the band half-time (the snare moves to beat 3, the bass and chords slow down and leave lots of room, great for moody or slow lines), Normal is the style as written, and Double makes it double-time (twice the drum and bass motion, great for upbeat lines). Your singing stays exactly the same speed and in the same place. Every new take also gets its own bassline and chord part, shown as Groove #1 to #8; tap New Groove while the loop plays to hear the next one, and keep the one you like. Auto Lick (off until you turn it on) listens for the quiet gaps and breaths between your phrases and plays a short, soft answer of two to four notes in your key, only where you are not singing. If there are no gaps yet, it plays a small lick at the end of the loop instead.',
+    title: '7. Feel, Density, New Groove and Auto Lick',
+    body: 'These change the band, never your voice. Feel, Density and New Groove sit on The band card in both Simple and Musician. Feel works like Music Memos: Half makes the band half-time (the snare moves to beat 3, the bass and chords slow down and leave lots of room, great for moody or slow lines), Normal is the style as written, and Double makes it double-time (twice the drum and bass motion, great for upbeat lines). Density is Sparse, Normal or Dense: Sparse strips the band back so your voice has lots of air, Normal is the style’s usual groove, and Dense is busy with fills. Tap Sparse, Normal or Dense while the loop plays and the band changes on the next step, without jumping back to beat 1. The same choice stays in sync with Density in Studio Controls. Your singing stays exactly the same speed and in the same place. Every new take also gets its own bassline and chord part, shown as Groove #1 to #8; tap New Groove while the loop plays to hear the next one, and keep the one you like. Auto Lick (off until you turn it on) listens for the quiet gaps and breaths between your phrases and plays a short, soft answer of two to four notes in your key, only where you are not singing. If there are no gaps yet, it plays a small lick at the end of the loop instead.',
   },
   {
     group: 'Step 2 · Experiment',

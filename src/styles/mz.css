@@ -1034,11 +1034,13 @@ body.mz-sheet-open {
 }
 
 .mz-row-feel .mz-segs,
+.mz-row-density .mz-segs,
 .mzs-line .mz-segs {
   flex-wrap: nowrap;
 }
 
-.mz-row-feel .mz-seg {
+.mz-row-feel .mz-seg,
+.mz-row-density .mz-seg {
   min-width: 0;
   padding: 6px 11px;
 }
@@ -2227,6 +2229,25 @@ html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
   .mz-mix {
     grid-template-columns: repeat(2, 1fr);
   }
+  .mz-row-feel,
+  .mz-row-density,
+  .mz-row-groove {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .mz-row-feel .mz-segs,
+  .mz-row-density .mz-segs {
+    width: 100%;
+  }
+  .mz-row-feel .mz-seg,
+  .mz-row-density .mz-seg {
+    flex: 1;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 0.82rem;
+  }
 }
 
 /* ---- v0.5.15 Simple: New Groove + Feel sit under the Mix strip ---------- */
@@ -2235,15 +2256,18 @@ html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
   margin-top: 4px;
 }
 .mz-row-feel,
+.mz-row-density,
 .mz-row-groove {
   gap: 10px;
   min-width: 0;
 }
 .mz-row-feel .mz-row-text,
+.mz-row-density .mz-row-text,
 .mz-row-groove .mz-row-text {
   flex: 1 1 auto;
 }
-.mz-row-feel .mz-segs {
+.mz-row-feel .mz-segs,
+.mz-row-density .mz-segs {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -2254,10 +2278,12 @@ html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
 
 @media (max-width: 420px) {
   .mz-row-feel .mz-row-text span,
+  .mz-row-density .mz-row-text span,
   .mz-row-groove .mz-row-text span {
     font-size: 0.74rem;
   }
-  .mz-row-feel .mz-seg {
+  .mz-row-feel .mz-seg,
+  .mz-row-density .mz-seg {
     min-width: 0;
     min-height: 40px;
     padding: 6px 8px;
@@ -2272,15 +2298,18 @@ html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
 
 /* 390px iPhone: keep Half / Normal / Double on one line, never clipped. */
 @media (max-width: 390px) {
-  .mz-row-feel {
+  .mz-row-feel,
+  .mz-row-density {
     flex-wrap: wrap;
     align-items: flex-start;
   }
-  .mz-row-feel .mz-segs {
+  .mz-row-feel .mz-segs,
+  .mz-row-density .mz-segs {
     flex: 1 1 100%;
     width: 100%;
   }
-  .mz-row-feel .mz-seg {
+  .mz-row-feel .mz-seg,
+  .mz-row-density .mz-seg {
     flex: 1 1 0;
   }
 }
