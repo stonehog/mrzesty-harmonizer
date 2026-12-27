@@ -78,6 +78,30 @@ export const INSTRUMENTS = {
       ['eguit_G4', 67],
     ],
   },
+  // v0.5.14 Indian voices — roots measured from the bundled WAVs (autocorr + FFT).
+  tumbi: {
+    label: 'Tumbi',
+    zones: [['tumbi_C5', 72.04]],
+  },
+  sitar: {
+    label: 'Sitar',
+    zones: [
+      ['sitar_E3', 52.19],
+      ['sitar_C4', 60.13],
+    ],
+  },
+  harmonium: {
+    label: 'Harmonium',
+    zones: [['harmonium_C4', 60.05]],
+  },
+  tanpura: {
+    label: 'Tanpura drone',
+    zones: [['tanpura_E2', 39.93]],
+  },
+  tablaDayan: {
+    label: 'Tabla dayan',
+    zones: [['tabla_dayan', 63.17]],
+  },
 };
 
 export function sampleNames() {

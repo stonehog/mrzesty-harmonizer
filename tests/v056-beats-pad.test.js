@@ -79,7 +79,7 @@ test('every kit lane (incl. new beats and pad kits) points at a bundled sample',
       if (kit[lane].chord) continue;
       for (const s of [].concat(kit[lane].s)) assert.ok(SAMPLE_URLS[s], `${id}.${lane}: ${s}`);
     }
-    assert.ok(['upright', 'electric', 'synth', 'sub808'].includes(resolveBassVoice(id).instrument), id);
+    assert.ok(['upright', 'electric', 'synth', 'sub808', 'tanpura'].includes(resolveBassVoice(id).instrument), id);
   }
 });
 

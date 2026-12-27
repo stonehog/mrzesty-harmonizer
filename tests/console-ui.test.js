@@ -39,11 +39,12 @@ import {
   parsePatternLabel,
 } from '../src/ui/consoleTemplate.js';
 
-test('8 core styles + 12 new beats (v0.5.6–0.5.7) (Ska added, Cumbia & Shroom Lounge still gone) are defined', () => {
+test('8 core styles + 12 new beats + 3 Indian styles (Ska added, Cumbia & Shroom Lounge still gone) are defined', () => {
   const expectedIds = [
     'triphop', 'noirrap', 'techno', 'altrock', 'acidjazz', 'ween', 'byrne', 'ska',
     'trap', 'drill', 'phonk', 'boombap', 'lofi', 'reggaeton', 'afrobeats', 'house', 'jerseyclub', 'gfunk',
     'downtempo', 'emoindie',
+    'bhangra', 'ragagroove', 'qawwali',
   ];
 
   assert.deepEqual(

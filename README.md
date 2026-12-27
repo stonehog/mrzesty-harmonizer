@@ -6,6 +6,12 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.14 — Bhangra, Raga Groove, Qawwali
+
+- Three Indian styles join the catalog: **Bhangra** (102 BPM swung dhol chaal, tumbi), **Raga Groove** (88 BPM tabla + tanpura drone + sitar) and **Qawwali** (108 BPM dholak, group claps, harmonium).
+- Drum, bass and chop voices use bundled CC0 one-shots (Sonic Pi tabla, Freesound dhol / dholak / tanpura / harmonium, Discord SFZ sitar, CC0 tumbi, VCSL finger cymbals). Synth fallbacks keep live playback and WAV export working if samples fail to load.
+- Pitched samples are root-calibrated; Voice Key Sync `tuningCents` applies to tumbi, sitar, harmonium, tanpura and the tabla dayan.
+
 ## v0.5.13 — production recording hotfix
 
 - The capture AudioWorklet source is self-contained, so a production minify cannot rename helper functions out from under `MrZestyCapture`. Built-site recording posts audio chunks again and a 4-bar take can auto-stop.

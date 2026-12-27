@@ -39,6 +39,22 @@ import {
   V057_CHOP_PATTERNS,
   V057_STYLE_KITS,
 } from './beats-v057.js';
+import {
+  V0514_STYLE_PROFILES,
+  V0514_DRUM_PATTERNS,
+  V0514_BASS_PATTERNS,
+  V0514_CHOP_PATTERNS,
+  V0514_STYLE_KITS,
+} from './beats-v0514.js';
+import {
+  isIndianStyle,
+  synthIndianDrum,
+  synthTumbi,
+  synthSitar,
+  synthHarmonium,
+  synthTanpura,
+  synthGroupClap,
+} from './indianSynths.js';
 import { playScratch } from './scratch.js';
 import { PAD_ID, padToDrumPattern, emptyPad, normalizePad } from './beatPad.js';
 import { metronomeClick } from './meter.js';
@@ -424,6 +440,7 @@ export const STYLE_PROFILES = [
   // jersey club, g-funk) — see beats-v056.js.
   ...NEW_STYLE_PROFILES,
   ...V057_STYLE_PROFILES,
+  ...V0514_STYLE_PROFILES,
 ];
 
 /**
@@ -653,6 +670,7 @@ export const DRUM_PATTERNS = [
   },
   ...NEW_DRUM_PATTERNS,
   ...V057_DRUM_PATTERNS,
+  ...V0514_DRUM_PATTERNS,
 ];
 
 /**
@@ -816,6 +834,7 @@ export const BASS_PATTERNS = [
   },
   ...NEW_BASS_PATTERNS,
   ...V057_BASS_PATTERNS,
+  ...V0514_BASS_PATTERNS,
 ];
 
 // Legacy pattern ID aliases so existing saved ideas or tests map cleanly
@@ -1047,6 +1066,7 @@ export const CHOP_PATTERNS = [
   },
   ...NEW_CHOP_PATTERNS,
   ...V057_CHOP_PATTERNS,
+  ...V0514_CHOP_PATTERNS,
 ];
 
 export function getChopPattern(id) {
@@ -1082,6 +1102,10 @@ function noiseBuffer(ctx, seconds = 0.25) {
  * - 'byrne' / 'acidjazz': tight dry funk kick
  */
 export function triggerKick(ctx, dest, time, vel = 1, style = 'triphop') {
+  if (isIndianStyle(style)) {
+    synthIndianDrum(ctx, dest, time, 'kick', vel, style);
+    return;
+  }
   const v = Math.max(0.1, Math.min(1.25, vel));
   const osc = ctx.createOscillator();
   osc.type = 'sine';
@@ -1161,6 +1185,10 @@ export function triggerKick(ctx, dest, time, vel = 1, style = 'triphop') {
  * - 'byrne': bone-dry, tight studio post-punk funk snare
  */
 export function triggerSnare(ctx, dest, time, vel = 1, style = 'triphop') {
+  if (isIndianStyle(style)) {
+    synthIndianDrum(ctx, dest, time, vel < 0.5 ? 'ghost' : 'snare', vel, style);
+    return;
+  }
   const v = Math.max(0.1, Math.min(1.25, vel));
   const isGhost = v < 0.5;
 
@@ -1270,6 +1298,10 @@ export function triggerSnare(ctx, dest, time, vel = 1, style = 'triphop') {
  * Closed hat / shaker synthesis.
  */
 export function triggerHat(ctx, dest, time, vel = 1, style = 'triphop') {
+  if (isIndianStyle(style)) {
+    synthIndianDrum(ctx, dest, time, 'hat', vel, style);
+    return;
+  }
   const v = Math.max(0.1, Math.min(1.2, vel));
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer(ctx, 0.1);
@@ -1294,6 +1326,10 @@ export function triggerHat(ctx, dest, time, vel = 1, style = 'triphop') {
  * In Cumbia mode, produces the authentic notched high-frequency güiro/maraca "chucu-chucu" scrape!
  */
 export function triggerOpenHat(ctx, dest, time, vel = 0.85, style = 'triphop') {
+  if (isIndianStyle(style)) {
+    synthIndianDrum(ctx, dest, time, 'open', vel, style);
+    return;
+  }
   const v = Math.max(0.1, Math.min(1.2, vel));
   const dur = style === 'cumbia' ? 0.14 : style === 'techno' ? 0.2 : 0.25;
   const src = ctx.createBufferSource();
@@ -1333,6 +1369,10 @@ export function triggerOpenHat(ctx, dest, time, vel = 0.85, style = 'triphop') {
  * Melodic instruments (vibes, piano, guitar skank, agogo, cowbell) do not belong here.
  */
 export function triggerPerc(ctx, dest, time, type = 1, style = 'triphop') {
+  if (isIndianStyle(style)) {
+    synthIndianDrum(ctx, dest, time, style === 'qawwali' ? 'clap' : 'perc', type === 2 ? 0.9 : 0.75, style);
+    return;
+  }
   const v = type === 2 ? 0.16 : 0.14;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer(ctx, 0.12);
@@ -1368,6 +1408,10 @@ export function triggerPerc(ctx, dest, time, type = 1, style = 'triphop') {
  * Synth fallback for the chop / keys lane (short guitar-like pluck, piano thud, or vibe ping).
  */
 export function triggerChop(ctx, dest, time, freq, dur = 0.12, vel = 0.9, kind = 'eguitar') {
+  if (kind === 'tumbi') return synthTumbi(ctx, dest, time, freq, dur, vel, 0.16);
+  if (kind === 'sitar') return synthSitar(ctx, dest, time, freq, dur, vel, 0.14);
+  if (kind === 'harmonium') return synthHarmonium(ctx, dest, time, freq, dur, vel, 0.12);
+  if (kind === 'tanpura') return synthTanpura(ctx, dest, time, freq, dur, vel, 0.11);
   const v = Math.max(0.15, Math.min(1.2, vel));
   const safeFreq = Math.max(80, freq);
   const safeDur = Math.max(0.05, dur);
@@ -1474,6 +1518,10 @@ export function isSynthBass(style, voiceOverride = 'auto') {
 }
 
 export function triggerBass(ctx, dest, time, freq, dur, vel = 1, style = 'triphop') {
+  if (style === 'ragagroove') {
+    synthTanpura(ctx, dest, time, freq, dur, vel, 0.11);
+    return;
+  }
   const v = Math.max(0.2, Math.min(1.35, vel));
   const safeDur = Math.max(0.05, dur);
   const safeFreq = Math.max(30, freq);
@@ -1687,6 +1735,7 @@ export const STYLE_KITS = {
   },
   ...NEW_STYLE_KITS,
   ...V057_STYLE_KITS,
+  ...V0514_STYLE_KITS,
   // v0.5.6 Beat Pad kits (drum lanes only; bass/keys come from the selected style).
   pad808: {
     kick: { s: 'kick_808', g: 1.15 },
@@ -1761,8 +1810,23 @@ export function getStyleKit(style) {
   return STYLE_KITS[style] || STYLE_KITS.triphop;
 }
 
-function playLane(ctx, dest, lane, time, vel, stepSec) {
+function dayanTuneRate(lane, bassRootSemis = 0, tuningCents = 0) {
+  if (!lane || !lane.tune || typeof lane.rootMidi !== 'number') return lane?.rate ?? 1;
+  const pc = ((bassRootMidi(bassRootSemis) % 12) + 12) % 12;
+  let target = 60 + pc;
+  while (target < 58) target += 12;
+  while (target > 69) target -= 12;
+  const midi = tunedMidi(target, tuningCents);
+  return Math.pow(2, (midi - lane.rootMidi) / 12);
+}
+
+function playLane(ctx, dest, lane, time, vel, stepSec, tune = null) {
   if (!lane) return false;
+  const tunedLane =
+    lane.tune && tune
+      ? { ...lane, rate: dayanTuneRate(lane, tune.bassRootSemis, tune.tuningCents) }
+      : lane;
+  lane = tunedLane;
   if (lane.chord) {
     let ok = false;
     for (const n of lane.notes) {
@@ -1805,6 +1869,7 @@ export function resolveBassVoice(style, voiceOverride = 'auto') {
   if (v === '808' || v === '808slide') return { instrument: 'sub808', slide: v === '808slide', heavy: v === '808slide' };
   if (v === 'synth') return { instrument: 'synth', slide: false };
   if (v === 'upright' || v === 'electric') return { instrument: v, slide: false };
+  if (v === 'tanpura') return { instrument: 'tanpura', slide: false };
   return { instrument: 'upright', slide: false };
 }
 
@@ -1969,15 +2034,16 @@ export function scheduleStepHits(opts) {
     }
 
     const kit = useSamples ? getStyleKit(dStyle) : null;
+    const tune = { bassRootSemis, tuningCents };
 
     if (kVel > 0) {
-      if (!(kit && playLane(ctx, drums, kit.kick, hitTime, kVel, stepSec))) {
+      if (!(kit && playLane(ctx, drums, kit.kick, hitTime, kVel, stepSec, tune))) {
         triggerKick(ctx, drums, hitTime, kVel, dStyle);
       }
     }
     if (sVel > 0) {
       const lane = kit ? (sVel < 0.5 ? kit.ghost : kit.snare) : null;
-      if (!(lane && playLane(ctx, drums, lane, hitTime, sVel < 0.5 ? sVel * 1.6 : sVel, stepSec))) {
+      if (!(lane && playLane(ctx, drums, lane, hitTime, sVel < 0.5 ? sVel * 1.6 : sVel, stepSec, tune))) {
         triggerSnare(ctx, drums, hitTime, sVel, dStyle);
       }
     }
@@ -2137,24 +2203,31 @@ export function scheduleArrangedStep(opts) {
     const d = arr.drums[i];
     const dStyle = arr.drumStyle;
     const kit = useSamples ? getStyleKit(dStyle) : null;
-    if (d.k > 0 && !(kit && playLane(ctx, drums, kit.kick, hitTime, d.k, stepSec))) {
+    const tune = { bassRootSemis, tuningCents };
+    if (d.k > 0 && !(kit && playLane(ctx, drums, kit.kick, hitTime, d.k, stepSec, tune))) {
       triggerKick(ctx, drums, hitTime, d.k, dStyle);
     }
     if (d.s > 0) {
       const lane = kit ? (d.s < 0.5 ? kit.ghost : kit.snare) : null;
-      if (!(lane && playLane(ctx, drums, lane, hitTime, d.s < 0.5 ? d.s * 1.6 : d.s, stepSec))) {
+      if (!(lane && playLane(ctx, drums, lane, hitTime, d.s < 0.5 ? d.s * 1.6 : d.s, stepSec, tune))) {
         triggerSnare(ctx, drums, hitTime, d.s, dStyle);
       }
     }
     if (d.h >= 1.5) {
-      if (!(kit && playLane(ctx, drums, kit.open, hitTime, 0.85, stepSec))) triggerOpenHat(ctx, drums, hitTime, 0.85, dStyle);
+      if (!(kit && playLane(ctx, drums, kit.open, hitTime, 0.85, stepSec, tune))) triggerOpenHat(ctx, drums, hitTime, 0.85, dStyle);
     } else if (d.h > 0) {
-      if (!(kit && playLane(ctx, drums, kit.hat, hitTime, d.h * 0.95, stepSec))) triggerHat(ctx, drums, hitTime, d.h * 0.85, dStyle);
+      if (!(kit && playLane(ctx, drums, kit.hat, hitTime, d.h * 0.95, stepSec, tune))) triggerHat(ctx, drums, hitTime, d.h * 0.85, dStyle);
     }
     if (d.c > 0) {
       // v0.5.6 clap lane (Beat Pad): its own sample, layered with (not replacing) the snare.
       const lane = kit ? kit.clap || kit.snare : null;
-      if (!(lane && playLane(ctx, drums, lane, hitTime, d.c, stepSec))) triggerSnare(ctx, drums, hitTime, d.c * 0.9, 'techno');
+      if (!(lane && playLane(ctx, drums, lane, hitTime, d.c, stepSec, tune))) {
+        if (dStyle === 'qawwali' || dStyle === 'bhangra') synthGroupClap(ctx, drums, hitTime, d.c);
+        else triggerSnare(ctx, drums, hitTime, d.c * 0.9, 'techno');
+      } else if (dStyle === 'qawwali') {
+        // Light micro-spread so the clap reads as a small group, live and in the WAV bounce.
+        playLane(ctx, drums, { s: 'clap_solo', g: 0.28, rev: 0.2 }, hitTime + 0.014, d.c * 0.72, stepSec);
+      }
     }
     if (d.x > 0 && drums) {
       // v0.5.7 synthesized record scratch (variant 1 baby / 2 chirp / 3 drag).
