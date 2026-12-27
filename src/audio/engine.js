@@ -177,6 +177,11 @@ export class SketchpadEngine {
     this.metronome = false;
     /** Groove swing: 0.0 (straight) to 0.65 (deep shuffle). 0.50 = 2:1 triplet swing. */
     this.swing = 0.30;
+    /** Serializes overlapping switchStyle() calls so rapid taps cannot mute or drop playback. */
+    this._styleSwitchLock = null;
+    this._pendingStyleSwitch = null;
+    this._styleSwitchResume = false;
+    this._styleSwitchProfile = null;
 
     this.playing = false;
     this.recording = false;
@@ -1819,30 +1824,90 @@ export class SketchpadEngine {
   /**
    * Apply a style. During playback, fade out, restart on bar 1 beat 1, fade in.
    * While stopped, apply the style and leave playback stopped.
+   * Rapid overlapping calls keep the latest style, remember that playback was
+   * active, and restore mix gain to 1 exactly once.
    */
   async switchStyle(styleId, opts = {}) {
-    const fadeSec = typeof opts.fadeSec === 'number' ? opts.fadeSec : 0.01;
-    const wasPlaying = !!this.playing && !this.recording && !this.countingIn;
-    if (wasPlaying) {
-      await this._rampMix(0, fadeSec);
-      this._haltTransport();
-      this._currentStep = 0;
+    this._pendingStyleSwitch = { styleId, opts };
+    if (this.playing && !this.recording && !this.countingIn) {
+      this._styleSwitchResume = true;
     }
-    const profile = this.applyStyle(styleId, opts);
-    if (wasPlaying) {
-      const node = this._mixFadeNode();
-      if (node) {
-        try {
-          node.gain.value = 0;
-        } catch {
-          /* */
+    if (!this._styleSwitchLock) {
+      this._styleSwitchLock = this._runStyleSwitchQueue();
+    }
+    await this._styleSwitchLock;
+    if (this._pendingStyleSwitch) return this.switchStyle(this._pendingStyleSwitch.styleId, this._pendingStyleSwitch.opts);
+    return this._styleSwitchProfile || getStyleProfile(this.styleId);
+  }
+
+  async _runStyleSwitchQueue() {
+    try {
+      await this._flushStyleSwitch();
+    } finally {
+      this._styleSwitchLock = null;
+    }
+  }
+
+  _restoreMixGain() {
+    const node = this._mixFadeNode();
+    if (!node) return;
+    try {
+      if (this.ctx) node.gain.cancelScheduledValues(this.ctx.currentTime);
+    } catch {
+      /* */
+    }
+    try {
+      node.gain.value = 1;
+    } catch {
+      /* */
+    }
+  }
+
+  async _flushStyleSwitch() {
+    try {
+      while (this._pendingStyleSwitch) {
+        const job = this._pendingStyleSwitch;
+        this._pendingStyleSwitch = null;
+        const fadeSec = typeof job.opts.fadeSec === 'number' ? job.opts.fadeSec : 0.01;
+        const resume =
+          !!this._styleSwitchResume || (!!this.playing && !this.recording && !this.countingIn);
+        if (resume) this._styleSwitchResume = true;
+
+        if (resume && this.playing) {
+          await this._rampMix(0, fadeSec);
+          if (this._pendingStyleSwitch) continue;
+          this._haltTransport();
+          this._currentStep = 0;
+        }
+
+        this._styleSwitchProfile = this.applyStyle(job.styleId, job.opts);
+        if (this._pendingStyleSwitch) continue;
+
+        if (resume) {
+          const node = this._mixFadeNode();
+          if (node) {
+            try {
+              node.gain.value = 0;
+            } catch {
+              /* */
+            }
+          }
+          if (!this.playing) await this.play();
+          if (this._pendingStyleSwitch) continue;
+          await this._rampMix(1, fadeSec);
+          if (this._pendingStyleSwitch) {
+            this._styleSwitchResume = true;
+            continue;
+          }
+          this._restoreMixGain();
+          this.onBeat?.(0, 1, 1);
+          this._styleSwitchResume = false;
         }
       }
-      await this.play();
-      await this._rampMix(1, fadeSec);
-      this.onBeat?.(0, 1, 1);
+    } finally {
+      if (this._styleSwitchResume && this.playing) this._restoreMixGain();
+      if (!this._pendingStyleSwitch) this._styleSwitchResume = false;
     }
-    return profile;
   }
 
   armTrack(index) {

@@ -161,6 +161,73 @@ test('style switch during playback restarts on bar 1 beat 1; stopped stays stopp
   e._haltTransport = realHalt;
 });
 
+test('rapid back-to-back switchStyle calls while playing keep the latest style and restore mix gain once', async () => {
+  const e = new SketchpadEngine();
+  const gain = {
+    value: 1,
+    cancelScheduledValues() {},
+    setValueAtTime(v) {
+      this.value = v;
+    },
+    linearRampToValueAtTime(v) {
+      this.value = v;
+    },
+  };
+  e.mixBus = { gain };
+  e.ctx = { currentTime: 0 };
+  e.playing = true;
+  e._currentStep = 11;
+
+  let halted = 0;
+  let played = 0;
+  let fadeOuts = 0;
+  let fadeIns = 0;
+  e._rampMix = async (to) => {
+    if (to === 0) fadeOuts += 1;
+    if (to === 1) fadeIns += 1;
+    gain.value = to;
+    await new Promise((r) => setTimeout(r, 12));
+  };
+  e._haltTransport = () => {
+    halted += 1;
+    e.playing = false;
+    e._currentStep = 0;
+  };
+  e.play = async () => {
+    played += 1;
+    e.playing = true;
+    e._currentStep = 0;
+  };
+
+  const first = e.switchStyle('techno', { fadeSec: 0.01 });
+  const second = e.switchStyle('ska', { fadeSec: 0.01 });
+  const third = e.switchStyle('house', { fadeSec: 0.01 });
+  const profiles = await Promise.all([first, second, third]);
+
+  assert.equal(e.styleId, 'house');
+  assert.equal(profiles.at(-1).id, 'house');
+  assert.equal(e.playing, true, 'playback must not drop after rapid taps');
+  assert.equal(e._currentStep, 0);
+  assert.equal(gain.value, 1, 'mixBus.gain must be restored to 1');
+  assert.ok(played >= 1, 'playback must restart');
+  assert.ok(halted >= 1, 'transport must halt before the restart');
+  assert.ok(fadeIns >= 1);
+  assert.equal(e._styleSwitchLock, null);
+  assert.equal(e._styleSwitchResume, false);
+
+  // A tap that lands just after halt (playing already false) must still resume.
+  e.playing = true;
+  gain.value = 1;
+  const mid = e.switchStyle('techno', { fadeSec: 0.01 });
+  await new Promise((r) => setTimeout(r, 4));
+  e.playing = false; // simulate the in-flight halt window
+  const late = e.switchStyle('ska', { fadeSec: 0.01 });
+  await Promise.all([mid, late]);
+  assert.equal(e.styleId, 'ska');
+  assert.equal(e.playing, true);
+  assert.equal(gain.value, 1);
+});
+
 test('Beat Guide accents: beat 1 downbeat, 6/8 beat 4 secondary pulse, other meters stay crisp', () => {
   const four = guideLedsHtml('4/4');
   assert.match(four, /mz-guide-led beat down" data-guide-step="0"/);
