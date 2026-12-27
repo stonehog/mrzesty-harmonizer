@@ -254,13 +254,47 @@ export function scriptProcessorGapSamples(prevEndTime, playbackTime, sampleRate)
  * Frame-accurate: every process() call advances the take by the quantum length, even when
  * `inputs[0][0]` is missing. A jump in `currentFrame` is zero-filled so sample index always
  * equals `currentFrame - firstFrame`.
+ *
+ * v0.5.13: helper functions are inlined as plain source. Interpolating `.toString()` of
+ * module functions breaks the production minify (`createCaptureClock` becomes `$r`, etc.)
+ * and the worklet throws ReferenceError, so no chunks are captured.
  */
 export const CAPTURE_WORKLET_SRC = `
 const RENDER_QUANTUM = ${RENDER_QUANTUM};
 const CAPTURE_GAP_FILL_MAX = ${CAPTURE_GAP_FILL_MAX};
-${createCaptureClock.toString()}
-${planCaptureQuantum.toString()}
-${samplesForQuantum.toString()}
+function createCaptureClock() {
+  return { firstFrame: -1, nextFrame: -1 };
+}
+function planCaptureQuantum(clock, currentFrame, channelLength) {
+  const frame = Number(currentFrame) || 0;
+  const len = channelLength > 0 ? channelLength | 0 : RENDER_QUANTUM;
+  if (clock.firstFrame < 0) {
+    clock.firstFrame = frame;
+    clock.nextFrame = frame;
+  }
+  if (frame < clock.nextFrame) {
+    const skip = clock.nextFrame - frame;
+    if (skip >= len) return { zerosBefore: 0, skip, take: 0, firstFrame: clock.firstFrame };
+    return { zerosBefore: 0, skip, take: len - skip, firstFrame: clock.firstFrame };
+  }
+  let zerosBefore = 0;
+  if (frame > clock.nextFrame) {
+    zerosBefore = Math.min(frame - clock.nextFrame, CAPTURE_GAP_FILL_MAX);
+  }
+  clock.nextFrame = frame + len;
+  return { zerosBefore, skip: 0, take: len, firstFrame: clock.firstFrame };
+}
+function samplesForQuantum(plan, channel) {
+  const zeros = Math.max(0, plan.zerosBefore | 0);
+  const take = Math.max(0, plan.take | 0);
+  const out = new Float32Array(zeros + take);
+  if (take > 0 && channel && channel.length) {
+    const srcOff = Math.max(0, plan.skip | 0);
+    const n = Math.min(take, Math.max(0, channel.length - srcOff));
+    for (let i = 0; i < n; i++) out[zeros + i] = channel[srcOff + i];
+  }
+  return out;
+}
 class MrZestyCapture extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -419,6 +453,11 @@ export class MicCapture {
           this._push(d.chunk, false); // transferred buffer: already ours, no copy needed
           if (typeof d.frame === 'number') this._nextChunkFrame = d.frame + d.chunk.length;
         };
+        // v0.5.13: a processor crash (e.g. a broken production worklet) must not leave
+        // recording hung with zero chunks and no auto-stop.
+        node.onprocessorerror = () => {
+          this._fallbackFromWorklet();
+        };
         this._processor = node;
         this.mode = 'worklet';
       } catch {
@@ -427,29 +466,69 @@ export class MicCapture {
     }
 
     if (!this._processor) {
-      const bufferSize = 4096;
-      const sp = this.ctx.createScriptProcessor(bufferSize, 1, 1);
-      sp.onaudioprocess = (e) => {
-        if (!this.recording) return;
-        const input = e.inputBuffer.getChannelData(0);
-        const sr = this.ctx.sampleRate;
-        const t = Number(e.playbackTime);
-        if (this.startFrame < 0 && Number.isFinite(t)) this.startFrame = Math.round(t * sr);
-        if (this._spNextTime != null) {
-          const gap = scriptProcessorGapSamples(this._spNextTime, t, sr);
-          if (gap > 0) this._push(new Float32Array(gap), false);
-        }
-        // Copy — ScriptProcessor reuses the underlying buffer.
-        this._push(input, true);
-        if (Number.isFinite(t)) this._spNextTime = t + input.length / sr;
-      };
-      this._processor = sp;
-      this.mode = 'scriptprocessor';
+      this._startScriptProcessor();
     }
 
+    this._connectCaptureGraph();
+  }
+
+  /** ScriptProcessor fallback used when AudioWorklet is missing or dies mid-take. */
+  _startScriptProcessor() {
+    const bufferSize = 4096;
+    const sp = this.ctx.createScriptProcessor(bufferSize, 1, 1);
+    sp.onaudioprocess = (e) => {
+      if (!this.recording) return;
+      const input = e.inputBuffer.getChannelData(0);
+      const sr = this.ctx.sampleRate;
+      const t = Number(e.playbackTime);
+      if (this.startFrame < 0 && Number.isFinite(t)) this.startFrame = Math.round(t * sr);
+      if (this._spNextTime != null) {
+        const gap = scriptProcessorGapSamples(this._spNextTime, t, sr);
+        if (gap > 0) this._push(new Float32Array(gap), false);
+      }
+      // Copy — ScriptProcessor reuses the underlying buffer.
+      this._push(input, true);
+      if (Number.isFinite(t)) this._spNextTime = t + input.length / sr;
+    };
+    this._processor = sp;
+    this.mode = 'scriptprocessor';
+  }
+
+  _connectCaptureGraph() {
     this.sourceNode.connect(this._processor);
     this._processor.connect(this._silent);
     this._silent.connect(this.ctx.destination);
+  }
+
+  /**
+   * Worklet processor threw (or the node failed after construction). Tear it down
+   * and keep capturing on ScriptProcessor so the take can still finish.
+   */
+  _fallbackFromWorklet() {
+    if (!this.recording || this.mode !== 'worklet') return;
+    const proc = this._processor;
+    try {
+      if (proc) {
+        proc.onprocessorerror = null;
+        if (proc.port) proc.port.onmessage = null;
+        proc.disconnect();
+        this.sourceNode.disconnect(proc);
+      }
+    } catch {
+      /* already disconnected */
+    }
+    this._processor = null;
+    this._spNextTime = null;
+    try {
+      this._startScriptProcessor();
+      this._connectCaptureGraph();
+    } catch {
+      this._processor = null;
+      this.mode = 'none';
+      const cb = this._onFull;
+      this._onFull = null;
+      if (cb) setTimeout(cb, 0);
+    }
   }
 
   /**
@@ -478,6 +557,7 @@ export class MicCapture {
     }
     if (proc && 'onaudioprocess' in proc) proc.onaudioprocess = null;
     if (proc && proc.port) proc.port.onmessage = null;
+    if (proc && 'onprocessorerror' in proc) proc.onprocessorerror = null;
     this._processor = null;
     this._silent = null;
     this._onFull = null;

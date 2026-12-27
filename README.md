@@ -6,6 +6,11 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.13 — production recording hotfix
+
+- The capture AudioWorklet source is self-contained, so a production minify cannot rename helper functions out from under `MrZestyCapture`. Built-site recording posts audio chunks again and a 4-bar take can auto-stop.
+- If the worklet processor errors or fails to start, capture falls back to ScriptProcessor so a take cannot hang with zero audio.
+
 ## v0.5.12 — iPhone 4-bar sync, brighter Beat Guide, count flash
 
 - Mic capture is frame-accurate against the audio clock: empty iOS quanta and `currentFrame` gaps are zero-filled so a take cannot rush against the band over 4 bars.
