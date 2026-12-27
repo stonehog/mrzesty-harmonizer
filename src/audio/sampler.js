@@ -96,7 +96,7 @@ export const INSTRUMENTS = {
   },
   tanpura: {
     label: 'Tanpura drone',
-    zones: [['tanpura_E2', 39.93]],
+    zones: [['tanpura_E2', 39.67]],
   },
   tablaDayan: {
     label: 'Tabla dayan',

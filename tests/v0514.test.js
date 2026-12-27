@@ -131,6 +131,7 @@ test('new CC0 samples exist as 44.1 kHz / 16-bit mono WAV and are licensed', () 
     for (const lane of [kit.kick, kit.snare, kit.hat, kit.bass]) assert.ok(lane);
   }
   assert.ok(INSTRUMENTS.tumbi && INSTRUMENTS.sitar && INSTRUMENTS.harmonium && INSTRUMENTS.tanpura);
+  assert.equal(INSTRUMENTS.tanpura.zones[0][1], 39.67);
   const tuned = zoneRateFor('sitar', 60.13 + 0.18); // +18 cents
   assert.ok(tuned && Math.abs(tuned.rate - Math.pow(2, 0.18 / 12)) < 0.02);
 });

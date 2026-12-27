@@ -74,7 +74,7 @@ Every audio file in `src/assets/samples/` is a trimmed, mono, 44.1 kHz/16-bit, p
 | `tumbi_C5.wav` | thgrund/samples-tumbi — `04_c4_long_sharp.wav` (https://github.com/thgrund/samples-tumbi). Measured fundamental ≈ C5 (522 Hz); filename in the source pack says C4 | CC0 1.0 (repo LICENSE) |
 | `sitar_E3.wav` | Discord SFZ GM Bank `105-Sitar/Str10.flac` by Dr. Narayan Bhagawan Raikar (https://github.com/sfzinstruments/Discord-SFZ-GM-Bank). SFZ: “License: CC0” | CC0 1.0 |
 | `sitar_C4.wav` | Discord SFZ GM Bank `105-Sitar/Str15.flac` by Dr. Narayan Bhagawan Raikar (https://github.com/sfzinstruments/Discord-SFZ-GM-Bank). SFZ: “License: CC0” | CC0 1.0 |
-| `tanpura_E2.wav` | Freesound “Tanpura in E” by iluppai — https://freesound.org/people/iluppai/sounds/148850/ (drone excerpt from the public HQ preview). Measured Sa ≈ E2 (82.1 Hz) | CC0 1.0 |
+| `tanpura_E2.wav` | Freesound “Tanpura in E” by iluppai — https://freesound.org/people/iluppai/sounds/148850/ (drone excerpt from the public HQ preview). Measured Sa ≈ 80.8 Hz / MIDI 39.67 | CC0 1.0 |
 | `harmonium_C4.wav` | Freesound “Harmonium-C3” by cabled_mess, cut from donyaquick’s CC0 harmonium recording — https://freesound.org/people/cabled_mess/sounds/523878/ (original: https://freesound.org/people/donyaquick/sounds/330410/). Measured fundamental ≈ C4 (262.4 Hz) | CC0 1.0 |
 
 ## Library license references
