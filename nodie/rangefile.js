@@ -23,7 +23,8 @@ function niceTicks(lo, hi, target) {
 function buildChartSVG(c, theme, W = 720, Hh = 380) {
   const T = CHART_THEMES[theme] || CHART_THEMES.dark;
   const L = 62, R = 128, Tp = 46, B = 62, pw = W - L - R, ph = Hh - Tp - B;
-  const ys = [...c.shots.map(s => s.v), ...c.points.flatMap(p => [p.min, p.max])];
+  const gmpPts = (c.gmp_modeled || []).filter(p => p && p.v != null);
+  const ys = [...c.shots.map(s => s.v), ...c.points.flatMap(p => [p.min, p.max]), ...gmpPts.map(p => p.v)];
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   for (const w of c.windows) if (w.pick) { y0 = Math.min(y0, w.lo); y1 = Math.max(y1, w.hi); }
   const pad = Math.max(12, (y1 - y0) * 0.08); y0 -= pad; y1 += pad;
@@ -83,21 +84,42 @@ function buildChartSVG(c, theme, W = 720, Hh = 380) {
     if (p.n >= 2) data += `<line x1="${X(p.x)}" x2="${X(p.x)}" y1="${Y(p.min)}" y2="${Y(p.max)}" stroke="${T.accent}" stroke-width="2"/><line x1="${X(p.x) - 5}" x2="${X(p.x) + 5}" y1="${Y(p.min)}" y2="${Y(p.min)}" stroke="${T.accent}" stroke-width="2"/><line x1="${X(p.x) - 5}" x2="${X(p.x) + 5}" y1="${Y(p.max)}" y2="${Y(p.max)}" stroke="${T.accent}" stroke-width="2"/>`;
     data += `<circle cx="${X(p.x)}" cy="${Y(p.avg)}" r="5" fill="${T.accent}" stroke="${T.bg}" stroke-width="1.5"><title>${e(tip)}</title></circle>`;
   }
-  const ly = Hh - 12;
+  // GMP modeled muzzle velocity: fired charges only, visually distinct, display-only.
+  const gmpCol = T.fuel;
+  if (gmpPts.length) {
+    if (c.mode === 'shot') {
+      for (const p of gmpPts) {
+        data += `<line x1="${L}" x2="${L + pw}" y1="${Y(p.v)}" y2="${Y(p.v)}" stroke="${gmpCol}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+        data += `<circle cx="${L + pw - 10}" cy="${Y(p.v)}" r="5" fill="none" stroke="${gmpCol}" stroke-width="1.8"><title>GMP modeled ${numFmt1(p.v)} fps at ${numFmt1(p.charge_gr)} gr (display only)</title></circle>`;
+        data += `<text x="${L + pw - 18}" y="${Y(p.v) - 8}" text-anchor="end" font-size="11" fill="${gmpCol}">GMP modeled ${numFmt1(p.v)} fps</text>`;
+      }
+    } else {
+      if (gmpPts.length > 1) data += `<polyline fill="none" stroke="${gmpCol}" stroke-width="1.7" stroke-dasharray="6 4" points="${gmpPts.map(p => `${X(p.x != null ? p.x : p.charge_gr)},${Y(p.v)}`).join(' ')}"/>`;
+      for (const p of gmpPts) {
+        const x = p.x != null ? p.x : p.charge_gr;
+        data += `<circle cx="${X(x)}" cy="${Y(p.v)}" r="5.5" fill="none" stroke="${gmpCol}" stroke-width="1.8"><title>GMP modeled ${numFmt1(p.v)} fps at ${numFmt1(p.charge_gr)} gr (display only)</title></circle>`;
+      }
+    }
+  }
+  const hasGmp = gmpPts.length > 0;
+  const Hh2 = hasGmp ? Hh + 16 : Hh;
+  const ly = Hh2 - (hasGmp ? 26 : 12);
+  const ly2 = Hh2 - 10;
   const hasWin = (c.windows || []).length > 0;  // basic cartridges have no node windows
   const shotMode = c.mode === 'shot';
   const avgLegend = (c.avg_line && c.avg_line.sd_fps != null) ? 'Average · ES, then SD' : 'Average · ES';
+  const gmpLegend = hasGmp ? `<g font-size="11" fill="${T.muted}"><circle cx="${L + 4}" cy="${ly2 - 4}" r="4.5" fill="none" stroke="${gmpCol}" stroke-width="1.8"/><line x1="${L + 14}" x2="${L + 36}" y1="${ly2 - 4}" y2="${ly2 - 4}" stroke="${gmpCol}" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${L + 42}" y="${ly2}">GMP modeled (display only, fired charges)</text></g>` : '';
   const legend = shotMode ? `<g font-size="11" fill="${T.muted}">
     <circle cx="${L + 4}" cy="${ly - 4}" r="2.6" fill="${T.muted}"/><line x1="${L + 12}" x2="${L + 28}" y1="${ly - 4}" y2="${ly - 4}" stroke="${T.accent}" stroke-opacity=".7" stroke-width="1.4"/><text x="${L + 32}" y="${ly}">Each shot (firing order)</text>
     <line x1="${L + 178}" x2="${L + 202}" y1="${ly - 4}" y2="${ly - 4}" stroke="${T.accent}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L + 208}" y="${ly}">${avgLegend}</text>
-    ${hasWin ? `<rect x="${L + 360}" y="${ly - 9}" width="14" height="10" fill="${T.good}" fill-opacity=".35"/><rect x="${L + 376}" y="${ly - 9}" width="14" height="10" fill="${T.warn}" fill-opacity=".35"/><rect x="${L + 392}" y="${ly - 9}" width="14" height="10" fill="${T.bad}" fill-opacity=".35"/><text x="${L + 412}" y="${ly}">Node windows (ok / near limit / over)</text>` : ''}</g>`
+    ${hasWin ? `<rect x="${L + 360}" y="${ly - 9}" width="14" height="10" fill="${T.good}" fill-opacity=".35"/><rect x="${L + 376}" y="${ly - 9}" width="14" height="10" fill="${T.warn}" fill-opacity=".35"/><rect x="${L + 392}" y="${ly - 9}" width="14" height="10" fill="${T.bad}" fill-opacity=".35"/><text x="${L + 412}" y="${ly}">Node windows (ok / near limit / over)</text>` : ''}</g>${gmpLegend}`
   : `<g font-size="11" fill="${T.muted}">
     <circle cx="${L + 4}" cy="${ly - 4}" r="4.5" fill="${T.accent}"/><text x="${L + 14}" y="${ly}">Average</text>
     <line x1="${L + 78}" x2="${L + 78}" y1="${ly - 10}" y2="${ly + 1}" stroke="${T.accent}" stroke-width="2"/><text x="${L + 86}" y="${ly}">ES (slowest to fastest)</text>
     <circle cx="${L + 232}" cy="${ly - 4}" r="2.6" fill="${T.muted}"/><text x="${L + 240}" y="${ly}">Each shot</text>
-    ${hasWin ? `<rect x="${L + 306}" y="${ly - 9}" width="14" height="10" fill="${T.good}" fill-opacity=".35"/><rect x="${L + 322}" y="${ly - 9}" width="14" height="10" fill="${T.warn}" fill-opacity=".35"/><rect x="${L + 338}" y="${ly - 9}" width="14" height="10" fill="${T.bad}" fill-opacity=".35"/><text x="${L + 358}" y="${ly}">Node windows (ok / near limit / over)</text>` : ''}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" role="img" aria-label="${e(c.title)} velocity graph">
-  <rect width="${W}" height="${Hh}" fill="${T.bg}"/>
+    ${hasWin ? `<rect x="${L + 306}" y="${ly - 9}" width="14" height="10" fill="${T.good}" fill-opacity=".35"/><rect x="${L + 322}" y="${ly - 9}" width="14" height="10" fill="${T.warn}" fill-opacity=".35"/><rect x="${L + 338}" y="${ly - 9}" width="14" height="10" fill="${T.bad}" fill-opacity=".35"/><text x="${L + 358}" y="${ly}">Node windows (ok / near limit / over)</text>` : ''}</g>${gmpLegend}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Hh2}" width="${W}" height="${Hh2}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" role="img" aria-label="${e(c.title)} velocity graph">
+  <rect width="${W}" height="${Hh2}" fill="${T.bg}"/>
   <text x="${L}" y="20" font-size="15" font-weight="700" fill="${T.text}">${e(c.title)}</text>
   ${hasWin ? `<text x="${L}" y="36" font-size="11" fill="${T.muted}">Node windows placed for ${e(c.temp_basis)}</text>` : ''}
   <defs><clipPath id="clip${theme}"><rect x="${L}" y="${Tp}" width="${pw}" height="${ph}"/></clipPath></defs>

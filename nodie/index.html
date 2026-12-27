@@ -211,7 +211,7 @@
         </div>
         <div>
           <label for="bullet_weight_gr">Bullet weight (grains)</label>
-          <input type="number" id="bullet_weight_gr" name="bullet_weight_gr" step="0.5" min="20" max="400" required />
+          <input type="number" id="bullet_weight_gr" name="bullet_weight_gr" step="0.1" min="20" max="400" required />
         </div>
       </div>
       <div class="chips" id="bulletPills"></div>
@@ -353,6 +353,11 @@
       <h3 style="margin:22px 0 6px">Velocity by charge</h3>
       <p class="note" id="statsNote"></p>
       <div class="scroll" id="statsTable"></div>
+      <div id="gmpCompareWrap" style="display:none">
+        <h3 style="margin:22px 0 6px">GMP modeled vs measured <span class="badge gmp">GMP modeled</span></h3>
+        <p class="note" id="gmpCompareNote">Display only. GMP modeled muzzle velocity, barrel time and lead time never change Nodie’s sweet-spot picks or over-limit flags. Unfired GMP ladder rows are not shown.</p>
+        <div class="scroll" id="gmpCompareTable"></div>
+      </div>
     </div>
 
     <div class="card" id="ballCard">
@@ -442,12 +447,68 @@ function cartTag(c) {
   if (c.cal) return '<span class="tag cal">Calibrated</span>';
   return c.status === 'full' ? '<span class="tag full">Full</span>' : `<span class="tag basic">Basic${CARTRIDGE_DB[c.key].standard === 'CIP' ? ' · CIP' : ''}</span>`;
 }
+function stripCartSuffix(s) {
+  return String(s || '').replace(/[\s,;:\-–—]*(?:saami|c\.?\s*i\.?\s*p\.?)\s*$/i, '').replace(/^[\s.\-]+|[\s.\-]+$/g, '');
+}
+function cartLookupCandidates(name) {
+  let raw = String(name || '').trim();
+  if (raw.startsWith(CUSTOM_PREFIX)) raw = raw.slice(CUSTOM_PREFIX.length).trim();
+  const out = [];
+  const add = (text) => {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return;
+    const variants = [s, stripCartSuffix(s)];
+    for (const v0 of variants) {
+      for (const v of [v0, v0.replace(/(\d)\s+mm\b/ig, '$1mm'), v0.replace(/(\d),(\d)/g, '$1.$2')]) {
+        const t = String(v || '').replace(/\s+/g, ' ').replace(/^[\s.\-]+|[\s.\-]+$/g, '');
+        if (t && !out.includes(t)) out.push(t);
+      }
+    }
+  };
+  add(raw);
+  add(raw.replace(/\([^)]*\)/g, ' '));
+  for (const m of raw.matchAll(/\(([^)]*)\)/g)) {
+    add(m[1]);
+    for (const part of m[1].split(/(?<!\d),(?!\d)|[;/]/)) add(part);
+  }
+  return out;
+}
+function exactCartHits(want) {
+  if (!want) return [];
+  return CART_INDEX.filter(c => c.names.some(x => x.n === want));
+}
+function resolveCartKey(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return null;
+  if (CARTRIDGE_DB[raw]) return raw;
+  const stripped = raw.startsWith(CUSTOM_PREFIX) ? raw.slice(CUSTOM_PREFIX.length) : raw;
+  const whole = exactCartHits(normC(stripped));
+  if (whole.length === 1) return whole[0].key;
+  const primaryHits = [];
+  const primaryText = stripped.replace(/\([^)]*\)/g, ' ');
+  for (const cand of cartLookupCandidates(primaryText)) {
+    const found = exactCartHits(normC(cand));
+    if (found.length > 1) return null;
+    if (found.length === 1 && !primaryHits.includes(found[0].key)) primaryHits.push(found[0].key);
+  }
+  if (primaryHits.length === 1) return primaryHits[0];
+  if (primaryHits.length > 1) return null;
+  const aliasHits = [];
+  for (const cand of cartLookupCandidates(stripped)) {
+    const found = exactCartHits(normC(cand));
+    if (found.length > 1) return null;
+    if (found.length === 1 && !aliasHits.includes(found[0].key)) aliasHits.push(found[0].key);
+  }
+  return aliasHits.length === 1 ? aliasHits[0] : null;
+}
 function searchCarts(q) {
   const n = normC(q), toks = String(q).toLowerCase().split(/\s+/).map(normC).filter(Boolean);
   if (!n) return CART_INDEX.filter(c => c.cal || c.status === 'full').sort((a, b) => (b.cal - a.cal) || a.label.localeCompare(b.label, undefined, { numeric: true }));
   const out = [];
+  const resolved = resolveCartKey(q);
   for (const c of CART_INDEX) {
     let best = 9, hit = null;
+    if (resolved && c.key === resolved) { best = 0; hit = c.label; }
     for (const nm of c.names) {
       const sc = nm.n === n ? 0 : nm.n.startsWith(n) ? 1 : nm.n.includes(n) ? 2 : (toks.length > 1 && toks.every(t => nm.n.includes(t))) ? 3 : 9;
       if (sc < best) { best = sc; hit = nm.raw; }
@@ -471,6 +532,7 @@ function setCartridge(key) {
   key = String(key || '').trim(); if (!key) return;
   let k = CARTRIDGE_DB[key] ? key : null;
   if (!k && !key.startsWith(CUSTOM_PREFIX)) { const n = normC(key); const c = CART_INDEX.find(c => c.names.some(x => x.n === n)); if (c) k = c.key; }
+  if (!k && !key.startsWith(CUSTOM_PREFIX)) k = resolveCartKey(key);
   if (k) { $('cartridge').value = k; $('cartridge_q').value = CARTRIDGE_DB[k].label; }
   else { const lbl = key.startsWith(CUSTOM_PREFIX) ? key.slice(CUSTOM_PREFIX.length) : key; $('cartridge').value = CUSTOM_PREFIX + lbl; $('cartridge_q').value = lbl; }
   closeCartList(); onCartridgeChange();
@@ -592,9 +654,10 @@ function applyPreview(data) {
   if (meta) {
     if (meta.cartridge_name) {
       const cur = $('cartridge').value;
-      if (!USER_EDITED.has('cartridge_q') || !cur) setCartridge(meta.cartridge_name);
-      else if (normC(cur) !== normC(meta.cartridge_name) && confirm(`Replace the cartridge you typed with ${meta.cartridge_name} from the GRT file?`))
-        setCartridge(meta.cartridge_name);
+      const pick = meta.cartridge_resolved || meta.cartridge_name;
+      if (!USER_EDITED.has('cartridge_q') || !cur) setCartridge(pick);
+      else if (normC(cur) !== normC(pick) && confirm(`Replace the cartridge you typed with ${meta.cartridge_name} from the GRT file?`))
+        setCartridge(pick);
     }
     fillFromFile('bullet_weight_gr', meta.bullet_weight_gr);
     fillFromFile('barrel_length_in', meta.barrel_length_in);
@@ -621,7 +684,9 @@ function applyPreview(data) {
   const rows = [];
   const add = (k, v) => { if (v != null && v !== '') rows.push(`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`); };
   if (meta) {
-    add('Cartridge', meta.cartridge_name);
+    add('Cartridge', meta.cartridge_resolved_label && meta.cartridge_in_table
+      ? `${meta.cartridge_resolved_label} (from ${meta.cartridge_name})`
+      : meta.cartridge_name);
     add('Bullet', [meta.bullet_name, meta.bullet_weight_gr != null ? meta.bullet_weight_gr + ' gr' : ''].filter(Boolean).join(' · '));
     add('Barrel', meta.barrel_length_in != null ? meta.barrel_length_in + ' in' : '');
     add('Powder', [meta.powder_name, meta.powder_lot].filter(Boolean).join(' · lot '));
@@ -632,10 +697,10 @@ function applyPreview(data) {
   const meas = data.measurements || [];
   if (meas.length > 1) {
     tabs = '<div class="gmp-tabs"><b>Measurement tabs</b>' + meas.map((m, i) =>
-      `<label><input type="checkbox" class="gmpTab" data-index="${i + 1}" checked /> ${esc(m.title)} · ${m.shot_count} shot${m.shot_count === 1 ? '' : 's'}</label>`
+      `<label><input type="checkbox" class="gmpTab" data-index="${i + 1}" checked /> ${esc(m.display_label || m.title)}</label>`
     ).join('') + '</div>';
   } else if (meas.length === 1) {
-    tabs = `<p class="note" style="margin:8px 0 0">${esc(meas[0].title)} · ${meas[0].shot_count} shots</p>`;
+    tabs = `<p class="note" style="margin:8px 0 0">${esc(meas[0].display_label || meas[0].title)} · ${meas[0].shot_count} shots</p>`;
   }
   let gmpLine = '';
   if (data.gmp_results) gmpLine = `<p class="note" style="margin:8px 0 0">GMP results: ${esc(data.gmp_results.filename)} · ${data.gmp_results.row_count} charge row(s). Unmatched simulated charges are dropped.</p>`;
@@ -944,6 +1009,41 @@ function renderRange(ex) {
   $('statsTable').innerHTML = `<table class="tbl"><thead><tr>${multi ? '<th>Ladder</th>' : ''}<th class="rt">Charge (gr)</th><th class="rt">n</th><th class="rt">Average</th><th class="rt"><span class="tip" title="Extreme spread: fastest minus slowest">ES</span></th>${sdHead}<th class="rt">Min</th><th class="rt">Max</th>${gmpHead}</tr></thead><tbody>` +
     rows.map(r => `<tr class="${r.charge_gr === 'All shots' ? 'sub' : ''}">${multi ? `<td>${esc(r.ladder)}</td>` : ''}<td class="rt">${typeof r.charge_gr === 'number' ? r.charge_gr.toFixed(1) : (r.charge_gr ? esc(r.charge_gr) : 'All shots')}</td><td class="rt">${r.n}</td><td class="rt">${f1(r.avg_fps)}</td><td class="rt">${f1(r.es_fps)}</td>${sdCell(r)}<td class="rt">${f1(r.min_fps)}</td><td class="rt">${f1(r.max_fps)}</td>${gmpCell(r)}</tr>`).join('') +
     '</tbody></table>';
+  renderGmpCompare();
+}
+function signed(v, digits) {
+  if (v == null || Number.isNaN(Number(v))) return '—';
+  const n = Number(v);
+  return (n > 0 ? '+' : '') + n.toFixed(digits);
+}
+function renderGmpCompare() {
+  const wrap = $('gmpCompareWrap'), table = $('gmpCompareTable');
+  if (!wrap || !table) return;
+  const gmp = LAST_RESULT && LAST_RESULT.gmp;
+  const rows = (gmp && gmp.matched) || [];
+  if (!rows.length) { wrap.style.display = 'none'; table.innerHTML = ''; return; }
+  wrap.style.display = '';
+  const f1 = v => v == null ? '<span class="muted">—</span>' : numFmt1(v);
+  const ms = v => v == null ? '<span class="muted">—</span>' : Number(v).toFixed(4);
+  table.innerHTML = `<table class="tbl"><thead><tr>
+    <th class="rt">Charge (gr)</th>
+    <th class="rt">Chrono average (fps)</th>
+    <th class="rt">GMP modeled MV (fps)</th>
+    <th class="rt">Δ fps (measured − modeled)</th>
+    <th class="rt">GMP modeled barrel time (ms)</th>
+    <th class="rt">GMP modeled lead time (ms)</th>
+    <th class="rt">Nodie OBT node time (ms)</th>
+    <th class="rt">Lead − Nodie OBT (ms)</th>
+  </tr></thead><tbody>` + rows.map(g => `<tr>
+    <td class="rt">${Number(g.matched_charge_gr ?? g.charge_gr).toFixed(2)}</td>
+    <td class="rt">${f1(g.measured_avg_fps)}</td>
+    <td class="rt">${f1(g.muzzle_fps)}</td>
+    <td class="rt">${g.mv_delta_fps == null ? '—' : signed(g.mv_delta_fps, 1)}</td>
+    <td class="rt">${ms(g.barrel_time_ms)}</td>
+    <td class="rt">${ms(g.bullet_lead_time_ms)}</td>
+    <td class="rt">${g.nodie_obt_time_ms == null ? '—' : `${ms(g.nodie_obt_time_ms)}${g.nodie_obt_node ? ' · ' + esc(g.nodie_obt_node) : ''}`}</td>
+    <td class="rt">${g.lead_vs_nodie_obt_ms == null ? '—' : signed(g.lead_vs_nodie_obt_ms, 4)}</td>
+  </tr>`).join('') + '</tbody></table>';
 }
 
 // Imported files with several strings (LabRadar, MagnetoSpeed, Pro Chrono): list each string with its own
