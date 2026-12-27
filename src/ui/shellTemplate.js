@@ -270,6 +270,14 @@ ${beatPadHtml()}
               <input type="range" id="mz-mix-chops" min="0" max="1" step="0.01" value="${engine.chopVolume ?? DEFAULT_BAND_VOLUME}" aria-label="Chops mix" />
             </label>
           </div>
+          <div class="mz-row mz-row-feel">
+            <div class="mz-row-text"><strong>Feel ${tip('feel')}</strong><span>Half or double time</span></div>
+            ${bandFeelSegs()}
+          </div>
+          <div class="mz-row mz-row-groove">
+            <div class="mz-row-text"><strong>Groove ${tip('groove')}</strong><span class="mz-groove-label">Groove #1</span></div>
+            <button type="button" id="mz-newgroove" class="mz-pillbtn" data-mz-action="newgroove" aria-label="New Groove: next bassline and chops">New Groove</button>
+          </div>
           <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Key ${tip('key')}</strong><span id="mz-key-sub">Pick one by hand (turns Voice Key Sync off)</span></div>
             <select id="mz-key" class="mz-select" aria-label="Key">
@@ -283,14 +291,6 @@ ${beatPadHtml()}
                 (o) => `<button type="button" class="mz-seg" role="radio" aria-checked="false" data-mz-oct="${o.id}">${escapeHtml(o.label)}</button>`
               ).join('')}
             </div>
-          </div>
-          <div class="mz-row mz-row-feel mz-musician-only">
-            <div class="mz-row-text"><strong>Feel ${tip('feel')}</strong><span>Half or double time</span></div>
-            ${bandFeelSegs()}
-          </div>
-          <div class="mz-row mz-musician-only">
-            <div class="mz-row-text"><strong>Groove ${tip('groove')}</strong><span class="mz-groove-label">Groove #1</span></div>
-            <button type="button" id="mz-newgroove" class="mz-pillbtn" data-mz-action="newgroove" aria-label="New Groove: next bassline and chops">New Groove</button>
           </div>
           <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Auto Lick ${tip('autoLick')}</strong><span>Answers your voice in the gaps</span></div>
@@ -340,7 +340,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.14</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.15</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

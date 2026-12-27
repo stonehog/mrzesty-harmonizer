@@ -2228,3 +2228,59 @@ html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ---- v0.5.15 Simple: New Groove + Feel sit under the Mix strip ---------- */
+.mz-mix + .mz-row {
+  border-top: 1px solid var(--mz-line);
+  margin-top: 4px;
+}
+.mz-row-feel,
+.mz-row-groove {
+  gap: 10px;
+  min-width: 0;
+}
+.mz-row-feel .mz-row-text,
+.mz-row-groove .mz-row-text {
+  flex: 1 1 auto;
+}
+.mz-row-feel .mz-segs {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.mz-row-groove .mz-pillbtn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .mz-row-feel .mz-row-text span,
+  .mz-row-groove .mz-row-text span {
+    font-size: 0.74rem;
+  }
+  .mz-row-feel .mz-seg {
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+  .mz-row-groove .mz-pillbtn {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+}
+
+/* 390px iPhone: keep Half / Normal / Double on one line, never clipped. */
+@media (max-width: 390px) {
+  .mz-row-feel {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .mz-row-feel .mz-segs {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .mz-row-feel .mz-seg {
+    flex: 1 1 0;
+  }
+}
