@@ -222,8 +222,10 @@ export function mountBeatPad({ root, engine, powerUp, onChange, storage = global
 
   async function useIt(play = true) {
     if (!(await ensureAudio())) return;
+    const wasPlaying = !!engine.playing;
     const tempoMoved = engine.useBeatPad(pad, { withBand });
-    if (play && !engine.playing) await engine.play();
+    if (wasPlaying) await engine.restartFromBarOne();
+    else if (play) await engine.play();
     say(
       padIsEmpty(pad)
         ? 'Your grid is empty. Tap some squares or pick a starter.'

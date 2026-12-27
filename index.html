@@ -15,6 +15,15 @@
         document.documentElement.setAttribute('data-mz-theme', t);
         document.documentElement.style.colorScheme = t;
       })();
+      // v0.5.11: Simple on small phones until the user picks a mode (saved per device).
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('mrzesty.uxMode'); } catch (e) {}
+        var mode = saved === 'simple' || saved === 'musician'
+          ? saved
+          : (window.innerWidth <= 640 ? 'simple' : 'musician');
+        document.documentElement.setAttribute('data-mz-ux', mode);
+      })();
     </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>" />
     <link rel="stylesheet" href="./src/styles/studio.css" />

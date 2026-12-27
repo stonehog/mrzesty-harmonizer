@@ -14,6 +14,7 @@ import { tip } from './tips.js';
 import { beatPadHtml } from './beatPadUi.js';
 import { TIME_SIGNATURES } from '../audio/meter.js';
 import { guideLedsHtml } from './meterChrome.js';
+import { DEFAULT_BAND_VOLUME, DEFAULT_VOCAL_VOLUME } from '../audio/mixLevels.js';
 
 function meterPills(engine) {
   const cur = engine.timeSignature || '4/4';
@@ -62,9 +63,16 @@ const DONATE_LINK = `<a class="mz-donate" href="${VENMO_URL}" target="_blank" re
 
 export function buildShellHtml(engine, currentFinish, scaleTypeId) {
   return `
-  <div class="mz" id="mz" data-stage="capture">
+  <div class="mz" id="mz" data-stage="capture" data-ux-mode="musician">
     <header class="mz-head" role="banner">
-      <div class="mz-word" aria-label="MrZesty">Mr<b>Zesty</b></div>
+      <div class="mz-head-brand">
+        <div class="mz-word" aria-label="MrZesty">Mr<b>Zesty</b></div>
+        <div class="mz-ux" role="radiogroup" aria-label="Interface mode">
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-ux="simple">Simple</button>
+          <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-ux="musician">Musician</button>
+          ${tip('uxMode')}
+        </div>
+      </div>
       <nav class="mz-nav" aria-label="Site">
         <button type="button" id="mz-theme" class="mz-link mz-theme-btn" data-theme-mode="system" aria-label="Theme: Auto. Tap to change.">
           <svg class="mz-ico mz-ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
@@ -102,7 +110,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
         <button type="button" id="mz-countin" class="mz-chip" aria-pressed="true" title="One bar of clicks counted down to 1 (4-3-2-1 in 4/4) before the take starts; the last click is accented">
           <span class="mz-dot"></span>Count-in
         </button>${tip('countin')}
-        <div class="mz-bpm" title="Tempo of the loop">
+        <div class="mz-bpm mz-musician-only" title="Tempo of the loop">
           <span class="mz-cap">BPM ${tip('bpm')}</span><strong id="mz-bpm">90</strong>
           <button type="button" id="mz-tap" class="mz-chip mz-chip-small">Tap</button>${tip('tap')}
         </div>
@@ -111,7 +119,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
         </div>
-        <div class="mz-loopsel mz-meter" role="radiogroup" aria-label="Time signature">
+        <div class="mz-loopsel mz-meter mz-musician-only" role="radiogroup" aria-label="Time signature">
           <span class="mz-cap">Time ${tip('timeSignature')}</span>
           ${meterPills(engine)}
         </div>
@@ -123,8 +131,8 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
 
       <div class="mz-escape">
         <button type="button" id="mz-demo" class="mz-link">Try Demo</button>${tip('demo')}
-        <span aria-hidden="true">·</span>
-        <button type="button" id="mz-open-studio" class="mz-link">Open Studio</button>${tip('openStudio')}
+        <span class="mz-musician-only" aria-hidden="true">·</span>
+        <button type="button" id="mz-open-studio" class="mz-link mz-musician-only">Open Studio</button><span class="mz-musician-only">${tip('openStudio')}</span>
         <span id="mz-back-sep" class="hidden" aria-hidden="true">·</span>
         <button type="button" id="mz-back-take" class="mz-link hidden">Back to your take</button>
       </div>
@@ -157,7 +165,7 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="false" data-mz-bars="2">2 bars</button>
           <button type="button" class="mz-chip mz-chip-small" role="radio" aria-checked="true" data-mz-bars="4">4 bars</button>
         </div>
-        <div class="mz-loopsel mz-meter" role="radiogroup" aria-label="Time signature">
+        <div class="mz-loopsel mz-meter mz-musician-only" role="radiogroup" aria-label="Time signature">
           <span class="mz-cap">Time ${tip('timeSignature')}</span>
           ${meterPills(engine)}
         </div>
@@ -169,14 +177,23 @@ export function buildShellHtml(engine, currentFinish, scaleTypeId) {
 
       <section class="mz-card" aria-labelledby="mz-h-style">
         <h3 id="mz-h-style" class="mz-h">Pick a style ${tip('style')}<span class="mz-h-sub">tap one to hear it</span></h3>
-        <div class="mz-styles" id="mz-styles" role="radiogroup" aria-label="Musical style">
+        <div class="mz-style-cycle-wrap mz-simple-only">
+          <button type="button" id="mz-style-cycle" class="mz-style-cycle" aria-label="Style: Trip-Hop. Tap for the next style.">
+            <span class="mz-style-cycle-kicker">Style</span>
+            <strong id="mz-style-cycle-name">Trip-Hop</strong>
+            <span class="mz-style-cycle-hint">Tap for next</span>
+          </button>${tip('styleCycle')}
+        </div>
+        <div class="mz-styles mz-musician-only" id="mz-styles" role="radiogroup" aria-label="Musical style">
           ${styleGrid()}
         </div>
       </section>
+      <div class="mz-musician-only">
 ${beatPadHtml()}
+      </div>
 
       <div class="mz-grid2">
-        <section class="mz-card" aria-labelledby="mz-h-voice">
+        <section class="mz-card mz-musician-only" aria-labelledby="mz-h-voice">
           <h3 id="mz-h-voice" class="mz-h">Your voice</h3>
           <div class="mz-row">
             <div class="mz-row-text"><strong>Harmonizer ${tip('harmonizer')}</strong><span>Stack harmony voices on your take</span></div>
@@ -227,14 +244,32 @@ ${beatPadHtml()}
         </section>
 
         <section class="mz-card" aria-labelledby="mz-h-band">
-          <h3 id="mz-h-band" class="mz-h">The band</h3>
-          <div class="mz-row">
+          <h3 id="mz-h-band" class="mz-h">The band ${tip('bandMix')}</h3>
+          <div class="mz-mix" id="mz-mix" role="group" aria-label="Mix">
+            <label class="mz-mix-fader">
+              <span>Vocals</span>
+              <input type="range" id="mz-mix-vox" min="0" max="1" step="0.01" value="${DEFAULT_VOCAL_VOLUME}" aria-label="Vocals mix" />
+            </label>
+            <label class="mz-mix-fader">
+              <span>Drums</span>
+              <input type="range" id="mz-mix-drums" min="0" max="1" step="0.01" value="${engine.drumVolume ?? DEFAULT_BAND_VOLUME}" aria-label="Drums mix" />
+            </label>
+            <label class="mz-mix-fader">
+              <span>Bass</span>
+              <input type="range" id="mz-mix-bass" min="0" max="1" step="0.01" value="${engine.bassVolume ?? DEFAULT_BAND_VOLUME}" aria-label="Bass mix" />
+            </label>
+            <label class="mz-mix-fader">
+              <span>Chops</span>
+              <input type="range" id="mz-mix-chops" min="0" max="1" step="0.01" value="${engine.chopVolume ?? DEFAULT_BAND_VOLUME}" aria-label="Chops mix" />
+            </label>
+          </div>
+          <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Key ${tip('key')}</strong><span id="mz-key-sub">Pick one by hand (turns Voice Key Sync off)</span></div>
             <select id="mz-key" class="mz-select" aria-label="Key">
               ${BASS_ROOTS.map((r) => `<option value="${r.semitones}">${escapeHtml(r.id.replace('b', '♭').replace('#', '♯'))}</option>`).join('')}
             </select>
           </div>
-          <div class="mz-row">
+          <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Bass octave ${tip('bassOctave')}</strong><span>Lower or higher bass</span></div>
             <div class="mz-segs" role="radiogroup" aria-label="Bass octave">
               ${BASS_OCTAVES.map(
@@ -242,15 +277,15 @@ ${beatPadHtml()}
               ).join('')}
             </div>
           </div>
-          <div class="mz-row mz-row-feel">
+          <div class="mz-row mz-row-feel mz-musician-only">
             <div class="mz-row-text"><strong>Feel ${tip('feel')}</strong><span>Half or double time</span></div>
             ${bandFeelSegs()}
           </div>
-          <div class="mz-row">
+          <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Groove ${tip('groove')}</strong><span class="mz-groove-label">Groove #1</span></div>
             <button type="button" id="mz-newgroove" class="mz-pillbtn" data-mz-action="newgroove" aria-label="New Groove: next bassline and chops">New Groove</button>
           </div>
-          <div class="mz-row">
+          <div class="mz-row mz-musician-only">
             <div class="mz-row-text"><strong>Auto Lick ${tip('autoLick')}</strong><span>Answers your voice in the gaps</span></div>
             <button type="button" id="mz-autolick" class="mz-switch" role="switch" aria-checked="false" aria-label="Auto Lick" data-mz-action="autolick"><span></span></button>
           </div>
@@ -271,7 +306,7 @@ ${beatPadHtml()}
         </div>
       </div>
 
-      <section class="mz-studio-wrap">
+      <section class="mz-studio-wrap mz-musician-only">
         <button type="button" id="mz-studio-toggle" class="mz-studio-toggle" aria-expanded="false" aria-controls="mz-studio">
           <span>Studio Controls</span><small>Drums, bass &amp; chops, harmonizer &amp; effects, vocals &amp; mix</small><i aria-hidden="true">&#9662;</i>
         </button>${tip('studio')}
@@ -298,7 +333,7 @@ ${beatPadHtml()}
     </main>
 
     <footer class="mz-foot">
-      <span>MrZesty v0.5.10</span><span aria-hidden="true">·</span>
+      <span>MrZesty v0.5.11</span><span aria-hidden="true">·</span>
       <a href="${VENMO_URL}" target="_blank" rel="noopener noreferrer">Support via Venmo ${VENMO_HANDLE}</a>
     </footer>
 

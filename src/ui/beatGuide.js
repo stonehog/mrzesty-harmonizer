@@ -32,8 +32,19 @@ export function mountBeatGuide({ root, engine }) {
     const missing = step >= 0 && (!current || !current.classList.contains('active'));
     if (step !== lastStep || missing) {
       for (const set of sets) {
-        if (lastStep >= 0 && set[lastStep]) set[lastStep].classList.remove('active');
-        if (step >= 0 && set[step]) set[step].classList.add('active');
+        if (lastStep >= 0 && set[lastStep]) {
+          set[lastStep].classList.remove('active', 'flash');
+        }
+        if (step >= 0 && set[step]) {
+          const led = set[step];
+          led.classList.remove('flash');
+          led.classList.add('active');
+          if (led.classList.contains('down') || led.classList.contains('mid')) {
+            // Restart the downbeat / 6/8 beat-4 pulse even if the same LED stays lit across a wrap.
+            void led.offsetWidth;
+            led.classList.add('flash');
+          }
+        }
       }
       if (readout) readout.textContent = `Step ${String(Math.max(0, step) + 1).padStart(2, '0')} / ${String(steps).padStart(2, '0')}`;
       lastStep = step;
