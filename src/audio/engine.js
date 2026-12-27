@@ -92,7 +92,7 @@ import {
   AUTO_LEVEL_TARGET_DBFS,
   prepareCaptureWorklet,
 } from './recorder.js';
-import { VocalTrack, startTrackSource } from './tracks.js';
+import { VocalTrack, startTrackSource, pinLoopRegion } from './tracks.js';
 import {
   getDrumPattern,
   getBassPattern,
@@ -652,7 +652,10 @@ export class SketchpadEngine {
     this.tracks.forEach((t, i) => {
       if (!t.hasRaw || !(t.gridLoop > 0)) return;
       if (i === sidx && this.beatSync) return; // re-rendered by _resync below
-      if (this.ctx) t.setSamples(this.ctx, this._gridLaneSamples(t), t.sampleRate);
+      if (this.ctx) {
+        t.setSamples(this.ctx, this._gridLaneSamples(t), t.sampleRate);
+        this._fitTrackToLoop(t);
+      }
     });
     const lead = this.tracks[sidx];
     if (lead && lead.hasRaw && lead.gridLoop > 0 && this.beatSync) {
@@ -1147,6 +1150,8 @@ export class SketchpadEngine {
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
+        // Prefer a single channel so the capture tap is not remixed mid-take (iOS WebKit).
+        channelCount: { ideal: 1 },
       },
       video: false,
     });
@@ -1402,6 +1407,8 @@ export class SketchpadEngine {
     if (this.ctx) t.setSamples(this.ctx, samples, sr);
     else t.setSamples({ createBuffer: fakeBuffer }, samples, sr);
     t.syncInfo = info;
+    this._fitTrackToLoop(t);
+    this._resyncOtherLanes();
     this._routeHarmonyInput();
     if (this.playing && this.ctx) {
       if (prevBpm !== this.bpm || prevBars !== this.bars) {
@@ -1413,6 +1420,66 @@ export class SketchpadEngine {
       }
     }
     return info;
+  }
+
+  /** Exact loop length in samples at `sr` (same rounding as grid-locked takes). */
+  loopSampleCount(sr = this.ctx?.sampleRate || 44100) {
+    return Math.max(1, Math.round(this.loopSeconds() * sr));
+  }
+
+  /**
+   * Correct a 1–2 sample rounding mismatch so loop wraps stay locked to `loopSeconds()`.
+   * Larger length differences are left alone (raw / Beat Sync off takes keep their identity).
+   */
+  _fitTrackToLoop(track) {
+    if (!this.autoLoop || !track?.samples) return;
+    const want = this.loopSampleCount(track.sampleRate);
+    const diff = Math.abs(track.samples.length - want);
+    if (diff === 0 || diff > 2) return;
+    const fitted = new Float32Array(want);
+    fitted.set(track.samples.subarray(0, Math.min(track.samples.length, want)));
+    if (this.ctx) track.setSamples(this.ctx, fitted, track.sampleRate);
+    else track.setSamples({ createBuffer: fakeBuffer }, fitted, track.sampleRate);
+  }
+
+  /**
+   * Re-stretch / re-fold every non-lead take onto the current BPM and bar count.
+   * `_resync` used to rebuild only `syncTrackIndex`, so a style or tempo change left
+   * later layers at the old loop length and they walked off the band.
+   */
+  _resyncOtherLanes() {
+    this.tracks.forEach((lane, i) => {
+      if (i === this.syncTrackIndex || !lane.hasRaw) return;
+      const sr = lane.sampleRate;
+      let samples = lane.playRaw;
+      if (lane.gridLoop > 0) {
+        if (this.beatSync) {
+          const res = syncTake(lane.rawSamples, sr, {
+            mode: 'lock',
+            bpm: this.bpm,
+            bars: this.bars,
+            nudgeMs: 0,
+            fixedBars: this.bars,
+            clickBpm: lane.clickBpm || this.bpm,
+            clickBars: lane.clickBars || this.bars,
+            clickLeadSec: lane.clickLead ? lane.clickLead / sr : undefined,
+            gridLocked: true,
+            quarterBeats: quarterNotesPerBar(this.timeSignature),
+          });
+          samples = res.samples;
+          lane.syncInfo = res.info;
+          samples = this._alignSamples(lane, samples, res.info.ratio || 1, this.bpm);
+        } else {
+          samples = this._alignSamples(lane, lane.playRaw, 1, this.bpm);
+        }
+      } else if (!this.beatSync) {
+        samples = lane.playRaw || lane.samples;
+      }
+      samples = this._applyTiming(lane, samples);
+      if (this.ctx) lane.setSamples(this.ctx, samples, sr);
+      else lane.setSamples({ createBuffer: fakeBuffer }, samples, sr);
+      this._fitTrackToLoop(lane);
+    });
   }
 
   setAutoLoop(on) {
@@ -2417,6 +2484,7 @@ export class SketchpadEngine {
         if (leadTake) this.syncTrackIndex = this.armedIndex;
         track.sampleRate = result.sampleRate;
         track.setSamples(this.ctx, grid ? this._gridLaneSamples(track) : this._applyTiming(track, samples), result.sampleRate);
+        this._fitTrackToLoop(track);
         this._routeHarmonyInput();
       }
       if (leadTake && this.keySync) this.applyVoiceKey();
@@ -2485,7 +2553,7 @@ export class SketchpadEngine {
     this.tracks.forEach((track, i) => {
       const g = this.trackGains[i];
       if (g) g.gain.setValueAtTime(track.mute ? 0 : track.volume, this.ctx.currentTime);
-      const src = startTrackSource(this.ctx, track, g, when, this.autoLoop);
+      const src = startTrackSource(this.ctx, track, g, when, this.autoLoop, this.loopSeconds());
       if (src) this._sources.push(src);
     });
     this._routeHarmonyInput();
@@ -2504,7 +2572,7 @@ export class SketchpadEngine {
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = track.buffer;
-      src.loop = this.autoLoop;
+      pinLoopRegion(src, this.autoLoop, this.loopSeconds(), track.buffer.duration);
       src.connect(g);
       const startOffset = Math.max(0, Math.min(offset, track.durationSec - 0.01));
       src.start(this.ctx.currentTime, startOffset);

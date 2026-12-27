@@ -387,6 +387,12 @@ export class HarmonyEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = layer.buffer;
       src.loop = this._autoLoop;
+      if (this._autoLoop) {
+        src.loopStart = 0;
+        const dur = layer.buffer.duration;
+        const want = this._loopSeconds > 0 ? this._loopSeconds : dur;
+        src.loopEnd = dur > 0 ? Math.min(want, dur) : want;
+      }
       src.connect(layer.gain);
       src.start(when, offset);
       layer.source = src;

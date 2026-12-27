@@ -184,14 +184,14 @@ test('engine: Bluetooth estimate only drives the Sync check visuals, never take 
 
 // ---------------------------------------------------------------- UI + version
 
-test('sheet has the big count-in number and the progress dots; footer says v0.5.11', () => {
+test('sheet has the big count-in number and the progress dots; footer says v0.5.12', () => {
   const html = buildShellHtml(new SketchpadEngine(), 'light', 'major');
   assert.match(html, /id="mz-sync-bignum"/);
   assert.match(html, /id="mz-sync-dots"/);
   assert.match(html, /4-3-2-1 count-in/);
-  assert.match(html, /MrZesty v0\.5\.11/);
+  assert.match(html, /MrZesty v0\.5\.12/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '0.5.11');
+  assert.equal(pkg.version, '0.5.12');
   const ui = readFileSync(new URL('../src/ui/syncCheckUi.js', import.meta.url), 'utf8');
   assert.match(ui, /Sing “ta” now/);
   assert.match(ui, /Tap now/);

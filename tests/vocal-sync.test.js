@@ -126,7 +126,7 @@ test('tempo: stays inside 72–144 BPM for slow and fast pulse trains', () => {
   }
 });
 
-test('chooseBars keeps the stretch ratio inside the 0.70–1.40 guardrail', () => {
+test('chooseBars keeps the stretch ratio inside the 0.68–1.45 guardrail', () => {
   for (const phrase of [1.3, 2.2, 3.9, 5.5, 9.7, 30]) {
     const { bars, ratio } = chooseBars(phrase, 96);
     assert.ok([1, 2, 4, 8].includes(bars));
