@@ -24,9 +24,10 @@ import { sungPhrase } from './helpers/synth-voice.js';
 import { installSoftOfflineAudio } from './helpers/soft-offline-audio.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const NEW_BASS = [
-  { style: 'bhangra', voice: 'sitarBass', sample: 'sitar_C2', root: 36.13, lp: 1200 },
-  { style: 'qawwali', voice: 'harmoniumBass', sample: 'harmonium_C2', root: 36.01, lp: 800 },
+const INDIAN_DRONE = [
+  { style: 'bhangra', lp: 660, gain: 0.48 },
+  { style: 'ragagroove', lp: 820, gain: 0.72 },
+  { style: 'qawwali', lp: 720, gain: 0.58 },
 ];
 
 function wavInfo(path) {
@@ -68,42 +69,36 @@ function bandCard(html) {
   return html.slice(start, end);
 }
 
-test('Bhangra and Qawwali default to CC0 acoustic bass, not electric', () => {
+test('Bhangra, Raga Groove and Qawwali default to the tanpura drone, not electric', () => {
   const licenses = readFileSync(join(ROOT, 'SAMPLES-LICENSES.md'), 'utf8');
-  for (const spec of NEW_BASS) {
+  assert.ok(SAMPLE_URLS.tanpura_E2, 'tanpura_E2 manifest');
+  const path = join(ROOT, 'src/assets/samples/tanpura_E2.wav');
+  assert.ok(existsSync(path), path);
+  const info = wavInfo(path);
+  assert.equal(info.channels, 1, 'tanpura_E2');
+  assert.equal(info.sampleRate, 44100, 'tanpura_E2');
+  assert.equal(info.bits, 16, 'tanpura_E2');
+  assert.ok(info.bytes > 1000, 'tanpura_E2 too small');
+  assert.match(licenses, /`tanpura_E2\.wav`/);
+  assert.match(licenses, /CC0 1\.0/);
+  assert.equal(INSTRUMENTS.tanpura.zones[0][0], 'tanpura_E2');
+  for (const spec of INDIAN_DRONE) {
     const kit = getStyleKit(spec.style);
     assert.notEqual(kit.bass.voice, 'electric', spec.style);
-    assert.equal(kit.bass.voice, spec.voice, spec.style);
+    assert.equal(kit.bass.voice, 'tanpura', spec.style);
     assert.equal(kit.bass.lp, spec.lp, spec.style + ' low-pass');
-    assert.equal(resolveBassVoice(spec.style).instrument, spec.voice);
-    assert.ok(SAMPLE_URLS[spec.sample], spec.sample + ' manifest');
-    const path = join(ROOT, 'src/assets/samples', spec.sample + '.wav');
-    assert.ok(existsSync(path), path);
-    const info = wavInfo(path);
-    assert.equal(info.channels, 1, spec.sample);
-    assert.equal(info.sampleRate, 44100, spec.sample);
-    assert.equal(info.bits, 16, spec.sample);
-    assert.ok(info.bytes > 1000, spec.sample + ' too small');
-    assert.match(licenses, new RegExp('`' + spec.sample + '\\.wav`'));
-    assert.match(licenses, /CC0 1\.0/);
-    const inst = INSTRUMENTS[spec.voice];
-    assert.ok(inst, spec.voice);
-    assert.equal(inst.zones[0][0], spec.sample);
-    assert.equal(inst.zones[0][1], spec.root);
+    assert.equal(kit.bass.gain, spec.gain, spec.style + ' gain');
+    assert.equal(resolveBassVoice(spec.style).instrument, 'tanpura');
   }
-  assert.equal(getStyleKit('bhangra').bass.lp >= 1100 && getStyleKit('bhangra').bass.lp <= 1300, true);
-  assert.equal(getStyleKit('qawwali').bass.lp >= 750 && getStyleKit('qawwali').bass.lp <= 850, true);
 });
 
-test('offline WAV bounce of the new bass voices is finite, non-silent and non-clipping', async () => {
+test('offline WAV bounce of the Indian tanpura drone is finite, non-silent and non-clipping', async () => {
   installSoftOfflineAudio();
   clearSamples();
-  for (const spec of NEW_BASS) {
-    setSample(spec.sample, wavToBuffer(join(ROOT, 'src/assets/samples', spec.sample + '.wav')));
-  }
+  setSample('tanpura_E2', wavToBuffer(join(ROOT, 'src/assets/samples/tanpura_E2.wav')));
   assert.equal(samplesReady(), true);
   try {
-    for (const spec of NEW_BASS) {
+    for (const spec of INDIAN_DRONE) {
       const e = new SketchpadEngine();
       e.ctx = {
         sampleRate: 44100,
@@ -284,11 +279,11 @@ test('Beat Sync starts on Match Voice and stays there after a default take', () 
   assert.equal(e.beatSync, false);
 });
 
-test('package version is 0.5.16', () => {
+test('package version is 0.5.17', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.16');
+  assert.equal(pkg.version, '0.5.17');
   const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
-  assert.equal(lock.version, '0.5.16');
+  assert.equal(lock.version, '0.5.17');
   const shell = readFileSync(join(ROOT, 'src/ui/shellTemplate.js'), 'utf8');
-  assert.match(shell, /MrZesty v0\.5\.16/);
+  assert.match(shell, /MrZesty v0\.5\.17/);
 });

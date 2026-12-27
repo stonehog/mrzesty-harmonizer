@@ -183,7 +183,7 @@ test('offline WAV bounce renders finite, non-clipping, balanced audio for the ne
   }
 });
 
-test('package version is 0.5.16', () => {
+test('package version is 0.5.17', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.16');
+  assert.equal(pkg.version, '0.5.17');
 });

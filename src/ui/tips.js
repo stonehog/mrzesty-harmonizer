@@ -27,7 +27,7 @@ export const TIPS = {
   startScratch: ['Start from Scratch', 'Throws away all your recordings and puts every setting back to how the app opens, after asking you to confirm. Saved Beat Pad beats are kept.'],
   style: ['Pick a style', 'Each button is a different band: drums, bass and keys. Tap one while it plays to hear your voice in that style.'],
   newBeats: ['New beats', 'Twelve newer styles: trap, drill, phonk, boom bap, lo-fi, reggaeton, afrobeats, house, Jersey club, G-funk, downtempo and emo indie.'],
-  indianStyles: ['Indian styles', 'Bhangra (dhol chaal, 102), Raga Groove (tabla and tanpura, 88) and Qawwali (dholak, claps and harmonium, 108).'],
+  indianStyles: ['Indian styles', 'Bhangra (dhol chaal and tanpura drone, 102), Raga Groove (tabla and tanpura, 88) and Qawwali (dholak, claps, harmonium and tanpura drone, 108).'],
   myBeat: ['My Beat', 'Plays the beat you made on the Beat Pad under your voice, with the bass and keys of the last style you picked.'],
   harmonizer: ['Harmonizer', 'Adds computer backup singers that sing along with you in harmony. Turn it on when your take sounds a bit thin.'],
   voicing: ['Harmony flavour', 'Picks how the backup voices sound: Bright is happy, Moody is sad, Soulful is smooth, Open is big and plain.'],

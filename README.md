@@ -6,6 +6,12 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.17 — traditional Indian low end
+
+- Bhangra and Qawwali now use the traditional low-end approach: the dhol dagga / dholak bass head carries the groove, with a light, smooth `tanpura` drone underneath. Raga Groove is unchanged.
+- Bhangra dhol dagga is fuller and warmer (`g: 1.12`, low-pass 2200 Hz) and keeps its natural acoustic boom. Qawwali dholak bass is fuller (`g: 1.10`, low-pass 1800 Hz) and also stays untuned. Neither drum sample has a clean tonal fundamental, so they are not playback-rate tuned.
+- The Bass Mix slider still sets the tanpura drone level on Bhangra, Raga Groove and Qawwali. The unused v0.5.16 low-sitar and low-harmonium bass samples and their synth fallbacks are removed.
+
 ## v0.5.16 — acoustic Indian bass, Simple Density
 
 - Bhangra bass is a CC0 low sitar pluck (`sitar_C2`, MIDI 36.13) low-passed at 1200 Hz; Qawwali bass is a CC0 low-octave harmonium reed (`harmonium_C2`, MIDI 36.01) low-passed at 800 Hz. Both replace the Western electric bass, follow Voice Key Sync `tuningCents`, and keep synth fallbacks for live playback and WAV export.

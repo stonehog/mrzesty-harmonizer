@@ -17,7 +17,7 @@ export const V0514_STYLE_PROFILES = [
     defaultRootSemis: -2,
     harmonyPreset: 'double-triad',
     timbreDesc:
-      'Lively swung Punjabi chaal: two-head dhol dagga boom + tilli slap, clap / chimta shimmer, woody low-sitar root-fifth bass and a bright tumbi pluck with space for the vocal',
+      'Lively swung Punjabi chaal: full warm dhol dagga boom + tilli slap carrying the low-end groove, clap / chimta shimmer, a light smooth tanpura drone tucked underneath, and a bright tumbi pluck with space for the vocal',
   },
   {
     id: 'ragagroove',
@@ -45,7 +45,7 @@ export const V0514_STYLE_PROFILES = [
     defaultRootSemis: -4,
     harmonyPreset: 'double-triad',
     timbreDesc:
-      'Driving dholak two-head groove, layered group handclaps, warm low harmonium bass reed and mid harmonium chords carved so the lead vocal stays forward',
+      'Driving dholak two-head groove with warm fuller bass-head weight, layered group handclaps, a smooth tanpura drone sustaining under the dholak and mid harmonium chords carved so the lead vocal stays forward',
   },
 ];
 
@@ -138,18 +138,18 @@ export const V0514_BASS_PATTERNS = [
     id: 'bhangra',
     level: 21,
     style: 'bhangra',
-    name: '21 · Bhangra Bass',
+    name: '21 · Bhangra Tanpura / Root Pulse',
     notes: [
-      0, -99, -99, -99, 0, -99, 7, -99, 0, -99, -99, -99, 7, -99, 0, -99,
-      0, -99, -99, -99, 0, -99, 7, -99, 5, -99, -99, -99, 7, -99, 0, 7,
+      0, -99, -99, -99, -99, -99, -99, -99, 7, -99, -99, -99, -99, -99, -99, -99,
+      0, -99, -99, -99, -99, -99, -99, -99, 7, -99, -99, -99, 0, -99, -99, -99,
     ],
     gates: [
-      1.6, 0, 0, 0, 1.3, 0, 1.4, 0, 1.6, 0, 0, 0, 1.3, 0, 1.4, 0,
-      1.6, 0, 0, 0, 1.3, 0, 1.4, 0, 1.5, 0, 0, 0, 1.3, 0, 1.2, 1.1,
+      7.6, 0, 0, 0, 0, 0, 0, 0, 7.6, 0, 0, 0, 0, 0, 0, 0,
+      7.6, 0, 0, 0, 0, 0, 0, 0, 6.4, 0, 0, 0, 3.4, 0, 0, 0,
     ],
     vels: [
-      1.12, 0, 0, 0, 0.95, 0, 1.0, 0, 1.08, 0, 0, 0, 0.96, 0, 1.02, 0,
-      1.1, 0, 0, 0, 0.95, 0, 1.0, 0, 1.04, 0, 0, 0, 0.98, 0, 1.05, 1.0,
+      0.78, 0, 0, 0, 0, 0, 0, 0, 0.7, 0, 0, 0, 0, 0, 0, 0,
+      0.78, 0, 0, 0, 0, 0, 0, 0, 0.7, 0, 0, 0, 0.66, 0, 0, 0,
     ],
   },
   {
@@ -174,18 +174,18 @@ export const V0514_BASS_PATTERNS = [
     id: 'qawwali',
     level: 23,
     style: 'qawwali',
-    name: '23 · Qawwali Bass',
+    name: '23 · Qawwali Tanpura / Root Pulse',
     notes: [
-      0, -99, -99, -99, 0, -99, -99, -99, 7, -99, -99, -99, 0, -99, 7, -99,
-      0, -99, -99, -99, 0, -99, -99, -99, 5, -99, -99, -99, 7, -99, 0, -99,
+      0, -99, -99, -99, -99, -99, -99, -99, 7, -99, -99, -99, -99, -99, -99, -99,
+      0, -99, -99, -99, -99, -99, -99, -99, 7, -99, -99, -99, 0, -99, -99, -99,
     ],
     gates: [
-      3.2, 0, 0, 0, 3.0, 0, 0, 0, 3.2, 0, 0, 0, 1.6, 0, 1.6, 0,
-      3.2, 0, 0, 0, 3.0, 0, 0, 0, 3.2, 0, 0, 0, 1.6, 0, 2.4, 0,
+      7.8, 0, 0, 0, 0, 0, 0, 0, 7.8, 0, 0, 0, 0, 0, 0, 0,
+      7.8, 0, 0, 0, 0, 0, 0, 0, 6.6, 0, 0, 0, 3.6, 0, 0, 0,
     ],
     vels: [
-      1.08, 0, 0, 0, 0.96, 0, 0, 0, 1.02, 0, 0, 0, 0.94, 0, 0.98, 0,
-      1.08, 0, 0, 0, 0.96, 0, 0, 0, 1.0, 0, 0, 0, 0.96, 0, 1.04, 0,
+      0.8, 0, 0, 0, 0, 0, 0, 0, 0.72, 0, 0, 0, 0, 0, 0, 0,
+      0.8, 0, 0, 0, 0, 0, 0, 0, 0.72, 0, 0, 0, 0.68, 0, 0, 0,
     ],
   },
 ];
@@ -243,7 +243,7 @@ export const V0514_CHOP_PATTERNS = [
 
 export const V0514_STYLE_KITS = {
   bhangra: {
-    kick: { s: 'dhol_dagga', g: 1.02, lp: 2800 },
+    kick: { s: 'dhol_dagga', g: 1.12, lp: 2200 },
     snare: { s: 'dhol_tilli', g: 0.62, hp: 500 },
     ghost: { s: 'dhol_tilli', g: 0.34, hp: 700 },
     hat: { s: 'chimta', g: 0.28, hp: 2500 },
@@ -251,7 +251,7 @@ export const V0514_STYLE_KITS = {
     perc1: { s: 'clap', g: 0.42, rev: 0.18 },
     perc2: { s: 'chimta', g: 0.3, hp: 2800 },
     clap: { s: ['clap', 'clap_solo'], g: 0.5, rev: 0.22 },
-    bass: { voice: 'sitarBass', lp: 1200, octave: -1, gain: 1.08, rev: 0.06 },
+    bass: { voice: 'tanpura', lp: 660, octave: -1, gain: 0.48, rev: 0.16, sustain: 1.25 },
   },
   ragagroove: {
     kick: { s: 'tabla_bayan', g: 0.95, lp: 1800 },
@@ -265,7 +265,7 @@ export const V0514_STYLE_KITS = {
     bass: { voice: 'tanpura', lp: 820, octave: -1, gain: 0.72, rev: 0.2, sustain: 1.35 },
   },
   qawwali: {
-    kick: { s: 'dholak_bass', g: 1.0, lp: 2200 },
+    kick: { s: 'dholak_bass', g: 1.1, lp: 1800 },
     snare: { s: 'dholak_treble', g: 0.58, rev: 0.16 },
     ghost: { s: 'dholak_treble', g: 0.3 },
     hat: { s: 'dholak_treble', g: 0.26, hp: 400 },
@@ -273,7 +273,7 @@ export const V0514_STYLE_KITS = {
     perc1: { s: 'clap', g: 0.4, rev: 0.2 },
     perc2: { s: 'clap_solo', g: 0.36, rev: 0.18 },
     clap: { s: ['clap', 'clap_solo'], g: 0.55, rev: 0.28 },
-    bass: { voice: 'harmoniumBass', lp: 800, octave: -1, gain: 1.02, rev: 0.08, sustain: 1.15 },
+    bass: { voice: 'tanpura', lp: 720, octave: -1, gain: 0.58, rev: 0.22, sustain: 1.35 },
   },
 };
 

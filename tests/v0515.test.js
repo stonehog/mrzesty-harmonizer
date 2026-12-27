@@ -131,8 +131,8 @@ test('Simple-mode copy mentions New Groove and Feel with Record, Play, Style and
   assert.equal(readFileSync(join(ROOT, 'HOW-TO-USE.md'), 'utf8'), md);
 });
 
-test('package version is 0.5.16', () => {
+test('package version is 0.5.17', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.16');
-  assert.match(html, /MrZesty v0\.5\.16/);
+  assert.equal(pkg.version, '0.5.17');
+  assert.match(html, /MrZesty v0\.5\.17/);
 });
