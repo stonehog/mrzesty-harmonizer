@@ -105,7 +105,27 @@ body.mz-sheet-open {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 22px clamp(20px, 4vw, 48px);
+}
+
+.mz-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mz-ux {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mz-ux .mz-chip[aria-checked='true'] {
+  background: var(--mz-ink);
+  color: var(--mz-on-ink);
+  border-color: var(--mz-ink);
 }
 
 .mz-word {
@@ -1540,52 +1560,88 @@ body.mz-sheet-open {
   border-color: #4738b8;
 }
 
-/* v0.5.7 recording guide: copy of the Studio 16-step pocket chaser under Record */
+/* v0.5.7 recording guide: copy of the Studio 16-step pocket chaser under Record.
+   v0.5.11: larger, higher-contrast blocks so the beat is readable while singing. */
 .mz-guide {
   position: relative;
-  width: min(520px, 92vw);
+  width: min(560px, 94vw);
   margin: 18px auto 0;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--mz-line);
-  border-radius: 12px;
+  padding: 12px 14px 14px;
+  border: 2px solid var(--mz-ink);
+  border-radius: 14px;
   background: var(--mz-guide-bg);
 }
 .mz-guide-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--mz-ink-3, #6b6a64);
-  margin-bottom: 8px;
+  color: var(--mz-ink);
+  margin-bottom: 10px;
 }
 .mz-guide-leds {
   display: grid;
   grid-template-columns: repeat(var(--guide-steps, 16), 1fr);
-  gap: 4px;
+  gap: 5px;
   align-items: end;
-  height: 28px;
+  height: 52px;
 }
 .mz-guide-led {
-  height: 14px;
-  border-radius: 3px;
-  background: var(--mz-led);
+  height: 22px;
+  border-radius: 4px;
+  background: #8f8c84;
+  box-shadow: inset 0 0 0 1px rgba(28, 28, 30, 0.18);
 }
-.mz-guide-led.beat { height: 22px; background: var(--mz-led-beat); }
-.mz-guide-led.down { height: 28px; }
-.mz-guide-led.active, .mz-guide-led.beat.active { background: #ff3b30; }
+.mz-guide-led.beat { height: 36px; background: #4a4842; }
+.mz-guide-led.down { height: 52px; background: #1c1c1e; }
+.mz-guide-led.mid { height: 46px; background: #2c2c30; }
+.mz-guide-led.active, .mz-guide-led.beat.active { background: #ff2d20; }
+.mz-guide-led.down.active,
+.mz-guide-led.down.flash {
+  background: #ff1f12;
+  box-shadow: 0 0 0 3px #fff, 0 0 16px rgba(255, 45, 32, 0.85);
+}
+.mz-guide-led.mid.active,
+.mz-guide-led.mid.flash {
+  background: #ff6a1a;
+  box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255, 106, 26, 0.7);
+}
+.mz-guide-led.down.flash { animation: mz-downbeat-flash 0.28s ease-out; }
+.mz-guide-led.mid.flash { animation: mz-midbeat-pulse 0.24s ease-out; }
+@keyframes mz-downbeat-flash {
+  0% { transform: scaleY(1.18); filter: brightness(1.45); }
+  100% { transform: scaleY(1); filter: brightness(1); }
+}
+@keyframes mz-midbeat-pulse {
+  0% { transform: scaleY(1.12); filter: brightness(1.3); }
+  100% { transform: scaleY(1); filter: brightness(1); }
+}
 .mz-guide[data-phase='countin'] .mz-guide-led.active { background: #f5a623; }
 .mz-guide-count {
   position: absolute;
   right: 12px;
-  top: 34px;
+  top: 38px;
   font-size: 28px;
   font-weight: 700;
   color: #f5a623;
   pointer-events: none;
 }
 .mz-guide[data-phase='countin'] .mz-guide-leds { padding-right: 30px; }
+
+:root[data-mz-theme='dark'] .mz-guide-led { background: #6a6a72; }
+:root[data-mz-theme='dark'] .mz-guide-led.beat { background: #b8b6ae; }
+:root[data-mz-theme='dark'] .mz-guide-led.down { background: #f4f3ef; }
+:root[data-mz-theme='dark'] .mz-guide-led.mid { background: #d8d6ce; }
+:root[data-mz-theme='dark'] .mz-guide-led.active,
+:root[data-mz-theme='dark'] .mz-guide-led.beat.active { background: #ff4a38; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mz-guide-led.down.flash,
+  .mz-guide-led.mid.flash { animation: none; }
+}
 
 /* v0.5.7 loop length + click volume */
 .mz-loopsel {
@@ -2029,5 +2085,81 @@ body.mz-sheet-open {
   }
   .mz-sync-bignum.tick {
     transform: none;
+  }
+}
+
+/* ---- v0.5.11 Simple / Musician + Mix strip -------------------------------- */
+.mz-simple-only { display: none; }
+.mz[data-ux-mode='simple'] .mz-musician-only,
+html[data-mz-ux='simple'] .mz-musician-only { display: none !important; }
+.mz[data-ux-mode='simple'] .mz-simple-only,
+html[data-mz-ux='simple'] .mz-simple-only { display: revert; }
+.mz[data-ux-mode='simple'] .mz-style-cycle-wrap.mz-simple-only,
+html[data-mz-ux='simple'] .mz-style-cycle-wrap.mz-simple-only {
+  display: flex;
+}
+
+.mz-style-cycle-wrap {
+  align-items: center;
+  gap: 8px;
+}
+.mz-style-cycle {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--mz-ink);
+  background: var(--mz-ink);
+  color: var(--mz-on-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mz-style-cycle-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mz-on-ink-2);
+}
+.mz-style-cycle strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.mz-style-cycle-hint {
+  font-size: 0.78rem;
+  color: var(--mz-on-ink-2);
+}
+
+.mz-mix {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.mz-mix-fader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mz-ink-2);
+}
+.mz-mix-fader input[type='range'] {
+  width: 100%;
+  accent-color: var(--mz-red);
+  height: 28px;
+}
+
+@media (max-width: 640px) {
+  .mz-head {
+    flex-wrap: wrap;
+  }
+  .mz-mix {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

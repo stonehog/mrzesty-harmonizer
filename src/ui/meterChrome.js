@@ -8,8 +8,9 @@ export function guideLedsHtml(meter) {
   const m = resolveMeter(meter);
   return Array.from({ length: m.stepsPerBar }, (_, s) => {
     const beat = s % m.stepsPerClick === 0;
-    const down = m.strongSteps.includes(s) || m.mediumSteps.includes(s);
-    return `<span class="mz-guide-led${beat ? ' beat' : ''}${down ? ' down' : ''}" data-guide-step="${s}"></span>`;
+    const down = m.strongSteps.includes(s);
+    const mid = m.mediumSteps.includes(s);
+    return `<span class="mz-guide-led${beat ? ' beat' : ''}${down ? ' down' : ''}${mid ? ' mid' : ''}" data-guide-step="${s}"></span>`;
   }).join('');
 }
 

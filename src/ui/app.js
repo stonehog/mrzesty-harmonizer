@@ -1016,16 +1016,14 @@ export function mountApp(root, engine) {
     const pad = e.target.closest('[data-style-pad]');
     if (!pad) return;
     const styleId = pad.dataset.stylePad;
-    const profile = engine.applyStyle(styleId);
+    try {
+      if (uiReady) await engine.switchStyle(styleId);
+      else engine.applyStyle(styleId);
+    } catch {
+      engine.applyStyle(styleId);
+    }
     drumPatEl.value = engine.drumPatternId;
     bassPatEl.value = engine.bassPatternId;
-    if (uiReady && !engine.playing) {
-      try {
-        await engine.play();
-      } catch {
-        /* ignore */
-      }
-    }
   });
 
   root.querySelector('#drum-pads').addEventListener('click', (e) => {
@@ -1069,9 +1067,21 @@ export function mountApp(root, engine) {
   drumsMuteEl.addEventListener('change', () => engine.setDrumsMute(drumsMuteEl.checked));
   bassMuteEl.addEventListener('change', () => engine.setBassMute(bassMuteEl.checked));
   chopsMuteEl?.addEventListener('change', () => engine.setChopsMute(chopsMuteEl.checked));
-  drumVolEl.addEventListener('input', () => engine.setDrumVolume(Number(drumVolEl.value)));
-  bassVolEl.addEventListener('input', () => engine.setBassVolume(Number(bassVolEl.value)));
-  chopVolEl?.addEventListener('input', () => engine.setChopVolume(Number(chopVolEl.value)));
+  drumVolEl.addEventListener('input', () => {
+    engine.setDrumVolume(Number(drumVolEl.value));
+    const mix = root.querySelector('#mz-mix-drums');
+    if (mix && document.activeElement !== mix) mix.value = drumVolEl.value;
+  });
+  bassVolEl.addEventListener('input', () => {
+    engine.setBassVolume(Number(bassVolEl.value));
+    const mix = root.querySelector('#mz-mix-bass');
+    if (mix && document.activeElement !== mix) mix.value = bassVolEl.value;
+  });
+  chopVolEl?.addEventListener('input', () => {
+    engine.setChopVolume(Number(chopVolEl.value));
+    const mix = root.querySelector('#mz-mix-chops');
+    if (mix && document.activeElement !== mix) mix.value = chopVolEl.value;
+  });
 
   micGainEl?.addEventListener('input', () => {
     const db = Number(micGainEl.value);
@@ -1094,6 +1104,8 @@ export function mountApp(root, engine) {
       const idx = Number(t.dataset.tvol);
       const val = Number(t.value);
       engine.setTrackVolume(idx, val);
+      const mixVox = root.querySelector('#mz-mix-vox');
+      if (mixVox && document.activeElement !== mixVox) mixVox.value = String(engine.vocalMixLevel());
       if (harmDryVolEl && isTrackFeedingHarmonizer(idx)) {
         harmDryVolEl.value = String(val);
       }

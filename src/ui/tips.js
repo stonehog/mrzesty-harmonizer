@@ -70,6 +70,9 @@ export const TIPS = {
   vocalSync: ['Vocal timing', 'Fine-tune Beat Sync. Nudge moves your voice earlier or later by a few milliseconds; Re-align tries again.'],
   vox: ['Vox lanes', 'Three vocal lanes, like three tracks. Arm one to record into it; use the faders to balance them.'],
   mix: ['Mix & session', 'Overall volume, saving your idea in this browser, and exporting a full WAV.'],
+  uxMode: ['Simple / Musician', 'Simple keeps Record, Play, one Style button and the Mix sliders. Musician shows every control, including Studio.'],
+  styleCycle: ['Style', 'Shows the current band. Tap to try the next style, or flip to Musician to see every style at once.'],
+  bandMix: ['Mix', 'Vocals start in front of the band. Slide these to turn the band down or bring your voice up without opening Studio.'],
 
   // ---- Export sheet
   exportLength: ['Length', 'How long the exported file is. Your loop repeats to fill it.'],

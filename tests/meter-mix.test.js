@@ -224,8 +224,8 @@ function ledClasses(html, stepAttr) {
 test('6/8 lights accent every eighth plus the two big beats; 3/4 stays on quarters', () => {
   const six = ledClasses(guideLedsHtml('6/8'), 'data-guide-step');
   assert.ok(six.find(([s, c]) => s === 0 && c.includes('beat') && c.includes('down')));
-  assert.ok(six.find(([s, c]) => s === 2 && c.includes('beat') && !c.includes('down')));
-  assert.ok(six.find(([s, c]) => s === 6 && c.includes('down')));
+  assert.ok(six.find(([s, c]) => s === 2 && c.includes('beat') && !c.includes('down') && !c.includes('mid')));
+  assert.ok(six.find(([s, c]) => s === 6 && c.includes('mid') && !c.includes('down')));
   assert.ok(six.find(([s, c]) => s === 1 && c === 'mz-guide-led'));
   const three = ledClasses(guideLedsHtml('3/4'), 'data-guide-step');
   assert.ok(three.find(([s, c]) => s === 2 && !c.includes('beat')));

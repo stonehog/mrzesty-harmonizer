@@ -1618,11 +1618,13 @@ export class SketchpadEngine {
   setDrumVolume(v) {
     this.drumVolume = Math.max(0, Math.min(1, v));
     this._applyKitGains();
+    this._emitState();
   }
 
   setBassVolume(v) {
     this.bassVolume = Math.max(0, Math.min(1, v));
     this._applyKitGains();
+    this._emitState();
   }
 
   setChopsOn(on) {
@@ -1639,6 +1641,22 @@ export class SketchpadEngine {
   setChopVolume(v) {
     this.chopVolume = Math.max(0, Math.min(1, v));
     this._applyKitGains();
+    this._emitState();
+  }
+
+  /** Mix-strip Vocals fader: average of recorded lanes, or every lane before a take. */
+  vocalMixLevel() {
+    const lanes = this.tracks.filter((t) => t.hasAudio);
+    const src = lanes.length ? lanes : this.tracks;
+    if (!src.length) return DEFAULT_VOCAL_VOLUME;
+    return src.reduce((sum, t) => sum + (Number(t.volume) || 0), 0) / src.length;
+  }
+
+  /** Move every vocal lane together (primary Mix strip). Studio LVL faders stay per lane. */
+  setVocalMix(v) {
+    const vol = Math.max(0, Math.min(1, Number(v) || 0));
+    this.tracks.forEach((_, i) => this.setTrackVolume(i, vol));
+    this._emitState();
   }
 
   _applyKitGains() {
@@ -1749,6 +1767,81 @@ export class SketchpadEngine {
       : this.bpm + ' BPM (locked to vocal take)';
     this._status('Style: ' + profile.shortName + ' · ' + profile.title + ' (' + tempoNote + ')');
     this._emitState();
+    return profile;
+  }
+
+  _mixFadeNode() {
+    return this.mixBus || this.masterGain || null;
+  }
+
+  async _rampMix(to, fadeSec = 0.01) {
+    const node = this._mixFadeNode();
+    if (!node || !this.ctx) return;
+    const fade = Math.max(0.001, Number(fadeSec) || 0.01);
+    const now = this.ctx.currentTime;
+    try {
+      node.gain.cancelScheduledValues(now);
+      node.gain.setValueAtTime(node.gain.value, now);
+      node.gain.linearRampToValueAtTime(to, now + fade);
+    } catch {
+      try {
+        node.gain.value = to;
+      } catch {
+        /* */
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.round(fade * 1000)));
+  }
+
+  /**
+   * Halt and restart playback from bar 1, beat 1 with a short fade so the vocal,
+   * harmonizer and band stay locked after a mid-loop style or groove change.
+   */
+  async restartFromBarOne({ fadeSec = 0.01 } = {}) {
+    if (!this.playing || this.recording || this.countingIn) return false;
+    await this._rampMix(0, fadeSec);
+    this._haltTransport();
+    this._currentStep = 0;
+    const node = this._mixFadeNode();
+    if (node) {
+      try {
+        node.gain.value = 0;
+      } catch {
+        /* */
+      }
+    }
+    await this.play();
+    await this._rampMix(1, fadeSec);
+    this.onBeat?.(0, 1, 1);
+    return true;
+  }
+
+  /**
+   * Apply a style. During playback, fade out, restart on bar 1 beat 1, fade in.
+   * While stopped, apply the style and leave playback stopped.
+   */
+  async switchStyle(styleId, opts = {}) {
+    const fadeSec = typeof opts.fadeSec === 'number' ? opts.fadeSec : 0.01;
+    const wasPlaying = !!this.playing && !this.recording && !this.countingIn;
+    if (wasPlaying) {
+      await this._rampMix(0, fadeSec);
+      this._haltTransport();
+      this._currentStep = 0;
+    }
+    const profile = this.applyStyle(styleId, opts);
+    if (wasPlaying) {
+      const node = this._mixFadeNode();
+      if (node) {
+        try {
+          node.gain.value = 0;
+        } catch {
+          /* */
+        }
+      }
+      await this.play();
+      await this._rampMix(1, fadeSec);
+      this.onBeat?.(0, 1, 1);
+    }
     return profile;
   }
 

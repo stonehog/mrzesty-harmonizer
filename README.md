@@ -6,6 +6,13 @@ Offline-first Music Memos–style vocal sketchpad and hardware-inspired studio c
 
 Repo: https://github.com/stonehog/mrzesty-harmonizer
 
+## v0.5.11 — Simple / Musician, Mix strip, style resync, bolder Beat Guide
+
+- **Simple / Musician** (saved on this device). Small phones open in Simple: Record, Play, Export, one tap-to-cycle Style button, and the Mix sliders. Musician shows the full style grid, key / BPM / time signature, and Studio Controls.
+- **Mix** on the Experiment screen: Vocals, Drums, Bass and Chops. Vocals start in front. The sliders use the same gains as Studio and stay in sync with those faders.
+- Changing style while the loop is playing fades for about 10 ms and restarts on **bar 1, beat 1**, so the vocal and band stay locked. If playback is stopped, the style changes and playback stays stopped.
+- The Record-screen Beat Guide is larger and higher-contrast. Beat 1 flashes; in 6/8, beat 4 gets a secondary pulse.
+
 ## v0.5.x — two-stage interface
 
 - **Stage 1 · Capture:** one big Record button, a quiet Count-in toggle and BPM/Tap, plus *Try Demo* / *Open Studio* shortcuts. Nothing else on screen.

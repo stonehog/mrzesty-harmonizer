@@ -27,6 +27,15 @@ import { tip, mountTips } from './tips.js';
 import { mountBeatPad } from './beatPadUi.js';
 import { mountBeatGuide } from './beatGuide.js';
 import { mountTheme } from './theme.js';
+import {
+  UX_SIMPLE,
+  UX_MUSICIAN,
+  resolveUxMode,
+  readSavedUxMode,
+  saveUxMode,
+  nextStyleId,
+  currentStyleLabel,
+} from './uxMode.js';
 
 /** v0.5.6: inline tip next to each Studio card title. */
 export const STUDIO_CARD_TIPS = {
@@ -374,6 +383,31 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     btn.setAttribute('aria-checked', on ? 'true' : 'false');
   }
 
+  function syncMixStrip() {
+    const setSlider = (sel, value) => {
+      const el = $(sel);
+      if (el && document.activeElement !== el) el.value = String(value);
+    };
+    setSlider('#mz-mix-vox', engine.vocalMixLevel());
+    setSlider('#mz-mix-drums', engine.drumVolume);
+    setSlider('#mz-mix-bass', engine.bassVolume);
+    setSlider('#mz-mix-chops', engine.chopVolume);
+    const drumVol = $('#drum-vol');
+    const bassVol = $('#bass-vol');
+    const chopVol = $('#chop-vol');
+    if (drumVol && document.activeElement !== drumVol) drumVol.value = String(engine.drumVolume);
+    if (bassVol && document.activeElement !== bassVol) bassVol.value = String(engine.bassVolume);
+    if (chopVol && document.activeElement !== chopVol) chopVol.value = String(engine.chopVolume);
+  }
+
+  function syncStyleCycle() {
+    const name = currentStyleLabel(engine);
+    const label = $('#mz-style-cycle-name');
+    const btn = $('#mz-style-cycle');
+    if (label) label.textContent = name;
+    if (btn) btn.setAttribute('aria-label', `Style: ${name}. Tap for the next style.`);
+  }
+
   function syncExperiment() {
     const playing = engine.playing && !engine.recording;
     els.playLabel.textContent = playing ? 'Pause' : 'Play';
@@ -387,6 +421,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     root.querySelectorAll('[data-mz-style]').forEach((b) => setRadio(b, unified && b.dataset.mzStyle === engine.drumPatternId));
     const myBeat = $('#mz-mybeat');
     if (myBeat) setRadio(myBeat, engine.usingBeatPad());
+    syncStyleCycle();
+    syncMixStrip();
     padUi?.sync();
     const { harmOn, dblOn } = voicesState();
     setSwitch(els.harm, harmOn);
@@ -529,7 +565,8 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
       if (!isReady()) await powerUp();
       dispatch({ type: 'OPEN_STUDIO' });
       if (tryStyle) {
-        root.querySelector(`[data-mz-style="${engine.styleId || 'triphop'}"]`)?.click();
+        await engine.switchStyle(engine.styleId || 'triphop');
+        if (!engine.playing) await engine.play();
       }
     } catch (err) {
       setMzStatus(err?.message || String(err));
@@ -576,12 +613,43 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     syncExperiment();
   });
 
+  async function applyUserStyle(styleId) {
+    try {
+      if (!isReady()) await powerUp();
+      await engine.switchStyle(styleId);
+      const drumPat = $('#drum-pat');
+      const bassPat = $('#bass-pat');
+      if (drumPat) drumPat.value = engine.drumPatternId;
+      if (bassPat) bassPat.value = engine.bassPatternId;
+    } catch (err) {
+      setMzStatus(err?.message || String(err));
+    }
+    syncExperiment();
+  }
+
   $('#mz-styles').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mz-style]');
     if (!b) return;
-    // Same code path as the Studio Console style pad (applies style, enables kits, starts playback).
-    root.querySelector(`[data-style-pad="${b.dataset.mzStyle}"]`)?.click();
-    syncExperiment();
+    applyUserStyle(b.dataset.mzStyle);
+  });
+
+  $('#mz-style-cycle')?.addEventListener('click', () => {
+    const current = engine.usingBeatPad() ? '' : engine.styleId || engine.drumPatternId;
+    applyUserStyle(nextStyleId(current));
+  });
+
+  const mixMap = {
+    'mz-mix-vox': (v) => engine.setVocalMix(v),
+    'mz-mix-drums': (v) => engine.setDrumVolume(v),
+    'mz-mix-bass': (v) => engine.setBassVolume(v),
+    'mz-mix-chops': (v) => engine.setChopVolume(v),
+  };
+  $('#mz-mix')?.addEventListener('input', (e) => {
+    const t = e.target;
+    const apply = mixMap[t.id];
+    if (!apply) return;
+    apply(Number(t.value));
+    syncMixStrip();
   });
 
   async function applyVoices(wantHarm, wantDbl) {
@@ -865,6 +933,38 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     setTimeout(() => (els.copyCredit.textContent = 'Copy credit'), 1800);
   });
 
+  let uxSaved = readSavedUxMode(typeof localStorage !== 'undefined' ? localStorage : null);
+  let uxMode = resolveUxMode({
+    saved: uxSaved,
+    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
+  });
+
+  function applyUxMode(mode, persist) {
+    uxMode = mode === UX_SIMPLE ? UX_SIMPLE : UX_MUSICIAN;
+    if (mz) mz.dataset.uxMode = uxMode;
+    if (typeof document !== 'undefined') document.documentElement.setAttribute('data-mz-ux', uxMode);
+    root.querySelectorAll('[data-mz-ux]').forEach((b) => setRadio(b, b.dataset.mzUx === uxMode));
+    if (persist) {
+      saveUxMode(uxMode, typeof localStorage !== 'undefined' ? localStorage : null);
+      uxSaved = uxMode;
+    }
+    if (uxMode === UX_SIMPLE && state.studioOpen) dispatch({ type: 'TOGGLE_STUDIO' });
+  }
+
+  root.querySelector('.mz-ux')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mz-ux]');
+    if (!b) return;
+    applyUxMode(b.dataset.mzUx, true);
+  });
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => {
+      if (uxSaved) return;
+      applyUxMode(resolveUxMode({ saved: null, width: window.innerWidth }), false);
+    });
+  }
+
+  applyUxMode(uxMode, false);
   syncAll();
   renderStage();
 
@@ -875,6 +975,7 @@ export function mountShell({ root, engine, powerUp, toggleRecord, isReady, meter
     dispatch,
     tips,
     padUi,
+    getUxMode: () => uxMode,
   };
 }
 

@@ -34,7 +34,7 @@ test('Stage 1, Stage 2, Beat Pad and export each carry their own tips', () => {
     'play', 'newTake', 'style', 'newBeats', 'myBeat', 'harmonizer', 'voicing', 'doubler', 'beatSync', 'syncModes', 'keySync', 'key',
     'bassOctave', 'feel', 'groove', 'autoLick', 'export', 'studio',
     'beatPad', 'padGrid', 'padKit', 'padBpm', 'padSwing', 'padLive', 'padRecord', 'padPresets', 'padUse', 'padBand', 'padSave', 'padClear',
-    'exportLength', 'credit',
+    'exportLength', 'credit', 'uxMode', 'styleCycle', 'bandMix',
   ]) {
     assert.ok(ids.has(id), 'missing tip: ' + id);
   }
@@ -82,7 +82,7 @@ test('style picker: originals, the twelve new beats, and My Beat', () => {
   const iNew = html.indexOf('New beats');
   assert.ok(iOrig < html.indexOf('data-mz-style="ska"') && html.indexOf('data-mz-style="ska"') < iNew);
   assert.ok(iNew < html.indexOf('data-mz-style="trap"'));
-  assert.match(html, /MrZesty v0\.5\.([6-9]|10)/);
+  assert.match(html, /MrZesty v0\.5\.\d+/);
 });
 
 test('Beat Pad card: 7 rows × 16 steps, kits, live pads, use / save controls', () => {
