@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Loadie · Rifle load development companion</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23f59e0b'%3E%3Cpath d='M15.5 41.2c0-7.4 7.2-12.4 16.5-12.4s16.5 5 16.5 12.4c0 8.2-6.6 14.6-16.5 14.6S15.5 49.4 15.5 41.2z'/%3E%3Cellipse cx='11.2' cy='33.5' rx='4.7' ry='6.1' transform='rotate(-28 11.2 33.5)'/%3E%3Cellipse cx='20.4' cy='21.6' rx='4.9' ry='6.6' transform='rotate(-14 20.4 21.6)'/%3E%3Cellipse cx='32' cy='17.2' rx='5.1' ry='7'/%3E%3Cellipse cx='43.6' cy='21.6' rx='4.9' ry='6.6' transform='rotate(14 43.6 21.6)'/%3E%3Cellipse cx='52.8' cy='33.5' rx='4.7' ry='6.1' transform='rotate(28 52.8 33.5)'/%3E%3C/g%3E%3Cg fill='%23fbbf24'%3E%3Cellipse cx='6.4' cy='25.2' rx='1.5' ry='3.1' transform='rotate(-34 6.4 25.2)'/%3E%3Cellipse cx='16.6' cy='12.4' rx='1.5' ry='3.3' transform='rotate(-16 16.6 12.4)'/%3E%3Cellipse cx='32' cy='7.2' rx='1.55' ry='3.4'/%3E%3Cellipse cx='47.4' cy='12.4' rx='1.5' ry='3.3' transform='rotate(16 47.4 12.4)'/%3E%3Cellipse cx='57.6' cy='25.2' rx='1.5' ry='3.1' transform='rotate(34 57.6 25.2)'/%3E%3C/g%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./css/app.css" />
+<link rel="stylesheet" href="./css/app.css?v=b356adb612" />
 <script data-goatcounter="https://mrzesty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
@@ -95,12 +95,13 @@
         </div>
       </div>
       <div class="row3">
-        <div><label>Barrel length (in) <input type="number" id="barrelLength" step="0.1" value="24" /></label></div>
+        <div><label>Barrel length (in) <input type="number" id="barrelLength" step="0.1" /></label></div>
         <div>
           <label>Barrel contour
             <select id="contour">
+              <option value="">Select contour</option>
               <option>Sporter</option>
-              <option selected>Medium</option>
+              <option>Medium</option>
               <option>Heavy</option>
               <option>Bull</option>
               <option>Carbon</option>
@@ -113,7 +114,7 @@
       <div class="row3">
         <div><label>Fire-formed H2O capacity (gr) <input type="number" id="h2o" step="0.01" /></label></div>
         <div><label>Bullet name <input type="text" id="bulletName" placeholder="Sierra 140 MatchKing" /></label></div>
-        <div><label>Bullet weight (gr) <input type="number" id="bulletWeight" step="0.1" value="140" /></label></div>
+        <div><label>Bullet weight (gr) <input type="number" id="bulletWeight" step="0.1" /></label></div>
       </div>
       <div class="row3">
         <div>
@@ -122,12 +123,12 @@
           </label>
         </div>
         <div><label>Lands (in) <input type="number" id="lands" step="0.001" placeholder="2.250" /></label></div>
-        <div><label>Desired jump (in) <input type="number" id="jump" step="0.001" value="0.020" /></label></div>
+        <div><label>Desired jump (in) <input type="number" id="jump" step="0.001" /></label></div>
       </div>
       <p class="note" id="seatedNote">Target seated measurement appears here after you enter lands and jump.</p>
       <div class="row3">
         <div><label>Brass brand / lot <input type="text" id="brass" placeholder="Lapua, lot 123" /></label></div>
-        <div><label>Brass firings <input type="number" id="firings" min="0" step="1" value="0" /></label></div>
+        <div><label>Brass firings <input type="number" id="firings" min="0" step="1" /></label></div>
         <div><label>Primer <input type="text" id="primer" placeholder="CCI BR-2" /></label></div>
       </div>
       <div><label>Powder (optional, for records) <input type="text" id="powder" placeholder="Hodgdon H4350" /></label></div>
@@ -206,7 +207,7 @@
       <div class="row3">
         <div><label>Start charge (gr) <input type="number" id="startCharge" step="0.01" /></label></div>
         <div><label>Max charge (gr) <input type="number" id="maxCharge" step="0.01" /></label></div>
-        <div><label>Increment (gr) <input type="number" id="increment" step="0.01" value="0.2" /></label></div>
+        <div><label>Increment (gr) <input type="number" id="increment" step="0.01" /></label></div>
       </div>
       <div class="row3">
         <div><label>Shots per charge <input type="number" id="shotsPer" min="1" max="10" value="1" /></label></div>
@@ -408,6 +409,6 @@
   <p class="legal">Loadie is open source under the MIT License. Companion to <a href="https://mrzesty.com/nodie/">Nodie</a>. © 2026 Brian Hanson. Cartridge table reused from Nodie.</p>
 </div>
 <div id="printTargetRoot" class="print-target-root" hidden></div>
-<script type="module" src="./js/app.js"></script>
+<script type="module" src="./js/app.js?v=703c49d55d"></script>
 </body>
 </html>

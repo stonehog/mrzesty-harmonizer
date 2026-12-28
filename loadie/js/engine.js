@@ -3,7 +3,7 @@
  * Math matches uploads/engine.py and Nodie's targets.py. Velocity targets only — never charge weights.
  */
 
-import { getCartridgeSpec, hasPressureModel } from "./cartridges.js";
+import { getCartridgeSpec, hasPressureModel } from "./cartridges.js?v=3b50a5f964";
 
 export const OBT_ODD_COEFFS = [4.42642857e-03, 2.84942857e-02, -3.18785714e-03, 2.91180952e-02];
 export const OBT_EVEN_COEFFS = [4.40803571e-03, 2.68380952e-02, -2.40148810e-03, 4.39015873e-02];

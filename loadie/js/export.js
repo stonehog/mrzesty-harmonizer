@@ -1,6 +1,6 @@
 /** Nodie CSV and .grtload export. Charges come only from the shooter's session. */
 
-import { GRAINS_TO_KG } from "./gmp.js";
+import { GRAINS_TO_KG } from "./gmp.js?v=62c5850ea2";
 
 function csvEscape(v) {
   const s = v == null ? "" : String(v);

@@ -1,6 +1,6 @@
 /** Built-in 6-dot sample target photo with a 5.0 in calibration bar. */
 
-import { calBarGeometry, headerFromSession, labelsFromShots, layoutPositions, PAGE_H, PAGE_W } from "./printTargets.js";
+import { calBarGeometry, headerFromSession, labelsFromShots, layoutPositions, PAGE_H, PAGE_W } from "./printTargets.js?v=e38b3fa4ad";
 
 export const SAMPLE6_PX_PER_IN = 100;
 

@@ -1,9 +1,9 @@
-import { buildCartridgeDb, cartridgeMismatchWarning, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js";
-import { computeVelocityWindows, coolingCadence, targetSeatedMeasurement } from "./engine.js";
-import { applyGrtloadMeta, clearComparisonCards, comparisonCardCartridge, detectKind, grtloadComparisonCard, parseGmpResults, parseGrtload, removeComparisonCard, scorePowderFile } from "./gmp.js";
-import { candidatePowders } from "./powders.js";
-import { assignDotsFromCharges, buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js";
-import { sessionVelocityStats, SD_NOTE } from "./stats.js";
+import { buildCartridgeDb, cartridgeMismatchWarning, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js?v=3b50a5f964";
+import { computeVelocityWindows, coolingCadence, targetSeatedMeasurement } from "./engine.js?v=cd2e7380e3";
+import { applyGrtloadMeta, clearComparisonCards, comparisonCardCartridge, detectKind, grtloadComparisonCard, parseGmpResults, parseGrtload, removeComparisonCard, scorePowderFile } from "./gmp.js?v=62c5850ea2";
+import { candidatePowders } from "./powders.js?v=e9b9020423";
+import { assignDotsFromCharges, buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js?v=f96a4f061b";
+import { sessionVelocityStats, SD_NOTE } from "./stats.js?v=e3a4244743";
 import {
   applyShotOffsets,
   clusterColors,
@@ -14,12 +14,12 @@ import {
   perDotStats,
   sharedPoaOverlayPoints,
   shotDot,
-} from "./target.js";
-import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js";
-import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js";
-import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js";
-import { buildTargetSvg, headerFromSession, layoutDotCount, targetSvgFilename } from "./printTargets.js";
-import { STORE_KEY, clearPersistedSession } from "./sessionStore.js";
+} from "./target.js?v=6129497245";
+import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js?v=13e31608ef";
+import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js?v=b7d7644f9d";
+import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=dfa7dd8ee5";
+import { buildTargetSvg, headerFromSession, layoutDotCount, targetSvgFilename } from "./printTargets.js?v=e38b3fa4ad";
+import { STORE_KEY, clearPersistedSession } from "./sessionStore.js?v=dfc6c85407";
 
 const STORE = STORE_KEY;
 
@@ -46,27 +46,27 @@ const state = {
   },
 };
 
-function defaultSession() {
+function emptySession() {
   return {
     rifleName: "",
-    cartridge: "6.5 Creedmoor",
-    barrelLength: 24,
-    contour: "Medium",
+    cartridge: "",
+    barrelLength: "",
+    contour: "",
     twist: "",
     h2o: "",
     bulletName: "",
-    bulletWeight: 140,
+    bulletWeight: "",
     landsType: "CBTO",
     lands: "",
-    jump: 0.02,
+    jump: "",
     brass: "",
-    firings: 0,
+    firings: "",
     primer: "",
     powder: "",
     brassCheck: {},
     startCharge: "",
     maxCharge: "",
-    increment: 0.2,
+    increment: "",
     shotsPer: 1,
     seatNote: "",
     powdersToTest: "",
@@ -80,6 +80,21 @@ function defaultSession() {
     aimColor: "red",
     sessionDate: "",
   };
+}
+
+function defaultSession() {
+  return emptySession();
+}
+
+function blankToEmpty(value) {
+  return value == null ? "" : value;
+}
+
+function numOrBlank(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const n = Number(text);
+  return Number.isFinite(n) ? n : "";
 }
 
 function showErr(msg) {
@@ -97,12 +112,12 @@ function readForm() {
   const s = state.session;
   s.rifleName = $("rifleName").value.trim();
   s.cartridge = $("cartridge").value.trim();
-  s.barrelLength = Number($("barrelLength").value);
+  s.barrelLength = numOrBlank($("barrelLength").value);
   s.contour = $("contour").value;
   s.twist = $("twist").value.trim();
   s.h2o = $("h2o").value;
   s.bulletName = $("bulletName").value.trim();
-  s.bulletWeight = Number($("bulletWeight").value);
+  s.bulletWeight = numOrBlank($("bulletWeight").value);
   s.landsType = $("landsType").value;
   s.lands = $("lands").value;
   s.jump = $("jump").value;
@@ -133,22 +148,22 @@ function writeForm() {
   const s = state.session;
   $("rifleName").value = s.rifleName || "";
   $("cartridge").value = s.cartridge || "";
-  $("barrelLength").value = s.barrelLength ?? 24;
-  $("contour").value = s.contour || "Medium";
+  $("barrelLength").value = blankToEmpty(s.barrelLength);
+  $("contour").value = s.contour || "";
   $("twist").value = s.twist || "";
-  $("h2o").value = s.h2o ?? "";
+  $("h2o").value = blankToEmpty(s.h2o);
   $("bulletName").value = s.bulletName || "";
-  $("bulletWeight").value = s.bulletWeight ?? "";
+  $("bulletWeight").value = blankToEmpty(s.bulletWeight);
   $("landsType").value = s.landsType || "CBTO";
-  $("lands").value = s.lands ?? "";
-  $("jump").value = s.jump ?? 0.02;
+  $("lands").value = blankToEmpty(s.lands);
+  $("jump").value = blankToEmpty(s.jump);
   $("brass").value = s.brass || "";
-  $("firings").value = s.firings ?? 0;
+  $("firings").value = blankToEmpty(s.firings);
   $("primer").value = s.primer || "";
   $("powder").value = s.powder || "";
-  $("startCharge").value = s.startCharge ?? "";
-  $("maxCharge").value = s.maxCharge ?? "";
-  $("increment").value = s.increment ?? 0.2;
+  $("startCharge").value = blankToEmpty(s.startCharge);
+  $("maxCharge").value = blankToEmpty(s.maxCharge);
+  $("increment").value = blankToEmpty(s.increment);
   $("shotsPer").value = s.shotsPer ?? 1;
   $("seatNote").value = s.seatNote || "";
   $("powdersToTest").value = s.powdersToTest || s.powder || "";
@@ -160,9 +175,8 @@ function writeForm() {
   $("targetLayout4").value = s.targetLayout || "multi6";
   $("aimColor3").value = s.aimColor || "red";
   $("aimColor4").value = s.aimColor || "red";
-  const today = new Date().toISOString().slice(0, 10);
-  $("sessionDate3").value = s.sessionDate || today;
-  $("sessionDate4").value = s.sessionDate || today;
+  $("sessionDate3").value = s.sessionDate || "";
+  $("sessionDate4").value = s.sessionDate || "";
   $("targetDist3").value = s.rangeYd ?? 100;
   $("targetDist4").value = s.rangeYd ?? 100;
   document.querySelectorAll("#brassCheck input").forEach((inp) => {
@@ -207,11 +221,20 @@ function setStep(n) {
 }
 
 function updateCooling() {
-  const c = coolingCadence($("contour").value);
-  $("coolNote").innerHTML = `<strong>Cooling cadence (${$("contour").value}):</strong> ${c.between} ${c.string}`;
+  const contour = $("contour").value;
+  if (!contour) {
+    $("coolNote").textContent = "Choose a barrel contour to see a cooling cadence.";
+    return;
+  }
+  const c = coolingCadence(contour);
+  $("coolNote").innerHTML = `<strong>Cooling cadence (${contour}):</strong> ${c.between} ${c.string}`;
 }
 
 function updateSeated() {
+  if ($("lands").value === "" || $("jump").value === "") {
+    $("seatedNote").textContent = "Target seated measurement appears here after you enter lands and jump.";
+    return;
+  }
   const seated = targetSeatedMeasurement($("lands").value, $("jump").value);
   if (seated == null) {
     $("seatedNote").textContent = "Target seated measurement appears here after you enter lands and jump.";
@@ -252,7 +275,13 @@ function pill(badge) {
 
 function renderWindows() {
   readForm();
-  const spec = resolveCartridge(state.db, state.session.cartridge) || getCartridgeSpec(state.db, state.session.cartridge || "6.5 Creedmoor");
+  if (!String(state.session.cartridge || "").trim()) {
+    $("windowsBox").innerHTML = `<p class="note">Enter a cartridge in Step 1 to see velocity windows.</p>`;
+    $("powderBox").innerHTML = `<p class="note">Enter a cartridge in Step 1 to see candidate powders.</p>`;
+    renderGmp();
+    return;
+  }
+  const spec = resolveCartridge(state.db, state.session.cartridge) || getCartridgeSpec(state.db, state.session.cartridge);
   state.session.cartridge = spec.name.startsWith("Other:") ? state.session.cartridge : spec.name;
   $("cartridge").value = state.session.cartridge;
   const win = computeVelocityWindows(state.db, {
@@ -937,7 +966,7 @@ function hideClearNote() {
 }
 
 function clearAllSession() {
-  state.session = defaultSession();
+  state.session = emptySession();
   state.windows = null;
   state.gmpScores = [];
   state.importedCharges = [];
@@ -972,6 +1001,10 @@ function clearAllSession() {
     $("grtStatus1").hidden = true;
     $("grtStatus1").textContent = "";
   }
+  if ($("cartStatus")) {
+    $("cartStatus").textContent = "Reference only, not load data. Max pressures are industry limits, not targets.";
+  }
+  if ($("cartList")) $("cartList").hidden = true;
   $("dotCount").disabled = true;
   $("customDots").disabled = true;
   setGmpStatus("");
@@ -1032,8 +1065,11 @@ async function handleFiles(files, preferGrt) {
   showErr("");
   const list = [...(files || [])].filter(Boolean);
   if (!list.length) throw new Error("No files were selected.");
-  const spec = resolveCartridge(state.db, $("cartridge").value) || getCartridgeSpec(state.db, $("cartridge").value || "6.5 Creedmoor");
-  const maxPsi = spec.saami_max_psi;
+  const typedCartridge = $("cartridge").value.trim();
+  const spec = typedCartridge
+    ? resolveCartridge(state.db, typedCartridge) || getCartridgeSpec(state.db, typedCartridge)
+    : null;
+  const maxPsi = spec ? spec.saami_max_psi : null;
   let grtCount = 0;
   let gmpCount = 0;
   const errors = [];

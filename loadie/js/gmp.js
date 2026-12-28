@@ -3,7 +3,7 @@
  * Format reader only — no GMP solver code. Modeled numbers are display-only.
  */
 
-import { child, children, decodeUri, localName, parseXml, walk } from "./xml.js";
+import { child, children, decodeUri, localName, parseXml, walk } from "./xml.js?v=bc78ee1ed6";
 
 export const GRAINS_TO_KG = 0.00006479891;
 export const GRAMS_TO_GRAINS = 15.4323584;
@@ -267,7 +267,7 @@ function massToGrains(value, unit) {
 }
 
 function chargeFromPropellant(fields) {
-  for (const key of ["charge", "menge", "mprop", "weight", "mass", "Charge"]) {
+  for (const key of ["mc", "charge", "menge", "mprop", "weight", "mass", "Charge"]) {
     const rec = fields[key];
     if (!rec) continue;
     const n = numField(fields, key);
@@ -292,7 +292,7 @@ function chargeFromMeasurements(inner) {
 }
 
 function densityFromPropellant(fields) {
-  for (const key of ["rho", "density", "bulkdensity", "bulkDensity", "schuettdichte"]) {
+  for (const key of ["pcd", "rho", "density", "bulkdensity", "bulkDensity", "schuettdichte"]) {
     const rec = fields[key];
     if (!rec) continue;
     const n = numField(fields, key);
