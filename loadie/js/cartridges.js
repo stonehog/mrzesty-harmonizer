@@ -102,6 +102,44 @@ export function resolveCartridge(db, name) {
   return null;
 }
 
+export function cartridgesEquivalent(db, a, b) {
+  const left = String(a || "").trim();
+  const right = String(b || "").trim();
+  if (!left || !right || left === "—" || right === "—") return false;
+  if (normCart(left) === normCart(right)) return true;
+  const ra = resolveCartridge(db, left);
+  const rb = resolveCartridge(db, right);
+  if (ra && rb) return ra.name === rb.name;
+  const namesOf = (spec) =>
+    new Set([normCart(spec.name), normCart(spec.label), ...(spec.aliases || []).map(normCart)].filter(Boolean));
+  if (ra && !rb) {
+    const names = namesOf(ra);
+    return cartridgeLookupCandidates(right).some((c) => names.has(normCart(c)));
+  }
+  if (rb && !ra) {
+    const names = namesOf(rb);
+    return cartridgeLookupCandidates(left).some((c) => names.has(normCart(c)));
+  }
+  const leftCands = new Set(cartridgeLookupCandidates(left).map(normCart));
+  return cartridgeLookupCandidates(right).some((c) => leftCands.has(normCart(c)));
+}
+
+export function cartridgeMismatchWarning(db, importedName, sessionName) {
+  const imported = String(importedName || "").trim();
+  const session = String(sessionName || "").trim();
+  if (!imported || imported === "—" || !session) return null;
+  if (cartridgesEquivalent(db, imported, session)) return null;
+  const importedResolved = resolveCartridge(db, imported);
+  const sessionResolved = resolveCartridge(db, session);
+  const importedLabel = (importedResolved && importedResolved.name) || imported;
+  const sessionLabel = (sessionResolved && sessionResolved.name) || session;
+  return {
+    imported: importedLabel,
+    session: sessionLabel,
+    message: `Different cartridge: ${importedLabel} (Step 1 is ${sessionLabel})`,
+  };
+}
+
 export function getCartridgeSpec(db, name) {
   const raw = String(name || "").trim();
   if (db[raw]) return db[raw];

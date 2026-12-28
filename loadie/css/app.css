@@ -21,8 +21,18 @@ input[type=text], input[type=number], select, textarea {
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(122,162,255,.25); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 16px; }
+.row4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 0 16px; }
 .drop { display: block; border: 2px dashed #3f3f46; border-radius: 16px; padding: 24px 20px; text-align: center; cursor: pointer; background: var(--card2); margin: 8px 0 0; font-weight: 400; }
 .drop:hover, .drop.over { border-color: var(--accent); background: #1a1f2c; }
+.gmp-status { margin-top: 10px; }
+.gmp-status.bad { color: #fecaca; }
+.gmp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 8px; }
+.gmp-head h3 { margin: 0; }
+.gmp-mismatch { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: #2a1414; border: 1px solid #7f1d1d; color: #fecaca; font-size: 15px; font-weight: 650; }
+.gmp-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.gmp-remove { flex: none; min-width: 36px; padding: 4px 10px; line-height: 1.2; font-size: 18px; }
+.gmp-mismatch-badge { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(248,113,113,.12); color: #fecaca; font-size: 14px; font-weight: 650; }
+.powder-card.mismatch { border-color: #7f1d1d; }
 .drop .big { font-size: 18px; font-weight: 650; }
 .drop input { display: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
@@ -78,13 +88,26 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .legal a { color: var(--muted); }
 .powder-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 8px 0; }
 h3 { font-size: 20px; margin: 18px 0 8px; }
+.target-pack { margin-top: 22px; padding-top: 8px; border-top: 1px solid var(--line); }
+.target-preview { background: #fff; border-radius: 12px; overflow: auto; border: 1px solid var(--line); }
+.target-preview img, .print-target-root img { width: 100%; height: auto; display: block; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.print-target-root, .target-preview { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.overlay-wrap { background: #0f0f12; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; max-width: 640px; }
+#overlay { display: block; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.print-target-root { display: none; }
+.print-target-root svg { width: 8.5in; height: 11in; display: block; }
 @media (max-width: 720px) {
   .wrap { padding: 22px 14px 60px; }
   h1 { font-size: 28px; }
-  .row, .row3, .picks, .stats { grid-template-columns: 1fr; }
+  .row, .row3, .row4, .picks, .stats { grid-template-columns: 1fr; }
   .card { padding: 18px; }
 }
 @media print {
+  @page { size: letter portrait; margin: 0.25in; }
+  @page targetpage { size: letter portrait; margin: 0; }
   body { background: #fff; color: #000; font-size: 12px; }
   .tabs, .no-print, .legal, .lead, .tagline, header, .disclaimer, #panel-3 .note, #panel-3 .row3, #panel-3 .actions { display: none !important; }
   .panel { display: none !important; }
@@ -97,4 +120,13 @@ h3 { font-size: 20px; margin: 18px 0 8px; }
   }
   .sheet-print { display: block !important; }
   .sheet-print h3, .sheet-print p { color: #000; }
+  body.print-targets { background: #fff; page: targetpage; }
+  body.print-targets .wrap { display: none !important; }
+  body.print-targets .print-target-root { display: block !important; }
+  body.print-targets .print-target-root,
+  body.print-targets .print-target-root img {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.print-targets .print-target-root img { width: 8.5in; height: 11in; }
 }

@@ -1,6 +1,14 @@
 /** Target geometry: scale calibration, inches/MOA, mean radius, dispersion, adjacent-charge clusters. */
 
+import { groupStats } from "./stats.js";
+
 export const MOA_INCHES_AT_100YD = 1.0471975512;
+
+export const CALIBRATION_PRESETS = {
+  loadieBar: { id: "loadieBar", label: '5.0" Loadie bar', inches: 5.0 },
+  grid: { id: "grid", label: '1.0" grid', inches: 1.0 },
+  cardboardDot: { id: "cardboardDot", label: '0.5" dot (cardboard)', inches: 0.5 },
+};
 
 export function inchesPerPixel(p1, p2, knownInches) {
   const dx = p2.x - p1.x;
@@ -132,6 +140,104 @@ export function detectSweetSpots(shots, rangeYd = 100, opts = {}) {
     if (picked.length >= 3) break;
   }
   return picked;
+}
+
+export function shotDot(shot) {
+  const n = Math.trunc(Number(shot && shot.target_dot));
+  return n > 0 ? n : 1;
+}
+
+/** Convert a plotted pixel to inches from that shot's own POA. */
+export function shotOffsetFromPoa(pt, poa, scale) {
+  const inches = pixelToInches(pt, poa, scale);
+  return {
+    x: Math.round(inches.x * 1000) / 1000,
+    y: Math.round(inches.y * 1000) / 1000,
+  };
+}
+
+export function poaForShot(shot, poas, fallbackPoa) {
+  const dot = shotDot(shot);
+  if (poas && poas[dot]) return poas[dot];
+  if (poas && poas[String(dot)]) return poas[String(dot)];
+  return fallbackPoa || null;
+}
+
+/**
+ * Recompute each plotted shot's inch offsets from its assigned POA.
+ * Single-POA mode uses one origin; multi-dot mode uses Dot N's POA.
+ */
+export function applyShotOffsets(shots, { poa, poas, scale, mode = "single" } = {}) {
+  if (!(scale > 0)) return shots;
+  for (const s of shots || []) {
+    if (s.px == null || s.py == null) continue;
+    const origin = mode === "multi" ? poaForShot(s, poas, poa) : poa;
+    if (!origin) continue;
+    const off = shotOffsetFromPoa({ x: s.px, y: s.py }, origin, scale);
+    s.x_in = off.x;
+    s.y_in = off.y;
+    s.plotted = true;
+  }
+  return shots;
+}
+
+/**
+ * Shared-POA overlay points: each shot is already stored as an offset from its
+ * own POA, so plotting x_in/y_in puts every dot on one (0, 0) origin.
+ */
+export function sharedPoaOverlayPoints(shots) {
+  return (shots || [])
+    .filter((s) => s.x_in != null && s.y_in != null)
+    .map((s) => ({
+      shot_num: s.shot_num,
+      target_dot: shotDot(s),
+      charge_gr: s.charge_gr,
+      x_in: s.x_in,
+      y_in: s.y_in,
+    }));
+}
+
+export function dotsShareAlignedOffsets(a, b, tol = 0.002) {
+  return Math.abs(a.x_in - b.x_in) <= tol && Math.abs(a.y_in - b.y_in) <= tol;
+}
+
+export function perDotStats(shots, rangeYd = 100) {
+  const plotted = (shots || []).filter((s) => s.x_in != null && s.y_in != null);
+  const dots = [...new Set((shots || []).map((s) => shotDot(s)))].sort((a, b) => a - b);
+  return dots.map((dot) => {
+    const group = (shots || []).filter((s) => shotDot(s) === dot);
+    const plottedGroup = group.filter((s) => s.x_in != null && s.y_in != null);
+    const metrics = groupMetrics(plottedGroup, rangeYd);
+    const charges = [
+      ...new Set(
+        group
+          .map((s) => s.charge_gr)
+          .filter((c) => c != null && Number.isFinite(Number(c)))
+          .map((c) => Number(c).toFixed(2)),
+      ),
+    ];
+    const withV = group.filter((s) => s.velocity_fps != null && Number.isFinite(Number(s.velocity_fps)));
+    const velCharges = new Set(withV.map((s) => (s.charge_gr == null ? "none" : Number(s.charge_gr).toFixed(2))));
+    const velocity = groupStats(
+      withV.map((s) => Number(s.velocity_fps)),
+      { singleCharge: velCharges.size <= 1 },
+    );
+    return {
+      dot,
+      n: group.length,
+      plotted: plottedGroup.length,
+      charges,
+      charge_label: charges.length ? charges.join(", ") + " gr" : "—",
+      metrics,
+      velocity,
+    };
+  }).filter((row) => row.n > 0 || plotted.some((s) => shotDot(s) === row.dot));
+}
+
+export const DOT_COLORS = ["#7aa2ff", "#4ade80", "#fbbf24", "#f472b6", "#22d3ee", "#fb7185", "#c084fc", "#34d399", "#f97316"];
+
+export function colorForDot(dot) {
+  return DOT_COLORS[(Math.max(1, Number(dot) || 1) - 1) % DOT_COLORS.length];
 }
 
 export function clusterColors(shots) {

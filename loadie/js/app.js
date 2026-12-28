@@ -1,12 +1,24 @@
-import { buildCartridgeDb, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js";
+import { buildCartridgeDb, cartridgeMismatchWarning, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js";
 import { computeVelocityWindows, coolingCadence, targetSeatedMeasurement } from "./engine.js";
-import { applyGrtloadMeta, detectKind, parseGmpResults, parseGrtload, scorePowderFile } from "./gmp.js";
+import { applyGrtloadMeta, clearComparisonCards, comparisonCardCartridge, detectKind, grtloadComparisonCard, parseGmpResults, parseGrtload, removeComparisonCard, scorePowderFile } from "./gmp.js";
 import { candidatePowders } from "./powders.js";
-import { buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js";
+import { assignDotsFromCharges, buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js";
 import { sessionVelocityStats, SD_NOTE } from "./stats.js";
-import { clusterColors, detectSweetSpots, groupMetrics, inchesPerPixel, pixelToInches } from "./target.js";
+import {
+  applyShotOffsets,
+  clusterColors,
+  colorForDot,
+  detectSweetSpots,
+  groupMetrics,
+  inchesPerPixel,
+  perDotStats,
+  sharedPoaOverlayPoints,
+  shotDot,
+} from "./target.js";
 import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js";
 import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js";
+import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js";
+import { buildTargetSvg, headerFromSession, layoutDotCount, targetSvgFilename } from "./printTargets.js";
 
 const STORE = "loadie.v1.session";
 
@@ -17,11 +29,14 @@ const state = {
   windows: null,
   gmpScores: [],
   importedCharges: [],
+  gmpStatus: "",
   plot: {
     img: null,
     mode: "cal1",
     cal: [],
     poa: null,
+    poas: {},
+    nextDot: 1,
     scale: null,
     zoom: 1,
     panX: 0,
@@ -57,6 +72,12 @@ function defaultSession() {
     rangeYd: 100,
     shots: [],
     ladderSource: null,
+    targetMode: "single",
+    dotCount: 6,
+    customDots: 6,
+    targetLayout: "multi6",
+    aimColor: "red",
+    sessionDate: "",
   };
 }
 
@@ -95,6 +116,12 @@ function readForm() {
   s.seatNote = $("seatNote").value.trim();
   s.powdersToTest = $("powdersToTest").value.trim();
   s.rangeYd = Number($("rangeYd").value) || 100;
+  s.targetMode = $("targetMode").value || "single";
+  s.dotCount = $("dotCount").value || "6";
+  s.customDots = Number($("customDots").value) || 6;
+  s.targetLayout = $("targetLayout3").value || $("targetLayout4").value || "multi6";
+  s.aimColor = ($("aimColor3") && $("aimColor3").value) || ($("aimColor4") && $("aimColor4").value) || "red";
+  s.sessionDate = $("sessionDate3").value || $("sessionDate4").value || "";
   s.brassCheck = {};
   document.querySelectorAll("#brassCheck input").forEach((inp) => {
     s.brassCheck[inp.dataset.k] = inp.checked;
@@ -125,6 +152,18 @@ function writeForm() {
   $("seatNote").value = s.seatNote || "";
   $("powdersToTest").value = s.powdersToTest || s.powder || "";
   $("rangeYd").value = s.rangeYd ?? 100;
+  $("targetMode").value = s.targetMode || "single";
+  $("dotCount").value = s.dotCount || "6";
+  $("customDots").value = s.customDots ?? 6;
+  $("targetLayout3").value = s.targetLayout || "multi6";
+  $("targetLayout4").value = s.targetLayout || "multi6";
+  $("aimColor3").value = s.aimColor || "red";
+  $("aimColor4").value = s.aimColor || "red";
+  const today = new Date().toISOString().slice(0, 10);
+  $("sessionDate3").value = s.sessionDate || today;
+  $("sessionDate4").value = s.sessionDate || today;
+  $("targetDist3").value = s.rangeYd ?? 100;
+  $("targetDist4").value = s.rangeYd ?? 100;
   document.querySelectorAll("#brassCheck input").forEach((inp) => {
     inp.checked = !!(s.brassCheck && s.brassCheck[inp.dataset.k]);
   });
@@ -152,11 +191,16 @@ function setStep(n) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.step === String(n)));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${n}`));
   if (n === 2) renderWindows();
-  if (n === 3) renderSheet();
+  if (n === 3) {
+    renderSheet();
+    renderTargetPack();
+  }
   if (n === 4) {
     renderManual();
     renderMetrics();
     drawPlot();
+    renderTargetPack();
+    syncModebar();
   }
   if (n === 5) renderHandoff();
 }
@@ -252,29 +296,114 @@ function renderWindows() {
   const cand = candidatePowders(spec);
   $("powderBox").innerHTML = `<p class="note"><strong>${cand.class_label}</strong> · burn-rate band: ${cand.burn_band}. ${cand.note}</p>` +
     cand.powders
-      .map((p) => `<div class="powder-card"><strong>${p.name}</strong> · ${p.burn}<div class="muted">${p.temp}</div></div>`)
+      .map((p) => `<div class="powder-card"><strong>${p.name}</strong> · <span class="badge">${p.burn_tier || p.burn}</span><div class="muted">${p.temp}</div></div>`)
       .join("");
+  renderGmp();
+}
+
+function setGmpStatus(msg, isErr = false) {
+  state.gmpStatus = msg || "";
+  const el = $("gmpStatus");
+  if (!el) return;
+  el.hidden = !msg;
+  el.textContent = msg || "";
+  el.classList.toggle("bad", !!isErr);
+}
+
+function sessionCartridgeName() {
+  return (($("cartridge") && $("cartridge").value) || state.session.cartridge || "").trim();
+}
+
+function cardMismatch(card) {
+  return cartridgeMismatchWarning(state.db, comparisonCardCartridge(card), sessionCartridgeName());
+}
+
+function syncGmpChrome() {
+  const clearBtn = $("clearGmp");
+  const hasCards = state.gmpScores.length > 0;
+  if (clearBtn) {
+    clearBtn.hidden = !hasCards;
+    clearBtn.disabled = !hasCards;
+  }
+  const banner = $("gmpMismatch");
+  if (!banner) return;
+  const mismatches = state.gmpScores.map(cardMismatch).filter(Boolean);
+  if (!mismatches.length) {
+    banner.hidden = true;
+    banner.textContent = "";
+    return;
+  }
+  const sessionCart = sessionCartridgeName() || "the current cartridge";
+  banner.hidden = false;
+  banner.textContent =
+    mismatches.length === 1
+      ? `Cartridge mismatch: 1 comparison card does not match Step 1 (${sessionCart}).`
+      : `Cartridge mismatch: ${mismatches.length} comparison cards do not match Step 1 (${sessionCart}).`;
+}
+
+function clearGmpComparison() {
+  state.gmpScores = clearComparisonCards();
+  state.importedCharges = [];
+  setGmpStatus("");
+  persist();
+  renderGmp();
+}
+
+function removeGmpCard(filename) {
+  state.gmpScores = removeComparisonCard(state.gmpScores, filename);
+  if (!state.gmpScores.length) {
+    state.importedCharges = [];
+    setGmpStatus("");
+  }
+  persist();
   renderGmp();
 }
 
 function renderGmp() {
   const box = $("gmpBox");
+  if (state.gmpStatus) setGmpStatus(state.gmpStatus, false);
+  syncGmpChrome();
   if (!state.gmpScores.length) {
     box.innerHTML = `<p class="note">No GMP files loaded yet.</p>`;
     return;
   }
   box.innerHTML = state.gmpScores
     .map((p) => {
+      const isGrt = p.source === "grt_input";
+      const mismatch = cardMismatch(p);
       const rows = p.rows
-        .map(
-          (r) => `<tr><td>${r.charge_gr ?? "—"}</td><td>${r.burn_ratio_pct ?? "—"} ${pill(r.burn_badge)}</td>
+        .map((r) => {
+          if (isGrt) {
+            return `<tr>
+              <td>${p.title || p.filename}</td>
+              <td>${p.powder_name || "—"}</td>
+              <td>${r.charge_gr ?? "—"}</td>
+              <td>${r.cartridge || "—"} · ${r.bullet || "—"}</td>
+              <td>${r.load_ratio_pct ?? "—"}</td>
+              <td>—</td>
+              <td><span class="badge">GRT input</span></td>
+            </tr>`;
+          }
+          return `<tr><td>${r.charge_gr ?? "—"}</td><td>${r.burn_ratio_pct ?? "—"} ${pill(r.burn_badge)}</td>
           <td>${r.load_ratio_pct ?? "—"} ${pill(r.fill_badge)}</td>
           <td>${r.peak_psi ?? "—"} / ${r.pct_of_max ?? "—"}% ${pill(r.pressure_badge)}</td>
-          <td>${pill(r.overall)}</td></tr>`,
-        )
+          <td>${pill(r.overall)}</td></tr>`;
+        })
         .join("");
-      return `<div class="powder-card"><strong>${p.powder_name}</strong> ${pill(p.overall)}
-        <span class="badge gmp">${p.label}</span>
+      const removeBtn = `<button type="button" class="btn gmp-remove" data-filename="${String(p.filename || "").replace(/"/g, "&quot;")}" aria-label="Remove ${p.powder_name || p.filename}">×</button>`;
+      const warn = mismatch ? `<p class="gmp-mismatch-badge">${mismatch.message}</p>` : "";
+      if (isGrt) {
+        return `<div class="powder-card${mismatch ? " mismatch" : ""}">
+        <div class="gmp-card-head"><div><strong>${p.powder_name}</strong>
+        <span class="badge">GRT input</span>
+        <div class="muted">${p.filename}</div></div>${removeBtn}</div>
+        ${warn}
+        <div class="scroll"><table class="tbl"><thead><tr><th>File / title</th><th>Powder</th><th>Charge (gr)</th><th>Cartridge / bullet</th><th>Fill %</th><th>Burn %</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+      }
+      return `<div class="powder-card${mismatch ? " mismatch" : ""}">
+        <div class="gmp-card-head"><div><strong>${p.powder_name}</strong> ${pill(p.overall)}
+        <span class="badge gmp">${p.label || "GMP modeled — display only"}</span></div>${removeBtn}</div>
+        ${warn}
         <div class="scroll"><table class="tbl"><thead><tr><th>Charge (from file)</th><th>Burn %</th><th>Fill %</th><th>Peak psi / % max</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     })
     .join("");
@@ -292,7 +421,7 @@ function renderSheet() {
       (sh, i) => `<tr>
       <td>#${sh.shot_num}</td>
       <td>${Number(sh.charge_gr).toFixed(2)}</td>
-      <td>${sh.target_dot}</td>
+      <td><input data-i="${i}" data-f="target_dot" type="number" min="1" max="12" step="1" value="${sh.target_dot ?? 1}" /></td>
       <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${sh.velocity_fps ?? ""}" /></td>
       <td><input data-i="${i}" data-f="pressure_flat_primer" type="checkbox" ${sh.pressure_flat_primer ? "checked" : ""} /></td>
       <td><input data-i="${i}" data-f="pressure_ejector" type="checkbox" ${sh.pressure_ejector ? "checked" : ""} /></td>
@@ -314,9 +443,42 @@ function renderSheet() {
       const sh = state.session.shots[Number(inp.dataset.i)];
       if (inp.type === "checkbox") sh[inp.dataset.f] = inp.checked;
       else if (inp.dataset.f === "velocity_fps") sh.velocity_fps = inp.value === "" ? null : Number(inp.value);
+      else if (inp.dataset.f === "target_dot") sh.target_dot = Math.max(1, Math.trunc(Number(inp.value) || 1));
       else sh[inp.dataset.f] = inp.value;
       persist();
+      renderTargetPack();
     });
+  });
+}
+
+function isMulti() {
+  return (state.session.targetMode || $("targetMode")?.value) === "multi";
+}
+
+function activeDotCount() {
+  const sel = $("dotCount") ? $("dotCount").value : state.session.dotCount;
+  if (sel === "custom") return Math.min(12, Math.max(2, Math.trunc(Number($("customDots").value) || 6)));
+  return Math.max(1, Math.trunc(Number(sel) || 6));
+}
+
+function currentLayout() {
+  return ($("targetLayout3") && $("targetLayout3").value) || state.session.targetLayout || "multi6";
+}
+
+function syncLayoutControls(layout) {
+  if ($("targetLayout3")) $("targetLayout3").value = layout;
+  if ($("targetLayout4")) $("targetLayout4").value = layout;
+  state.session.targetLayout = layout;
+}
+
+function snapshotPlot() {
+  const p = state.plot;
+  return JSON.stringify({
+    cal: p.cal,
+    poa: p.poa,
+    poas: p.poas,
+    nextDot: p.nextDot,
+    shots: state.session.shots.map((s) => ({ n: s.shot_num, px: s.px, py: s.py })),
   });
 }
 
@@ -367,11 +529,19 @@ function drawPlot() {
     }
   };
   p.cal.forEach((c, i) => mark(c, "#fbbf24", `C${i + 1}`));
-  mark(p.poa, "#7aa2ff", "POA");
+  if (isMulti()) {
+    for (const [dot, poa] of Object.entries(p.poas || {})) {
+      mark(poa, colorForDot(dot), `D${dot}`);
+    }
+  } else {
+    mark(p.poa, "#7aa2ff", "POA");
+  }
   const colored = clusterColors(state.session.shots || []);
   for (const s of state.session.shots || []) {
     if (s.px == null) continue;
-    const col = (colored.find((c) => c.shot_num === s.shot_num) || {}).color || "#4ade80";
+    const col = isMulti()
+      ? colorForDot(shotDot(s))
+      : (colored.find((c) => c.shot_num === s.shot_num) || {}).color || "#4ade80";
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(s.px, s.py, 6, 0, Math.PI * 2);
@@ -380,7 +550,7 @@ function drawPlot() {
     ctx.font = `${13 / p.zoom}px sans-serif`;
     ctx.fillText(`#${s.shot_num} ${s.charge_gr != null ? Number(s.charge_gr).toFixed(1) : ""}`, s.px + 8, s.py - 8);
   }
-  if (p.poa && p.scale) {
+  if (!isMulti() && p.poa && p.scale) {
     const m = groupMetrics(state.session.shots || [], state.session.rangeYd);
     if (m.center && m.extreme_spread_in) {
       ctx.strokeStyle = "rgba(122,162,255,.8)";
@@ -399,19 +569,36 @@ function applyShotPixel(shot, pt) {
   const p = state.plot;
   shot.px = pt.x;
   shot.py = pt.y;
-  if (p.poa && p.scale) {
-    const inches = pixelToInches(pt, p.poa, p.scale);
-    shot.x_in = Math.round(inches.x * 1000) / 1000;
-    shot.y_in = Math.round(inches.y * 1000) / 1000;
-    shot.plotted = true;
+  applyShotOffsets([shot], {
+    poa: p.poa,
+    poas: p.poas,
+    scale: p.scale,
+    mode: isMulti() ? "multi" : "single",
+  });
+}
+
+function refreshPlottedOffsets() {
+  applyShotOffsets(state.session.shots || [], {
+    poa: state.plot.poa,
+    poas: state.plot.poas,
+    scale: state.plot.scale,
+    mode: isMulti() ? "multi" : "single",
+  });
+}
+
+function nextUnsetDot() {
+  const n = activeDotCount();
+  for (let d = 1; d <= n; d++) {
+    if (!state.plot.poas[d]) return d;
   }
+  return 0;
 }
 
 function onPlotClick(evt) {
   if (!state.plot.img) return;
   const pt = canvasPoint(evt);
   const p = state.plot;
-  p.history.push(JSON.stringify({ cal: p.cal, poa: p.poa, shots: state.session.shots.map((s) => ({ n: s.shot_num, px: s.px, py: s.py })) }));
+  p.history.push(snapshotPlot());
   if (p.mode === "cal1") {
     p.cal = [pt];
     p.mode = "cal2";
@@ -421,15 +608,39 @@ function onPlotClick(evt) {
     try {
       p.scale = inchesPerPixel(p.cal[0], p.cal[1], Number($("knownIn").value) || 1);
       p.mode = "poa";
-      $("plotHint").textContent = `Scale set: ${(1 / p.scale).toFixed(1)} px/in. Click POA.`;
+      if (isMulti()) {
+        p.nextDot = nextUnsetDot() || 1;
+        $("plotHint").textContent = `Scale set: ${(1 / p.scale).toFixed(1)} px/in. Click Dot ${p.nextDot} POA.`;
+      } else {
+        $("plotHint").textContent = `Scale set: ${(1 / p.scale).toFixed(1)} px/in. Click POA.`;
+      }
     } catch (e) {
       showErr(e.message);
     }
   } else if (p.mode === "poa") {
-    p.poa = pt;
-    p.mode = "shot";
-    $("plotHint").textContent = "Click shot #1, then each later shot in firing order.";
-    for (const s of state.session.shots || []) if (s.px != null) applyShotPixel(s, { x: s.px, y: s.py });
+    if (isMulti()) {
+      const dot = p.nextDot || nextUnsetDot() || 1;
+      p.poas[dot] = pt;
+      if (dot === 1) p.poa = pt;
+      const next = nextUnsetDot();
+      if (next) {
+        p.nextDot = next;
+        $("plotHint").textContent = `Click Dot ${next} POA.`;
+      } else {
+        p.mode = "shot";
+        const left = nextShotIndex();
+        const shot = left >= 0 ? state.session.shots[left] : null;
+        $("plotHint").textContent = shot
+          ? `Click shot #${shot.shot_num} (Dot ${shotDot(shot)}).`
+          : "All dot POAs set. Build the bench sheet, then click shots.";
+      }
+      refreshPlottedOffsets();
+    } else {
+      p.poa = pt;
+      p.mode = "shot";
+      $("plotHint").textContent = "Click shot #1, then each later shot in firing order.";
+      refreshPlottedOffsets();
+    }
   } else if (p.mode === "shot") {
     if (!state.session.shots.length) {
       showErr("Build the bench sheet first so shots have numbers and charges.");
@@ -440,11 +651,22 @@ function onPlotClick(evt) {
       showErr("All shots are plotted. Undo or clear to re-click.");
       return;
     }
-    applyShotPixel(state.session.shots[idx], pt);
+    const shot = state.session.shots[idx];
+    if (isMulti() && !p.poas[shotDot(shot)]) {
+      showErr(`Set Dot ${shotDot(shot)} POA before plotting shot #${shot.shot_num}.`);
+      return;
+    }
+    applyShotPixel(shot, pt);
     const left = nextShotIndex();
-    $("plotHint").textContent = left < 0 ? "All shots plotted." : `Click shot #${state.session.shots[left].shot_num}.`;
+    if (left < 0) $("plotHint").textContent = "All shots plotted.";
+    else {
+      const nxt = state.session.shots[left];
+      $("plotHint").textContent = isMulti()
+        ? `Click shot #${nxt.shot_num} (Dot ${shotDot(nxt)}).`
+        : `Click shot #${nxt.shot_num}.`;
+    }
   }
-  document.querySelectorAll("#modebar .btn").forEach((b) => b.classList.toggle("on", b.dataset.mode === p.mode));
+  syncModebar();
   persist();
   drawPlot();
   renderManual();
@@ -482,6 +704,7 @@ function renderManual() {
     .map(
       (s, i) => `<tr>
       <td>#${s.shot_num}</td><td>${s.charge_gr != null ? Number(s.charge_gr).toFixed(2) : ""}</td>
+      <td>${shotDot(s)}</td>
       <td><input data-i="${i}" data-f="x_in" type="number" step="0.001" value="${s.x_in ?? ""}" /></td>
       <td><input data-i="${i}" data-f="y_in" type="number" step="0.001" value="${s.y_in ?? ""}" /></td>
       <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${s.velocity_fps ?? ""}" /></td>
@@ -489,7 +712,7 @@ function renderManual() {
     </tr>`,
     )
     .join("");
-  $("manualBox").innerHTML = `<table class="tbl"><thead><tr><th>Shot</th><th>Charge</th><th>X (in)</th><th>Y (in)</th><th>fps</th><th>Pressure signs</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $("manualBox").innerHTML = `<table class="tbl"><thead><tr><th>Shot</th><th>Charge</th><th>Dot #</th><th>X (in)</th><th>Y (in)</th><th>fps</th><th>Pressure signs</th></tr></thead><tbody>${rows}</tbody></table>`;
   $("manualBox").querySelectorAll("input").forEach((inp) => {
     inp.addEventListener("change", () => {
       const s = state.session.shots[Number(inp.dataset.i)];
@@ -526,60 +749,325 @@ function renderMetrics() {
         )
         .join("")
     : `<p class="note">Plot at least three adjacent ladder shots to look for a tight POI window.</p>`;
+  renderPerDot();
+  drawOverlay();
+}
+
+function renderPerDot() {
+  const box = $("multiDotBox");
+  if (!box) return;
+  box.hidden = !isMulti();
+  if (!isMulti()) return;
+  const rows = perDotStats(state.session.shots || [], state.session.rangeYd);
+  if (!rows.length) {
+    $("perDotBox").innerHTML = `<p class="note">Assign Dot # on the bench sheet, then plot each dot’s POA and shots.</p>`;
+    $("overlayLegend").innerHTML = "";
+    return;
+  }
+  const body = rows
+    .map((r) => {
+      const m = r.metrics;
+      const v = r.velocity;
+      const sd = v.sd_shown ? `${v.sd} fps` : "—";
+      return `<tr>
+        <td>Dot ${r.dot}</td>
+        <td>${r.plotted}/${r.n}</td>
+        <td>${r.charge_label}</td>
+        <td>${m.extreme_spread_in == null ? "—" : `${m.extreme_spread_in}" / ${m.extreme_spread_moa} MOA`}</td>
+        <td>${m.vertical_in == null ? "—" : `${m.vertical_in}" / ${m.vertical_moa} MOA`}</td>
+        <td>${m.horizontal_in == null ? "—" : `${m.horizontal_in}" / ${m.horizontal_moa} MOA`}</td>
+        <td>${m.mean_radius_in == null ? "—" : `${m.mean_radius_in}" / ${m.mean_radius_moa} MOA`}</td>
+        <td>${v.avg == null ? "—" : `${v.avg} fps`}</td>
+        <td>${v.es == null ? "—" : `${v.es} fps`}</td>
+        <td>${sd}</td>
+      </tr>`;
+    })
+    .join("");
+  $("perDotBox").innerHTML = `<table class="tbl" id="perDotTable"><thead><tr>
+    <th>Dot</th><th>Shots</th><th>Charge / label</th><th>Group size</th><th>Vertical</th><th>Horizontal</th><th>Mean radius</th><th>Vel. avg</th><th>Vel. ES</th><th>Vel. SD</th>
+  </tr></thead><tbody>${body}</tbody></table>`;
+  $("overlayLegend").innerHTML = rows
+    .map((r) => `<span><i style="background:${colorForDot(r.dot)}"></i>Dot ${r.dot} · ${r.charge_label}</span>`)
+    .join("");
+}
+
+function drawOverlay() {
+  const canvas = $("overlay");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#111";
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  const cy = H / 2;
+  const pts = sharedPoaOverlayPoints(state.session.shots || []);
+  const maxAbs = Math.max(0.6, ...pts.map((p) => Math.max(Math.abs(p.x_in), Math.abs(p.y_in))), 0.6);
+  const pxPerIn = (Math.min(W, H) * 0.42) / maxAbs;
+  ctx.strokeStyle = "#2a2a2e";
+  ctx.lineWidth = 1;
+  for (let i = -4; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * pxPerIn, 20);
+    ctx.lineTo(cx + i * pxPerIn, H - 20);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(20, cy + i * pxPerIn);
+    ctx.lineTo(W - 20, cy + i * pxPerIn);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#7aa2ff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 18, cy);
+  ctx.lineTo(cx + 18, cy);
+  ctx.moveTo(cx, cy - 18);
+  ctx.lineTo(cx, cy + 18);
+  ctx.stroke();
+  ctx.fillStyle = "#a1a1aa";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Shared POA (0, 0)", cx + 10, cy - 10);
+  ctx.fillText('1.0" grid', 16, 22);
+  for (const p of pts) {
+    const x = cx + p.x_in * pxPerIn;
+    const y = cy - p.y_in * pxPerIn;
+    ctx.fillStyle = colorForDot(p.target_dot);
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "12px sans-serif";
+    ctx.fillText(`#${p.shot_num}`, x + 8, y - 6);
+  }
+}
+
+function currentTargetSvg() {
+  readForm();
+  const layout = currentLayout();
+  const dist = Number($("targetDist3").value || $("targetDist4").value || state.session.rangeYd) || 100;
+  const date = $("sessionDate3").value || $("sessionDate4").value || state.session.sessionDate;
+  state.session.rangeYd = Number($("rangeYd").value) || dist;
+  const header = headerFromSession(state.session, { date, distance: dist });
+  return buildTargetSvg({
+    layout,
+    customCount: activeDotCount(),
+    session: state.session,
+    header,
+    date,
+    aimColor: state.session.aimColor || "red",
+  });
+}
+
+function svgPreviewUrl(svg) {
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function renderTargetPack() {
+  if (!$("targetPreview3")) return;
+  const svg = currentTargetSvg();
+  const img = `<img alt="Printable 8.5 by 11 inch target preview" src="${svgPreviewUrl(svg)}" />`;
+  $("targetPreview3").innerHTML = img;
+  $("targetPreview3").dataset.dotCount = String((svg.match(/data-dot-count="(\d+)"/) || [])[1] || "");
+  $("targetPreview3").dataset.svg = svg;
+  if ($("targetPreview4")) {
+    $("targetPreview4").innerHTML = img;
+    $("targetPreview4").dataset.dotCount = $("targetPreview3").dataset.dotCount;
+    $("targetPreview4").dataset.svg = svg;
+  }
+}
+
+function printTargetPack() {
+  const svg = currentTargetSvg();
+  $("printTargetRoot").innerHTML = `<img alt="Printable target" src="${svgPreviewUrl(svg)}" />`;
+  $("printTargetRoot").hidden = false;
+  document.body.classList.add("print-targets");
+  const cleanup = () => {
+    document.body.classList.remove("print-targets");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+}
+
+function downloadTargetSvg() {
+  const layout = currentLayout();
+  downloadText(targetSvgFilename(layout, activeDotCount()), currentTargetSvg(), "image/svg+xml");
+}
+
+function syncModebar() {
+  const p = state.plot;
+  const poaLabel = isMulti() ? "3. Dot POAs" : "3. POA";
+  const poaBtn = document.querySelector('#modebar .btn[data-mode="poa"]');
+  if (poaBtn) poaBtn.textContent = poaLabel;
+  document.querySelectorAll("#modebar .btn").forEach((b) => b.classList.toggle("on", b.dataset.mode === p.mode));
+}
+
+function applyTargetMode() {
+  readForm();
+  const multi = isMulti();
+  $("dotCount").disabled = !multi;
+  $("customDots").disabled = !multi || $("dotCount").value !== "custom";
+  if (state.session.shots.length) {
+    assignDotsFromCharges(state.session.shots, {
+      mode: multi ? "multi" : "single",
+      dotCount: activeDotCount(),
+    });
+  }
+  if (multi) {
+    const layout = activeDotCount() === 9 ? "multi9" : activeDotCount() === 2 ? "confirm2" : "multi6";
+    if (activeDotCount() === 6 || activeDotCount() === 9 || activeDotCount() === 2) syncLayoutControls(layout);
+  }
+  syncModebar();
+  renderSheet();
+  renderTargetPack();
+  renderMetrics();
+  persist();
 }
 
 function renderHandoff() {
   $("csvPreview").textContent = buildNodieCsv(state.session);
 }
 
+function applyParsedGrtload(parsed) {
+  const filled = applyGrtloadMeta(
+    {
+      cartridge: $("cartridge").value,
+      bulletWeight: $("bulletWeight").value,
+      barrelLength: $("barrelLength").value,
+      powder: $("powder").value,
+      bulletName: $("bulletName").value,
+      rifleName: $("rifleName").value,
+      twist: $("twist").value,
+      h2o: $("h2o").value,
+    },
+    parsed.meta,
+  );
+  if (parsed.meta.cartridge_name) {
+    const resolved = resolveCartridge(state.db, parsed.meta.cartridge_name);
+    filled.cartridge = resolved ? resolved.name : parsed.meta.cartridge_name;
+  }
+  $("cartridge").value = filled.cartridge || $("cartridge").value;
+  if (filled.bulletWeight) $("bulletWeight").value = filled.bulletWeight;
+  if (filled.barrelLength) $("barrelLength").value = filled.barrelLength;
+  if (filled.powder) $("powder").value = filled.powder;
+  if (filled.bulletName) $("bulletName").value = filled.bulletName;
+  if (filled.rifleName) $("rifleName").value = filled.rifleName;
+  if (filled.twist) $("twist").value = filled.twist;
+  if (filled.h2o) $("h2o").value = filled.h2o;
+  const charges = [
+    parsed.meta && parsed.meta.charge_gr,
+    ...(parsed.shots || []).map((s) => s.charge_gr),
+  ].filter((c) => c != null);
+  if (charges.length) state.importedCharges = charges;
+}
+
 async function handleFiles(files, preferGrt) {
   showErr("");
+  const list = [...(files || [])].filter(Boolean);
+  if (!list.length) throw new Error("No files were selected.");
   const spec = resolveCartridge(state.db, $("cartridge").value) || getCartridgeSpec(state.db, $("cartridge").value || "6.5 Creedmoor");
   const maxPsi = spec.saami_max_psi;
-  for (const file of files) {
-    const text = await file.text();
-    const kind = detectKind(text, file.name);
-    if (kind === "grtload") {
-      const parsed = parseGrtload(text, file.name);
-      const filled = applyGrtloadMeta(
-        {
-          cartridge: $("cartridge").value,
-          bulletWeight: $("bulletWeight").value,
-          barrelLength: $("barrelLength").value,
-          powder: $("powder").value,
-          bulletName: $("bulletName").value,
-          rifleName: $("rifleName").value,
-          twist: $("twist").value,
-          h2o: $("h2o").value,
-        },
-        parsed.meta,
-      );
-      if (parsed.meta.cartridge_name) {
-        const resolved = resolveCartridge(state.db, parsed.meta.cartridge_name);
-        filled.cartridge = resolved ? resolved.name : parsed.meta.cartridge_name;
+  let grtCount = 0;
+  let gmpCount = 0;
+  const errors = [];
+  for (const file of list) {
+    try {
+      const text = await file.text();
+      const kind = detectKind(text, file.name);
+      if (kind === "grtload") {
+        const parsed = parseGrtload(text, file.name);
+        applyParsedGrtload(parsed);
+        if (!preferGrt) {
+          const card = grtloadComparisonCard(parsed);
+          state.gmpScores = state.gmpScores.filter((g) => g.filename !== file.name).concat([card]);
+        }
+        grtCount += 1;
+        persist();
+      } else if (kind === "gmp_results") {
+        const parsed = parseGmpResults(text, file.name);
+        const scored = scorePowderFile(parsed, maxPsi);
+        scored.source = "gmp_sim";
+        scored.label = "GMP modeled — display only";
+        state.gmpScores = state.gmpScores.filter((g) => g.filename !== file.name).concat([scored]);
+        const charges = parsed.rows.map((r) => r.charge_gr).filter((c) => c != null);
+        if (charges.length) state.importedCharges = charges;
+        gmpCount += 1;
+      } else if (!preferGrt) {
+        throw new Error(`${file.name} is not a .grtload or GMP JSON/XML results file.`);
+      } else {
+        throw new Error(`${file.name} is not a .grtload file.`);
       }
-      $("cartridge").value = filled.cartridge || $("cartridge").value;
-      if (filled.bulletWeight) $("bulletWeight").value = filled.bulletWeight;
-      if (filled.barrelLength) $("barrelLength").value = filled.barrelLength;
-      if (filled.powder) $("powder").value = filled.powder;
-      if (filled.bulletName) $("bulletName").value = filled.bulletName;
-      if (filled.rifleName) $("rifleName").value = filled.rifleName;
-      if (filled.twist) $("twist").value = filled.twist;
-      if (filled.h2o) $("h2o").value = filled.h2o;
-      const charges = parsed.shots.map((s) => s.charge_gr).filter((c) => c != null);
-      if (charges.length) state.importedCharges = charges;
-      persist();
-    } else if (kind === "gmp_results") {
-      const parsed = parseGmpResults(text, file.name);
-      const scored = scorePowderFile(parsed, maxPsi);
-      state.gmpScores = state.gmpScores.filter((g) => g.filename !== file.name).concat([scored]);
-      const charges = parsed.rows.map((r) => r.charge_gr).filter((c) => c != null);
-      if (charges.length) state.importedCharges = charges;
-    } else if (!preferGrt) {
-      throw new Error(`${file.name} is not a .grtload or GMP JSON/XML results file.`);
+    } catch (err) {
+      errors.push(err.message || String(err));
     }
   }
-  renderGmp();
+  if (!preferGrt) {
+    const bits = [];
+    if (grtCount) {
+      bits.push(
+        `Loaded ${grtCount} .grtload file${grtCount === 1 ? "" : "s"} (powder & charge imported; export GMP simulation JSON/XML for modeled burn % and pressure)`,
+      );
+    }
+    if (gmpCount) bits.push(`Loaded ${gmpCount} GMP simulation file${gmpCount === 1 ? "" : "s"}`);
+    if (errors.length) bits.push(errors.join(" "));
+    setGmpStatus(bits.join(" · "), errors.length > 0 && !grtCount && !gmpCount);
+    renderGmp();
+  } else if (errors.length) {
+    throw new Error(errors.join(" "));
+  } else if (grtCount) {
+    showErr("");
+  }
+  if (errors.length && (grtCount || gmpCount)) showErr(errors.join(" "));
+  else if (errors.length && preferGrt) throw new Error(errors.join(" "));
+  else if (!errors.length) showErr("");
+}
+
+function bindDropZone(el, onFiles) {
+  if (!el) return;
+  const stop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  el.addEventListener("dragenter", (e) => {
+    stop(e);
+    el.classList.add("over");
+  });
+  el.addEventListener("dragover", (e) => {
+    stop(e);
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    el.classList.add("over");
+  });
+  el.addEventListener("dragleave", (e) => {
+    stop(e);
+    el.classList.remove("over");
+  });
+  el.addEventListener("drop", async (e) => {
+    stop(e);
+    el.classList.remove("over");
+    const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    if (files.length) await onFiles(files);
+  });
+}
+
+function bindWindowFileFallback() {
+  const stop = (e) => {
+    if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault();
+  };
+  window.addEventListener("dragover", stop);
+  window.addEventListener("drop", async (e) => {
+    if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    const files = [...e.dataTransfer.files];
+    const step2 = $("panel-2") && $("panel-2").classList.contains("on");
+    try {
+      await handleFiles(files, !step2);
+      persist();
+    } catch (err) {
+      showErr(err.message);
+      if (step2) setGmpStatus(err.message, true);
+    }
+  });
 }
 
 function bind() {
@@ -601,6 +1089,8 @@ function bind() {
       await handleFiles([...e.target.files], true);
     } catch (err) {
       showErr(err.message);
+    } finally {
+      e.target.value = "";
     }
   });
   $("gmpFiles").addEventListener("change", async (e) => {
@@ -609,8 +1099,34 @@ function bind() {
       persist();
     } catch (err) {
       showErr(err.message);
+      setGmpStatus(err.message, true);
+    } finally {
+      e.target.value = "";
     }
   });
+  bindDropZone($("grtDrop1"), async (files) => {
+    try {
+      await handleFiles(files, true);
+    } catch (err) {
+      showErr(err.message);
+    }
+  });
+  bindDropZone($("gmpDrop"), async (files) => {
+    try {
+      await handleFiles(files, false);
+      persist();
+    } catch (err) {
+      showErr(err.message);
+      setGmpStatus(err.message, true);
+    }
+  });
+  $("clearGmp").addEventListener("click", () => clearGmpComparison());
+  $("gmpBox").addEventListener("click", (e) => {
+    const btn = e.target.closest(".gmp-remove");
+    if (!btn) return;
+    removeGmpCard(btn.dataset.filename);
+  });
+  bindWindowFileFallback();
   $("buildLadder").addEventListener("click", () => {
     try {
       showErr("");
@@ -622,9 +1138,14 @@ function bind() {
         shotsPerCharge: state.session.shotsPer,
       });
       state.session.shots = ladder.shots;
+      assignDotsFromCharges(state.session.shots, {
+        mode: isMulti() ? "multi" : "single",
+        dotCount: activeDotCount(),
+      });
       state.session.ladderSource = "user";
       persist();
       renderSheet();
+      renderTargetPack();
     } catch (e) {
       showErr(e.message);
     }
@@ -635,17 +1156,98 @@ function bind() {
       readForm();
       const ladder = buildLadderFromImportedCharges(state.importedCharges, state.session.shotsPer);
       state.session.shots = ladder.shots;
+      assignDotsFromCharges(state.session.shots, {
+        mode: isMulti() ? "multi" : "single",
+        dotCount: activeDotCount(),
+      });
       state.session.ladderSource = "imported";
       persist();
       renderSheet();
+      renderTargetPack();
     } catch (e) {
       showErr(e.message);
     }
   });
-  $("printSheet").addEventListener("click", () => window.print());
+  $("printSheet").addEventListener("click", () => {
+    document.body.classList.remove("print-targets");
+    window.print();
+  });
+  $("printTarget3").addEventListener("click", printTargetPack);
+  $("printTarget4").addEventListener("click", printTargetPack);
+  $("dlTargetSvg3").addEventListener("click", downloadTargetSvg);
+  $("dlTargetSvg4").addEventListener("click", downloadTargetSvg);
+  ["targetLayout3", "targetLayout4"].forEach((id) =>
+    $(id).addEventListener("change", () => {
+      syncLayoutControls($(id).value);
+      const n = layoutDotCount($(id).value);
+      if (n === 1) {
+        $("targetMode").value = "single";
+      } else {
+        $("targetMode").value = "multi";
+        $("dotCount").value = n === 2 || n === 6 || n === 9 ? String(n) : "custom";
+        if ($("dotCount").value === "custom") $("customDots").value = n;
+      }
+      applyTargetMode();
+    }),
+  );
+  ["aimColor3", "aimColor4"].forEach((id) =>
+    $(id).addEventListener("change", () => {
+      $("aimColor3").value = $(id).value;
+      $("aimColor4").value = $(id).value;
+      state.session.aimColor = $(id).value;
+      persist();
+      renderTargetPack();
+    }),
+  );
+  ["sessionDate3", "sessionDate4", "targetDist3", "targetDist4"].forEach((id) =>
+    $(id).addEventListener("change", () => {
+      if (id.startsWith("sessionDate")) {
+        $("sessionDate3").value = $(id).value;
+        $("sessionDate4").value = $(id).value;
+      }
+      if (id.startsWith("targetDist")) {
+        $("targetDist3").value = $(id).value;
+        $("targetDist4").value = $(id).value;
+        $("rangeYd").value = $(id).value;
+      }
+      persist();
+      renderTargetPack();
+    }),
+  );
+  $("targetMode").addEventListener("change", applyTargetMode);
+  $("dotCount").addEventListener("change", applyTargetMode);
+  $("customDots").addEventListener("change", applyTargetMode);
+  document.querySelectorAll("#calPresets .btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      $("knownIn").value = b.dataset.cal;
+      document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x === b));
+      persist();
+    }),
+  );
+  $("knownIn").addEventListener("input", () => {
+    const v = String($("knownIn").value);
+    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === v));
+  });
   $("useSample").addEventListener("click", async () => {
+    $("targetMode").value = "single";
+    applyTargetMode();
+    $("knownIn").value = "1.0";
+    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === "1"));
     await setPlotImage(sampleTargetDataUrl());
     $("plotHint").textContent = "Sample target loaded. Calibrate the 1.00 in grid, then POA, then shots.";
+  });
+  $("useSample6").addEventListener("click", async () => {
+    $("targetMode").value = "multi";
+    $("dotCount").value = "6";
+    syncLayoutControls("multi6");
+    applyTargetMode();
+    $("knownIn").value = "5.0";
+    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === "5"));
+    if ((state.session.shots || []).length && state.session.shots.length !== 12) {
+      // Keep the shooter's charges; map existing shots onto 6 dots by charge order.
+    }
+    await setPlotImage(sampleMultiTargetDataUrl(state.session));
+    $("plotHint").textContent = 'Sample 6-dot target loaded. Calibrate the 5.0" bar, then click Dot 1–6 POA, then shots.';
   });
   $("targetFile").addEventListener("change", async (e) => {
     const f = e.target.files[0];
@@ -665,6 +1267,8 @@ function bind() {
     const snap = JSON.parse(prev);
     state.plot.cal = snap.cal;
     state.plot.poa = snap.poa;
+    state.plot.poas = snap.poas || {};
+    state.plot.nextDot = snap.nextDot || 1;
     for (const s of state.session.shots) {
       const old = snap.shots.find((x) => x.n === s.shot_num);
       s.px = old ? old.px : null;
@@ -674,6 +1278,7 @@ function bind() {
         s.y_in = null;
       }
     }
+    refreshPlottedOffsets();
     drawPlot();
     renderManual();
     renderMetrics();
@@ -681,6 +1286,8 @@ function bind() {
   $("resetPlot").addEventListener("click", () => {
     state.plot.cal = [];
     state.plot.poa = null;
+    state.plot.poas = {};
+    state.plot.nextDot = 1;
     state.plot.scale = null;
     state.plot.mode = "cal1";
     for (const s of state.session.shots) {
@@ -729,15 +1336,26 @@ async function boot() {
   updateCooling();
   updateSeated();
   bind();
+  applyTargetMode();
+  renderTargetPack();
   window.LoadieTest = {
     state,
     SAMPLE,
+    SAMPLE6,
     imageToClient,
     setStep,
     setPlotImage,
     sampleTargetDataUrl,
+    sampleMultiTargetDataUrl,
     renderWindows,
+    renderGmp,
+    clearGmpComparison,
+    removeGmpCard,
     renderMetrics,
+    renderTargetPack,
+    currentTargetSvg,
+    perDotStats,
+    sharedPoaOverlayPoints,
   };
 }
 

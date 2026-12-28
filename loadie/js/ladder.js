@@ -53,7 +53,7 @@ function expandShots(charges, per, source) {
       shots.push({
         shot_num: n++,
         charge_gr: charge,
-        target_dot: n - 1,
+        target_dot: 1,
         velocity_fps: null,
         pressure_flat_primer: false,
         pressure_ejector: false,
@@ -81,4 +81,30 @@ export function ladderUsesOnlyAllowedCharges(ladder, allowed) {
 
 export function userLadderCharges(start, max, increment) {
   return buildLadderFromUser({ startCharge: start, maxCharge: max, increment, shotsPerCharge: 1 }).charges;
+}
+
+/** Assign Dot # from unique charges already on the sheet. Never invents a charge. */
+export function assignDotsFromCharges(shots, { mode = "single", dotCount = 1 } = {}) {
+  const list = shots || [];
+  if (mode !== "multi") {
+    for (const s of list) s.target_dot = 1;
+    return list;
+  }
+  const nDots = Math.max(1, Math.trunc(Number(dotCount) || 1));
+  const charges = [];
+  for (const s of list) {
+    if (s.charge_gr == null || !Number.isFinite(Number(s.charge_gr))) continue;
+    const key = roundCharge(s.charge_gr).toFixed(2);
+    if (!charges.includes(key)) charges.push(key);
+  }
+  for (const s of list) {
+    if (s.charge_gr == null || !Number.isFinite(Number(s.charge_gr))) {
+      s.target_dot = 1;
+      continue;
+    }
+    const idx = charges.indexOf(roundCharge(s.charge_gr).toFixed(2));
+    s.target_dot = idx + 1;
+    if (s.target_dot > nDots) s.target_dot = nDots;
+  }
+  return list;
 }

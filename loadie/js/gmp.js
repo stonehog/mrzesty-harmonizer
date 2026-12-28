@@ -204,10 +204,16 @@ export function parseGrtload(text, filename = "upload.grtload") {
   }
   const bulletG = numField(proj, "mp");
   const powder = [txtField(prop, "mname"), txtField(prop, "pname")].filter(Boolean).join(" ").trim();
-  const appendix = child(inner, "appendix");
+  const titleEl = child(inner, "title");
+  const title = decodeUri(((titleEl && titleEl.text) || "").trim()) || filename;
+  const chargeGr = chargeFromPropellant(prop) ?? chargeFromMeasurements(inner);
+  const density = densityFromPropellant(prop);
+  const fillPct = estimateCaseFillPct(chargeGr, density, caseVolCm3);
+  const appendix = child(inner, "appendix") || child(inner, "Appendix");
   const measurements = [];
   if (appendix) {
-    children(appendix, "Measurement").forEach((meas, i) => measurements.push(parseMeasurement(meas, i + 1, filename)));
+    const measNodes = children(appendix, "Measurement").concat(children(appendix, "measurements"));
+    measNodes.forEach((meas, i) => measurements.push(parseMeasurement(meas, i + 1, filename)));
   }
   const shots = measurements.flatMap((m) => m.shots);
   const notes = [];
@@ -235,10 +241,117 @@ export function parseGrtload(text, filename = "upload.grtload") {
       bullet_weight_gr: bulletG ? Math.round(bulletG * GRAMS_TO_GRAINS * 10) / 10 : null,
       powder_name: powder,
       powder_lot: txtField(prop, "lotid"),
+      title,
+      charge_gr: chargeGr,
+      powder_density: density,
+      case_fill_pct: fillPct,
       notes,
     },
     measurements,
     shots,
+  };
+}
+
+function massToGrains(value, unit) {
+  if (value == null || !Number.isFinite(value)) return null;
+  const u = String(unit || "").trim().toLowerCase();
+  if (u === "kg") return Math.round((value / GRAINS_TO_KG) * 100) / 100;
+  if (u === "g") return Math.round(value * GRAMS_TO_GRAINS * 100) / 100;
+  if (u === "gr" || u === "grain" || u === "grains") return Math.round(value * 100) / 100;
+  if (!u) {
+    if (value > 0 && value < 0.05) return Math.round((value / GRAINS_TO_KG) * 100) / 100;
+    if (value >= 0.05 && value < 8) return Math.round(value * GRAMS_TO_GRAINS * 100) / 100;
+    return Math.round(value * 100) / 100;
+  }
+  return null;
+}
+
+function chargeFromPropellant(fields) {
+  for (const key of ["charge", "menge", "mprop", "weight", "mass", "Charge"]) {
+    const rec = fields[key];
+    if (!rec) continue;
+    const n = numField(fields, key);
+    const gr = massToGrains(n, rec.unit);
+    if (gr != null) return gr;
+  }
+  return null;
+}
+
+function chargeFromMeasurements(inner) {
+  const appendix = child(inner, "appendix");
+  if (!appendix) return null;
+  for (const meas of children(appendix, "Measurement")) {
+    for (const chg of children(meas, "charge")) {
+      const rawKg = String(chg.attrs.value || "").trim();
+      if (!rawKg) continue;
+      const kg = Number(rawKg);
+      if (Number.isFinite(kg) && kg > 0) return Math.round((kg / GRAINS_TO_KG) * 100) / 100;
+    }
+  }
+  return null;
+}
+
+function densityFromPropellant(fields) {
+  for (const key of ["rho", "density", "bulkdensity", "bulkDensity", "schuettdichte"]) {
+    const rec = fields[key];
+    if (!rec) continue;
+    const n = numField(fields, key);
+    if (n == null) continue;
+    const u = String(rec.unit || "").toLowerCase().replace("³", "3");
+    if (u.includes("kg")) return n / 1000;
+    return n;
+  }
+  return null;
+}
+
+export function estimateCaseFillPct(chargeGr, densityGcm3, caseVolCm3) {
+  if (!(chargeGr > 0) || !(densityGcm3 > 0) || !(caseVolCm3 > 0)) return null;
+  const powderCm3 = (chargeGr / GRAMS_TO_GRAINS) / densityGcm3;
+  return Math.round((1000 * powderCm3) / caseVolCm3) / 10;
+}
+
+export function comparisonCardCartridge(card) {
+  const metaName = card && card.meta && card.meta.cartridge_name;
+  const rowName = card && card.rows && card.rows[0] && card.rows[0].cartridge;
+  const raw = String(metaName || rowName || "").trim();
+  return raw === "—" ? "" : raw;
+}
+
+export function removeComparisonCard(cards, filename) {
+  return (cards || []).filter((g) => g.filename !== filename);
+}
+
+export function clearComparisonCards() {
+  return [];
+}
+
+export function grtloadComparisonCard(parsed) {
+  const meta = parsed.meta || {};
+  const charge = meta.charge_gr ?? (parsed.shots[0] && parsed.shots[0].charge_gr) ?? null;
+  return {
+    filename: parsed.filename,
+    title: meta.title || parsed.filename,
+    powder_name: meta.powder_name || "—",
+    source: "grt_input",
+    label: "GRT input",
+    overall: "unknown",
+    meta,
+    rows: [
+      {
+        charge_gr: charge,
+        burn_ratio_pct: null,
+        load_ratio_pct: meta.case_fill_pct,
+        peak_psi: null,
+        pct_of_max: null,
+        cartridge: meta.cartridge_name || "—",
+        bullet: [meta.bullet_name, meta.bullet_weight_gr ? `${meta.bullet_weight_gr} gr` : ""].filter(Boolean).join(" ") || "—",
+        burn_badge: "unknown",
+        fill_badge: meta.case_fill_pct == null ? "unknown" : "unknown",
+        pressure_badge: "unknown",
+        overall: "unknown",
+        label: "GRT input",
+      },
+    ],
   };
 }
 
