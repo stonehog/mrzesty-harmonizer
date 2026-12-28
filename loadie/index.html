@@ -75,7 +75,7 @@
       <label class="drop" id="grtDrop1">
         <div class="big">Import a .grtload (optional)</div>
         <span class="help">Drop or click to choose a .grtload. Fills rifle, cartridge, bullet, barrel, powder, and H2O capacity. Cartridge OAL is never copied into your seating measurement.</span>
-        <input type="file" id="grtFile1" accept=".grtload,.xml,text/xml,application/xml" />
+        <input type="file" id="grtFile1" />
       </label>
       <div class="step1-actions">
         <button class="btn" type="button" id="clearAll">Clear all</button>
@@ -144,7 +144,7 @@
       <div class="actions">
         <button class="go" id="toStep2">Continue to velocity windows</button>
         <button class="btn" id="saveJson">Export session JSON</button>
-        <label class="btn">Import session JSON <input type="file" id="importJson" accept="application/json" hidden /></label>
+        <label class="btn">Import session JSON <input type="file" id="importJson" hidden /></label>
       </div>
     </div>
   </section>
@@ -178,7 +178,7 @@
       <label class="drop" id="gmpDrop">
         <div class="big">Drop GMP results or .grtload files</div>
         <span class="help">Click to choose one or more .grtload, .json, or .xml files. Dropping a file here imports it instead of opening a new tab.</span>
-        <input type="file" id="gmpFiles" accept=".json,.xml,.grtload,application/json,text/xml,application/xml" multiple />
+        <input type="file" id="gmpFiles" multiple />
       </label>
       <p class="note gmp-status" id="gmpStatus" hidden></p>
       <p class="gmp-mismatch" id="gmpMismatch" hidden></p>
@@ -409,6 +409,6 @@
   <p class="legal">Loadie is open source under the MIT License. Companion to <a href="https://mrzesty.com/nodie/">Nodie</a>. © 2026 Brian Hanson. Cartridge table reused from Nodie.</p>
 </div>
 <div id="printTargetRoot" class="print-target-root" hidden></div>
-<script type="module" src="./js/app.js?v=ac73d03c03"></script>
+<script type="module" src="./js/app.js?v=fcfec8123a"></script>
 </body>
 </html>

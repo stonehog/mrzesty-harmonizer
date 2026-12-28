@@ -1128,7 +1128,7 @@ async function handleFiles(files, preferGrt) {
   } else if (grtCount) {
     showErr("");
   }
-  if (errors.length && (grtCount || gmpCount)) showErr(errors.join(" "));
+  if (errors.length && (grtCount || gmpCount || !preferGrt)) showErr(errors.join(" "));
   else if (errors.length && preferGrt) throw new Error(errors.join(" "));
   else if (!errors.length) showErr("");
 }
@@ -1423,9 +1423,20 @@ function bind() {
   $("importJson").addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    state.session = { ...defaultSession(), ...JSON.parse(await f.text()) };
-    writeForm();
-    persist();
+    try {
+      const obj = JSON.parse(await f.text());
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        throw new Error("not a session object");
+      }
+      state.session = { ...defaultSession(), ...obj };
+      writeForm();
+      persist();
+      showErr("");
+    } catch {
+      showErr(`${f.name} is not a Loadie session JSON file.`);
+    } finally {
+      e.target.value = "";
+    }
   });
   document.querySelectorAll("input, select, textarea").forEach((el) => el.addEventListener("change", persist));
 }
