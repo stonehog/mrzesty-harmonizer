@@ -166,6 +166,18 @@
   .badge.nodie { background: rgba(122,162,255,.14); color: var(--accent); }
   .badge.gmp { background: rgba(74,222,128,.12); color: var(--good); margin-left: 6px; }
   .pick .badges { margin-top: 8px; }
+  details.helpbox { margin: 0 0 18px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 4px; }
+  details.helpbox > summary { color: var(--accent); font-weight: 650; font-size: 16px; padding: 10px 0; }
+  details.helpbox > summary::before { content: none; }
+  details.helpbox[open] { padding-bottom: 12px; }
+  details.helpbox .helpbody { color: var(--muted); font-size: 15px; line-height: 1.55; }
+  details.helpbox .helpbody p { margin: 0 0 10px; }
+  details.helpbox .helpbody p:last-child { margin-bottom: 0; }
+  details.helpbox .helpbody strong { color: var(--ink); font-weight: 650; }
+  details.helpbox .helpbody a, .companion a, .legal a { color: var(--accent); }
+  details.helpbox.quick { margin: 0 0 24px; background: var(--card); }
+  .companion { margin: 28px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
+  .step-help { margin: -6px 0 16px; }
   .legal { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
   .legal a { color: var(--muted); }
 </style>
@@ -176,12 +188,30 @@
   <p class="tagline">Nodie sniffs out your rifle's sweet-spot speed.</p>
   <p class="lead">Drop in your chronograph file, tell us the basics, and Nodie will show up to three speeds, all taken from what you actually fired: a Daily Driver, a Sports Car, and a Top Fuel only when your data and the pressure limit allow it.</p>
 
+  <details class="helpbox quick" id="helpQuick">
+    <summary>? How to use Nodie</summary>
+    <div class="helpbody">
+      <p><strong>How to use Nodie &amp; how it pairs with Loadie.</strong> Nodie looks at the shots you already fired. It reads chronograph data (Garmin <code>.fit</code>, CSV, LabRadar, MagnetoSpeed) and optional GRT/GMP files, then shows flat spots and Optimal Barrel Time (OBT) speed windows from those measured shots. <a href="https://mrzesty.com/loadie/">Loadie</a> is the companion app for work before and after the range: pre-range setup, powder screening, printable targets, and target photo / point-of-aim overlay analysis.</p>
+      <p><strong>Most common workflow (Garmin <code>.fit</code> + calibrated <code>.grtload</code>).</strong> In Step 1, drop your Garmin <code>.fit</code> file and your <code>.grtload</code> file together. You can also drop the <code>.fit</code> first, then add the <code>.grtload</code> or GMP results. Nodie reads the measured shots from the <code>.fit</code>, fills rifle, cartridge, and bullet details from the <code>.grtload</code>, and, when you attach GMP simulation results, compares modeled velocity with what the chrono actually measured.</p>
+      <p>Nodie never invents a powder charge. The picks come from charges you already fired, and only when they sit inside the pressure limit.</p>
+    </div>
+  </details>
+
   <form id="form" onsubmit="submitForm(event)">
     <input type="hidden" id="sample_preset" name="sample_preset" value="" />
     <input type="hidden" id="series_pick" name="series_pick" value="" />
 
     <div class="card">
       <div class="step"><span class="num">1</span>Add your chronograph file</div>
+      <details class="helpbox step-help" id="helpStep1">
+        <summary>? Help</summary>
+        <div class="helpbody">
+          <p>You can select more than one file at once, or add a <code>.fit</code> and a <code>.grtload</code> together.</p>
+          <p><strong>Garmin <code>.fit</code> or chrono CSV</strong> (including LabRadar, MagnetoSpeed, ShotView, and Pro Chrono) gives Nodie the measured shot speeds. That is the data Nodie uses to find sweet spots.</p>
+          <p><strong>GRT/GMP <code>.grtload</code></strong> fills rifle, cartridge, bullet, powder, and case details. If the file also has Measurement tabs, those embedded shots can be used as chrono data. A calibrated <code>.grtload</code> is the usual partner for a Garmin <code>.fit</code> file.</p>
+          <p><strong>GMP simulation results</strong> (<code>.json</code> or <code>.xml</code>) add modeled velocity, pressure, burn %, and barrel time for charges you actually fired. Nodie uses them only for the modeled-vs-measured comparison and the chart overlay. Unfired ladder rows are left off. These modeled numbers never change Nodie’s picks or over-limit flags.</p>
+        </div>
+      </details>
       <label class="drop" id="drop" for="chrono_file">
         <div class="big">Drop your file here, or tap to choose</div>
         <div class="muted" style="font-size:15px">Garmin .fit, chrono CSV, GRT/GMP .grtload, or GMP results (.json/.xml)</div>
@@ -197,6 +227,17 @@
 
     <div class="card">
       <div class="step"><span class="num">2</span>The basics</div>
+      <details class="helpbox step-help" id="helpStep2">
+        <summary>? Help</summary>
+        <div class="helpbody">
+          <p><strong>Cartridge</strong> chooses the reference data Nodie uses for OBT windows and the pressure estimate. Type to search the list.</p>
+          <p><strong>Bullet weight</strong> maps barrel time to speed. Heavier bullets usually need a different speed window than lighter ones. Tenths of a grain are allowed.</p>
+          <p><strong>Barrel length</strong> (under More details) sets the OBT node times. A longer or shorter barrel moves those windows.</p>
+          <p><strong>Fired case water capacity (H2O)</strong> is optional. If you weigh a fired case filled with water, Nodie can sharpen the pressure estimate for cartridges that have case capacity in the table.</p>
+          <p><strong>Seating depth and COAL</strong> are notes for your range file. If a <code>.grtload</code> lists cartridge overall length, that is the spec length, not your loaded COAL, so Nodie does not copy it into the COAL field.</p>
+          <p><strong>What a <code>.grtload</code> auto-fills:</strong> cartridge, bullet weight, barrel length, powder, bullet name, rifle name, twist, fired-case capacity, and max pressure when those boxes are still empty. You can edit any filled value before you run the analysis.</p>
+        </div>
+      </details>
       <div class="row">
         <div>
           <label for="cartridge_q">Cartridge <span class="help">Type to search, e.g. 6.5 PRC, 300 WM, 6 BR.</span></label>
@@ -327,6 +368,16 @@
     <h2 class="rtitle" id="resTitle"></h2>
     <p class="rsub" id="resSub"></p>
 
+    <details class="helpbox" id="helpResults">
+      <summary>? How to read your results</summary>
+      <div class="helpbody">
+        <p><strong>Daily Driver, Sports Car, and Top Fuel</strong> are speeds taken only from charges you actually fired, and only when the estimated pressure stays inside the limit. Daily Driver is the easier everyday window. Sports Car is the faster hunting window. Top Fuel appears only when your fired data and the pressure limit both allow it. Nodie does not suggest a new charge to try.</p>
+        <p><strong>Velocity chart.</strong> A ladder with two or more charges plots charge on the bottom and speed on the side. Each large dot is that charge’s average, with a bar from the slowest to the fastest shot (the ES). A flat spot is a stretch where speed barely changes as the charge changes. Shaded bands are OBT node windows for your barrel; labeled bands are the picks.</p>
+        <p><strong>GMP overlay.</strong> When a GMP results file is loaded, a dashed line with hollow markers shows GMP modeled muzzle velocity for fired charges only. That overlay is display-only. The modeled-vs-measured table lists chrono average, GMP modeled velocity, the difference (measured minus modeled), barrel time, and lead time next to Nodie’s OBT node time.</p>
+        <p><strong>ES and SD.</strong> Extreme spread (ES) is always shown: fastest shot minus slowest shot. Standard deviation (SD) is shown only for 10 or more shots of a single charge. Smaller groups, and totals that mix charges, are judged by ES and the trend across charges.</p>
+      </div>
+    </details>
+
     <div id="picks"></div>
     <div id="ladderPicks"></div>
 
@@ -417,6 +468,7 @@
       <div class="disclaimer"><b>Please read:</b> every pressure number here is an <b>estimate</b> worked out from speed — not a measurement. This tool does not give load recipes. Always follow published load data from the powder and bullet makers, start low, work up slowly, and stop at the first sign of pressure (hard bolt lift, flattened primers, ejector marks).</div>
     </div>
   </section>
+  <p class="companion">Need pre-range setup, powder screening, printable targets, or target photo analysis? Open <a href="https://mrzesty.com/loadie/">Loadie</a>.</p>
   <p class="legal">Nodie is open source under the <a href="LICENSE">MIT License</a>. © 2026 Brian Hanson.</p>
 </div>
 

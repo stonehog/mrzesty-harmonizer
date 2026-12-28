@@ -8,11 +8,50 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 80px; }
 h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.5px; }
-.brand { display: flex; align-items: center; gap: 12px; }
+h1.brand { display: flex; align-items: center; gap: 12px; font-size: 40px; margin: 0 0 8px; }
+.paw { width: 42px; height: 42px; color: #f59e0b; flex: none; }
+.paw .claws { fill: #fbbf24; }
 .tagline { font-size: 21px; font-weight: 600; margin: 0 0 10px; }
 .lead { color: var(--muted); margin: 0 0 24px; font-size: 18px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px; margin-bottom: 20px; }
-.step { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; font-size: 21px; font-weight: 650; }
+.step-block { position: relative; margin: 0 0 18px; }
+.step { display: flex; align-items: center; gap: 12px; margin: 0; padding-right: 196px; font-size: 21px; font-weight: 650; min-height: 34px; }
+.step-label { min-width: 0; }
+.quick, .walk { margin: 0; }
+.quick { margin: 0 0 8px; }
+.quick summary, .walk summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 650;
+  color: #fbbf24;
+  background: transparent;
+  border: 1px solid #3a3a40;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.quick summary::-webkit-details-marker, .walk summary::-webkit-details-marker { display: none; }
+.quick summary::marker, .walk summary::marker { content: ""; }
+.quick[open] summary, .walk[open] summary { border-color: #f59e0b; color: #f59e0b; }
+.walk summary { position: absolute; top: 0; right: 0; }
+.walk-panel {
+  margin-top: 10px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 16px 6px;
+  font-size: 15px;
+  font-weight: 450;
+  color: var(--ink);
+}
+.walk-panel h2 { font-size: 17px; margin: 0 0 8px; }
+.walk-panel ul, .walk-panel ol { margin: 0 0 8px 1.2em; padding: 0; }
+.walk-panel li { margin: 0 0 6px; }
+.walk-panel code { font-size: 0.92em; }
+.walk-out { margin: 0 0 8px; color: var(--muted); }
 .num { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 17px; font-weight: 800; flex: none; }
 label { display: block; font-weight: 600; margin: 16px 0 6px; }
 .help { display: block; color: var(--muted); font-size: 15px; font-weight: 400; margin-top: 2px; }
@@ -102,6 +141,10 @@ h3 { font-size: 20px; margin: 18px 0 8px; }
 @media (max-width: 720px) {
   .wrap { padding: 22px 14px 60px; }
   h1 { font-size: 28px; }
+  h1.brand { font-size: 32px; }
+  .paw { width: 34px; height: 34px; }
+  .step { padding-right: 0; flex-wrap: wrap; }
+  .walk summary { position: static; margin-top: 8px; }
   .row, .row3, .row4, .picks, .stats { grid-template-columns: 1fr; }
   .card { padding: 18px; }
 }

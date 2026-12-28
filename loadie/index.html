@@ -4,16 +4,46 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Loadie · Rifle load development companion</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23f59e0b'%3E%3Cpath d='M15.5 41.2c0-7.4 7.2-12.4 16.5-12.4s16.5 5 16.5 12.4c0 8.2-6.6 14.6-16.5 14.6S15.5 49.4 15.5 41.2z'/%3E%3Cellipse cx='11.2' cy='33.5' rx='4.7' ry='6.1' transform='rotate(-28 11.2 33.5)'/%3E%3Cellipse cx='20.4' cy='21.6' rx='4.9' ry='6.6' transform='rotate(-14 20.4 21.6)'/%3E%3Cellipse cx='32' cy='17.2' rx='5.1' ry='7'/%3E%3Cellipse cx='43.6' cy='21.6' rx='4.9' ry='6.6' transform='rotate(14 43.6 21.6)'/%3E%3Cellipse cx='52.8' cy='33.5' rx='4.7' ry='6.1' transform='rotate(28 52.8 33.5)'/%3E%3C/g%3E%3Cg fill='%23fbbf24'%3E%3Cellipse cx='6.4' cy='25.2' rx='1.5' ry='3.1' transform='rotate(-34 6.4 25.2)'/%3E%3Cellipse cx='16.6' cy='12.4' rx='1.5' ry='3.3' transform='rotate(-16 16.6 12.4)'/%3E%3Cellipse cx='32' cy='7.2' rx='1.55' ry='3.4'/%3E%3Cellipse cx='47.4' cy='12.4' rx='1.5' ry='3.3' transform='rotate(16 47.4 12.4)'/%3E%3Cellipse cx='57.6' cy='25.2' rx='1.5' ry='3.1' transform='rotate(34 57.6 25.2)'/%3E%3C/g%3E%3C/svg%3E" />
 <link rel="stylesheet" href="./css/app.css" />
 <script data-goatcounter="https://mrzesty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><h1>Loadie</h1></div>
-    <p class="tagline">Start-to-finish rifle load development, then hand off to Nodie.</p>
+    <h1 class="brand">
+      <svg class="paw" viewBox="0 0 64 64" aria-hidden="true">
+        <g fill="currentColor">
+          <path d="M15.5 41.2c0-7.4 7.2-12.4 16.5-12.4s16.5 5 16.5 12.4c0 8.2-6.6 14.6-16.5 14.6S15.5 49.4 15.5 41.2z"/>
+          <ellipse cx="11.2" cy="33.5" rx="4.7" ry="6.1" transform="rotate(-28 11.2 33.5)"/>
+          <ellipse cx="20.4" cy="21.6" rx="4.9" ry="6.6" transform="rotate(-14 20.4 21.6)"/>
+          <ellipse cx="32" cy="17.2" rx="5.1" ry="7"/>
+          <ellipse cx="43.6" cy="21.6" rx="4.9" ry="6.6" transform="rotate(14 43.6 21.6)"/>
+          <ellipse cx="52.8" cy="33.5" rx="4.7" ry="6.1" transform="rotate(28 52.8 33.5)"/>
+        </g>
+        <g class="claws" fill="#fbbf24">
+          <ellipse cx="6.4" cy="25.2" rx="1.5" ry="3.1" transform="rotate(-34 6.4 25.2)"/>
+          <ellipse cx="16.6" cy="12.4" rx="1.5" ry="3.3" transform="rotate(-16 16.6 12.4)"/>
+          <ellipse cx="32" cy="7.2" rx="1.55" ry="3.4"/>
+          <ellipse cx="47.4" cy="12.4" rx="1.5" ry="3.3" transform="rotate(16 47.4 12.4)"/>
+          <ellipse cx="57.6" cy="25.2" rx="1.5" ry="3.1" transform="rotate(34 57.6 25.2)"/>
+        </g>
+      </svg>
+      Loadie
+    </h1>
+    <p class="tagline">Start-to-finish rifle load development.</p>
     <p class="lead">Loadie follows Tim Johnson’s Pragmatic Precision workflow: set up the rifle, screen powders, print a bench sheet from <em>your</em> published charges, plot the target, and export to <a href="https://mrzesty.com/nodie/">Nodie</a>. Loadie never invents a powder charge.</p>
+    <details class="quick no-print" id="quickStart">
+      <summary>? How this works</summary>
+      <div class="walk-panel">
+        <h2>How Loadie &amp; Nodie work together</h2>
+        <ul>
+          <li><strong>Loadie</strong> = before &amp; after the range: set up the rifle and lands, screen OBT windows and powders, print your bench sheet and 8.5×11″ target, then analyze the target photo and shared-POA overlay.</li>
+          <li><strong>Nodie</strong> = chronograph and node analysis: drop your Garmin <code>.fit</code> file plus a calibrated <code>.grtload</code> or GMP export straight into Nodie to read flat spots and modeled vs. measured velocity.</li>
+          <li><strong>Already have a Garmin <code>.fit</code> and calibrated <code>.grtload</code>?</strong> You do not have to re-type velocities into Loadie. Open Nodie and analyze the <code>.fit</code> + <code>.grtload</code> there, and use Loadie Step 4 for the target photo.</li>
+        </ul>
+      </div>
+    </details>
   </header>
 
   <nav class="tabs no-print" id="tabs">
@@ -27,7 +57,21 @@
 
   <section class="panel on" id="panel-1">
     <div class="card">
-      <div class="step"><span class="num">1</span> Rifle &amp; Component Setup</div>
+      <div class="step-block">
+        <div class="step"><span class="num">1</span> <span class="step-label">Rifle &amp; Component Setup</span></div>
+        <details class="walk no-print" id="helpStep1">
+          <summary>? How to use Step 1</summary>
+          <div class="walk-panel">
+            <ol>
+              <li>Fill the rifle, cartridge, barrel, bullet, brass, and primer fields by hand, or drop a <code>.grtload</code> file to auto-fill rifle, cartridge, bullet, barrel, powder, and water capacity.</li>
+              <li>Measure <strong>Bullet to lands</strong> as CBTO or COAL on <em>your</em> rifle. That seating number is separate from the cartridge-spec OAL stored in a GRT file. Loadie never copies cartridge OAL into your seating field.</li>
+              <li>Enter lands and desired jump. Loadie shows the target seated measurement, short of the lands by that jump.</li>
+              <li>Work the Pragmatic Precision brass prep checklist: do not anneal new brass, tumble new brass in white rice, trim to max case length, dress every firing, and target 0.003″ (3 thou) neck tension.</li>
+            </ol>
+            <p class="walk-out"><strong>What you get out of this step:</strong> a saved rifle and component setup that Steps 2–5 and the Nodie handoff can use.</p>
+          </div>
+        </details>
+      </div>
       <label class="drop" id="grtDrop1">
         <div class="big">Import a .grtload (optional)</div>
         <span class="help">Drop or click to choose a .grtload. Fills rifle, cartridge, bullet, barrel, powder, and H2O capacity. Cartridge OAL is never copied into your seating measurement.</span>
@@ -102,7 +146,21 @@
 
   <section class="panel" id="panel-2">
     <div class="card">
-      <div class="step"><span class="num">2</span> Optimum Velocity Windows &amp; Powder Screening</div>
+      <div class="step-block">
+        <div class="step"><span class="num">2</span> <span class="step-label">Optimum Velocity Windows &amp; Powder Screening</span></div>
+        <details class="walk no-print" id="helpStep2">
+          <summary>? How to use Step 2</summary>
+          <div class="walk-panel">
+            <ol>
+              <li>Read <strong>Daily Driver</strong>, <strong>Sports Car</strong>, and <strong>Top Fuel</strong> as velocity targets from Chris Long’s OBT math. They are speeds to look for, never charge weights. Loadie never names a charge.</li>
+              <li>Scan the candidate powders. They are filtered by Tim Johnson’s burn-rate tiers for this cartridge. For example, 6.5 Grendel stays at N540 and faster, and leaves out slower powders such as Varget and H4350.</li>
+              <li>Drop a <code>.grtload</code> when you want the powder and charge you already entered in GRT. Drop GMP simulation JSON/XML when you want modeled burn %, case fill, and peak pressure. GRT input rows show burn % as — because a <code>.grtload</code> file has no modeled burn result.</li>
+              <li>Use <strong>×</strong> to remove one comparison card, or <strong>Clear comparison</strong> to empty the list. A mismatch badge means that file’s cartridge is not the cartridge selected in Step 1. GRT aliases such as <code>.308 Win. (308 Winchester, 7,62 x 51)</code> still match <code>.308 Win</code>.</li>
+            </ol>
+            <p class="walk-out"><strong>What you get out of this step:</strong> velocity windows to aim for, plus a powder comparison you can check before you print a sheet. Modeled GMP numbers stay display-only.</p>
+          </div>
+        </details>
+      </div>
       <p class="note">Windows use Chris Long’s MASTER MODEL OBT math, matching Nodie. Speeds are estimates, not load data. Loadie never names a charge.</p>
       <div id="windowsBox"></div>
       <h3>Candidate powder suggestions</h3>
@@ -125,7 +183,21 @@
 
   <section class="panel" id="panel-3">
     <div class="card">
-      <div class="step"><span class="num">3</span> Bench &amp; Range Test Sheet</div>
+      <div class="step-block">
+        <div class="step"><span class="num">3</span> <span class="step-label">Bench &amp; Range Test Sheet</span></div>
+        <details class="walk no-print" id="helpStep3">
+          <summary>? How to use Step 3</summary>
+          <div class="walk-panel">
+            <ol>
+              <li>Type <strong>your</strong> published start charge, max charge, and increment, then build the sheet. Or pull charges that were already in an imported GMP or GRT file. Loadie will not invent a charge.</li>
+              <li>On a multi-dot target, set each row’s <strong>Dot #</strong> so the shots land on the dots you intend to fire.</li>
+              <li>Print the bench sheet and take it to the range.</li>
+              <li>Pick a Letter layout — ladder, 6-dot, 9-dot, or 2-POA confirmation — then choose Red, Green, or Black outline aiming diamonds. Print or download the SVG at <strong>100% / Actual Size</strong> so the 5.0″ calibration bar stays 5.0″.</li>
+            </ol>
+            <p class="walk-out"><strong>What you get out of this step:</strong> a range sheet and an 8.5×11″ target that match the charges you intend to shoot.</p>
+          </div>
+        </details>
+      </div>
       <p class="note">Enter <strong>your</strong> published start charge, max charge, and increment — or populate steps from an imported GMP ladder. Loadie will not invent charges.</p>
       <div class="row3">
         <div><label>Start charge (gr) <input type="number" id="startCharge" step="0.01" /></label></div>
@@ -180,7 +252,22 @@
 
   <section class="panel" id="panel-4">
     <div class="card">
-      <div class="step"><span class="num">4</span> Target &amp; Shot-Number Analysis</div>
+      <div class="step-block">
+        <div class="step"><span class="num">4</span> <span class="step-label">Target &amp; Shot-Number Analysis</span></div>
+        <details class="walk no-print" id="helpStep4">
+          <summary>? How to use Step 4</summary>
+          <div class="walk-panel">
+            <ol>
+              <li>Choose <strong>Single-POA</strong> or <strong>Multi-Dot</strong>, then pick a calibration preset: <strong>5.0″ Loadie bar</strong>, <strong>1.0″ grid</strong>, or <strong>0.5″ dot</strong>.</li>
+              <li>Upload your target photo, or try a built-in sample.</li>
+              <li>Click <strong>Calibrate A</strong>, then <strong>Calibrate B</strong>, on the two ends of that known reference.</li>
+              <li>Click each <strong>POA</strong> — one point for Single-POA, or each dot in order for Multi-Dot.</li>
+              <li>Click each <strong>Shot</strong> in firing order. Use Undo or Clear plot if a click lands in the wrong place.</li>
+            </ol>
+            <p class="walk-out"><strong>What you get out of this step:</strong> group size and point-of-impact drift from the photo. In Multi-Dot, the per-dot table measures each group from its own POA, and the Shared-POA overlay stacks every shot on one (0, 0) point. ES is always shown. SD appears only for a single charge with 10 or more shots.</p>
+          </div>
+        </details>
+      </div>
       <p class="note">Upload a target photo, or try a built-in sample. Calibrate two points of a known distance, click POA, then click shots #1..N in firing order.</p>
       <div class="row3">
         <div>
@@ -287,7 +374,20 @@
 
   <section class="panel" id="panel-5">
     <div class="card">
-      <div class="step"><span class="num">5</span> Handoff to Nodie</div>
+      <div class="step-block">
+        <div class="step"><span class="num">5</span> <span class="step-label">Handoff to Nodie</span></div>
+        <details class="walk no-print" id="helpStep5">
+          <summary>? How to use Step 5</summary>
+          <div class="walk-panel">
+            <ol>
+              <li><strong>Path A — you already have a Garmin <code>.fit</code> and a calibrated <code>.grtload</code>:</strong> open <a href="https://mrzesty.com/nodie/">Nodie</a> and drop those files there. You do not need to hand-type velocities into Loadie. Use Loadie Step 4 for the target photo.</li>
+              <li><strong>Path B — you logged velocities on Loadie’s bench sheet:</strong> download the Nodie CSV from this step and drop that CSV into Nodie.</li>
+              <li>Optional: download the <code>.grtload</code> export if you want to open the same rifle, cartridge, bullet, powder, and shots in GRT or GMP.</li>
+            </ol>
+            <p class="walk-out"><strong>What you get out of this step:</strong> a clean handoff so Nodie can find the sweet-spot speed from data you actually fired.</p>
+          </div>
+        </details>
+      </div>
       <p class="note">Download a CSV Nodie can read, or a .grtload with rifle / cartridge / bullet / powder / H2O and Measurement-tab shots. Then open Nodie to find the sweet-spot speed from the chrono data you actually fired.</p>
       <div class="actions">
         <button class="go" id="dlCsv">Download Nodie CSV</button>
