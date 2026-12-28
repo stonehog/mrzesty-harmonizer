@@ -19,8 +19,9 @@ import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js";
 import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js";
 import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js";
 import { buildTargetSvg, headerFromSession, layoutDotCount, targetSvgFilename } from "./printTargets.js";
+import { STORE_KEY, clearPersistedSession } from "./sessionStore.js";
 
-const STORE = "loadie.v1.session";
+const STORE = STORE_KEY;
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -929,6 +930,71 @@ function renderHandoff() {
   $("csvPreview").textContent = buildNodieCsv(state.session);
 }
 
+function hideClearNote() {
+  const note = $("clearNote");
+  if (!note) return;
+  note.hidden = true;
+}
+
+function clearAllSession() {
+  state.session = defaultSession();
+  state.windows = null;
+  state.gmpScores = [];
+  state.importedCharges = [];
+  state.gmpStatus = "";
+  state.plot = {
+    img: null,
+    mode: "cal1",
+    cal: [],
+    poa: null,
+    poas: {},
+    nextDot: 1,
+    scale: null,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    history: [],
+  };
+  writeForm();
+  $("knownIn").value = "1.0";
+  document.querySelectorAll("#calPresets .btn").forEach((b) => b.classList.toggle("on", b.dataset.cal === "1"));
+  document.querySelectorAll('input[type="file"]').forEach((inp) => {
+    inp.value = "";
+  });
+  const canvas = $("plot");
+  if (canvas) {
+    canvas.width = 1000;
+    canvas.height = 1000;
+  }
+  if ($("plotHint")) $("plotHint").textContent = "Click the first calibration point.";
+  if ($("multiDotBox")) $("multiDotBox").hidden = true;
+  if ($("grtStatus1")) {
+    $("grtStatus1").hidden = true;
+    $("grtStatus1").textContent = "";
+  }
+  $("dotCount").disabled = true;
+  $("customDots").disabled = true;
+  setGmpStatus("");
+  showErr("");
+  clearPersistedSession(localStorage);
+  updateCooling();
+  updateSeated();
+  syncModebar();
+  renderGmp();
+  renderSheet();
+  renderManual();
+  renderMetrics();
+  drawPlot();
+  renderTargetPack();
+  renderHandoff();
+  setStep(1);
+  const note = $("clearNote");
+  if (note) {
+    note.hidden = false;
+    note.textContent = "Session cleared. Ready for a new rifle or .grtload file.";
+  }
+}
+
 function applyParsedGrtload(parsed) {
   const filled = applyGrtloadMeta(
     {
@@ -1084,8 +1150,10 @@ function bind() {
   $("cartridge").addEventListener("input", () => renderCartList($("cartridge").value));
   $("cartridge").addEventListener("focus", () => renderCartList($("cartridge").value));
   $("cartridge").addEventListener("blur", () => setTimeout(() => ($("cartList").hidden = true), 150));
+  $("clearAll").addEventListener("click", () => clearAllSession());
   $("grtFile1").addEventListener("change", async (e) => {
     try {
+      hideClearNote();
       await handleFiles([...e.target.files], true);
     } catch (err) {
       showErr(err.message);
@@ -1351,6 +1419,7 @@ async function boot() {
     renderGmp,
     clearGmpComparison,
     removeGmpCard,
+    clearAllSession,
     renderMetrics,
     renderTargetPack,
     currentTargetSvg,

@@ -72,6 +72,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .gmp-remove { flex: none; min-width: 36px; padding: 4px 10px; line-height: 1.2; font-size: 18px; }
 .gmp-mismatch-badge { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(248,113,113,.12); color: #fecaca; font-size: 14px; font-weight: 650; }
 .powder-card.mismatch { border-color: #7f1d1d; }
+.step1-actions { display: flex; justify-content: flex-end; margin: 10px 0 0; }
+.clear-note { color: var(--good); margin-top: 8px; }
 .drop .big { font-size: 18px; font-weight: 650; }
 .drop input { display: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }

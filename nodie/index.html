@@ -980,8 +980,8 @@ function renderResults(d) {
   $('shotBody').innerHTML = ch.shots.map(s => `<tr><td>${s.shot_num}</td><td><b>${s.velocity_fps.toFixed(1)}</b></td><td>${s.charge_gr != null ? s.charge_gr.toFixed(1) + ' gr' : '—'}</td><td>${esc(s.near_obt_node) || '—'}</td><td>${esc(s.notes) || ''}</td></tr>`).join('');
   if (multi) {
     const dl = multi.deinterleave;
-    $('multiDetail').innerHTML = `<h3 style="margin:20px 0 8px">Ladders side by side</h3><div class="scroll"><table class="tbl"><thead><tr><th>Ladder</th><th>Shots</th><th><span class="tip" title="How steadily speed rose with each step (1.0 = perfectly steady)">Steadiness R²</span></th><th>fps per grain</th><th><span class="tip" title="Steps where speed barely changed — often a forgiving load">Flat spots</span></th></tr></thead><tbody>` +
-      multi.ladders.map(l => `<tr><td>${esc(l.name)}</td><td>${l.shots_used}</td><td>${l.r_squared}</td><td>${l.slope_fps_per_gr}</td><td>${l.flat_spots.map(esc).join('<br>') || '—'}</td></tr>`).join('') + '</tbody></table></div>' +
+    $('multiDetail').innerHTML = `<h3 style="margin:20px 0 8px">Ladders side by side</h3><div class="scroll"><table class="tbl"><thead><tr><th>Ladder</th><th>Shots</th><th><span class="tip" title="How steadily speed rose with each step (1.0 = perfectly steady)">Steadiness R²</span></th><th>fps per grain</th></tr></thead><tbody>` +
+      multi.ladders.map(l => `<tr><td>${esc(l.name)}</td><td>${l.shots_used}</td><td>${l.r_squared}</td><td>${l.slope_fps_per_gr}</td></tr>`).join('') + '</tbody></table></div>' +
       '<h3 style="margin:20px 0 8px">Which shot went with which ladder</h3><div class="note">' + dl.assignments.map(a => `#${a.shot_num} ${a.velocity_fps} → ${esc(a.ladder_name)} ${a.charge_gr ?? ''} gr${a.excluded ? ' (skipped)' : ''}${a.override ? ' (you set this)' : ''}`).join('<br>') + '</div>';
   } else $('multiDetail').innerHTML = '';
   $('powderBox').innerHTML = d.candidate_powders.length ? '<b>Powders that often work here:</b> ' + d.candidate_powders.map(p => esc(p.name)).join(', ') : '';
