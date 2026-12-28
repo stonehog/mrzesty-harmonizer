@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Loadie · Rifle load development companion</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+<link rel="stylesheet" href="./css/app.css" />
+<script data-goatcounter="https://mrzesty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>Loadie</h1></div>
+    <p class="tagline">Start-to-finish rifle load development, then hand off to Nodie.</p>
+    <p class="lead">Loadie follows Tim Johnson’s Pragmatic Precision workflow: set up the rifle, screen powders, print a bench sheet from <em>your</em> published charges, plot the target, and export to <a href="https://mrzesty.com/nodie/">Nodie</a>. Loadie never invents a powder charge.</p>
+  </header>
+
+  <nav class="tabs no-print" id="tabs">
+    <button class="tab on" data-step="1">1 · Rifle setup</button>
+    <button class="tab" data-step="2">2 · Windows &amp; powders</button>
+    <button class="tab" data-step="3">3 · Bench sheet</button>
+    <button class="tab" data-step="4">4 · Target analysis</button>
+    <button class="tab" data-step="5">5 · Handoff to Nodie</button>
+  </nav>
+  <div class="err" id="err"></div>
+
+  <section class="panel on" id="panel-1">
+    <div class="card">
+      <div class="step"><span class="num">1</span> Rifle &amp; Component Setup</div>
+      <label class="drop" id="grtDrop1">
+        <div class="big">Import a .grtload (optional)</div>
+        <span class="help">Fills rifle, cartridge, bullet, barrel, powder, and H2O capacity. Cartridge OAL is never copied into your seating measurement.</span>
+        <input type="file" id="grtFile1" accept=".grtload,.xml,text/xml" />
+      </label>
+      <div class="row">
+        <div>
+          <label>Rifle name <input type="text" id="rifleName" placeholder="T/C LRR 24&quot;" /></label>
+        </div>
+        <div class="ta">
+          <label>Cartridge
+            <input type="text" id="cartridge" placeholder="Type to search, e.g. 6.5 CM, 300 WM" autocomplete="off" />
+          </label>
+          <ul class="ta-list" id="cartList" hidden></ul>
+          <span class="help" id="cartStatus">Reference only, not load data. Max pressures are industry limits, not targets.</span>
+        </div>
+      </div>
+      <div class="row3">
+        <div><label>Barrel length (in) <input type="number" id="barrelLength" step="0.1" value="24" /></label></div>
+        <div>
+          <label>Barrel contour
+            <select id="contour">
+              <option>Sporter</option>
+              <option selected>Medium</option>
+              <option>Heavy</option>
+              <option>Bull</option>
+              <option>Carbon</option>
+            </select>
+          </label>
+        </div>
+        <div><label>Twist rate <input type="text" id="twist" placeholder="1:8" /></label></div>
+      </div>
+      <div class="cool" id="coolNote"></div>
+      <div class="row3">
+        <div><label>Fire-formed H2O capacity (gr) <input type="number" id="h2o" step="0.01" /></label></div>
+        <div><label>Bullet name <input type="text" id="bulletName" placeholder="Sierra 140 MatchKing" /></label></div>
+        <div><label>Bullet weight (gr) <input type="number" id="bulletWeight" step="0.1" value="140" /></label></div>
+      </div>
+      <div class="row3">
+        <div>
+          <label>Lands measurement
+            <select id="landsType"><option value="CBTO">CBTO touching lands</option><option value="COAL">COAL touching lands</option></select>
+          </label>
+        </div>
+        <div><label>Lands (in) <input type="number" id="lands" step="0.001" placeholder="2.250" /></label></div>
+        <div><label>Desired jump (in) <input type="number" id="jump" step="0.001" value="0.020" /></label></div>
+      </div>
+      <p class="note" id="seatedNote">Target seated measurement appears here after you enter lands and jump.</p>
+      <div class="row3">
+        <div><label>Brass brand / lot <input type="text" id="brass" placeholder="Lapua, lot 123" /></label></div>
+        <div><label>Brass firings <input type="number" id="firings" min="0" step="1" value="0" /></label></div>
+        <div><label>Primer <input type="text" id="primer" placeholder="CCI BR-2" /></label></div>
+      </div>
+      <div><label>Powder (optional, for records) <input type="text" id="powder" placeholder="Hodgdon H4350" /></label></div>
+      <h3>Pragmatic Precision brass prep</h3>
+      <p class="note">Never anneal new brass. Precision neck tension target is 0.003&quot; (3 thou).</p>
+      <div class="checklist" id="brassCheck">
+        <label><input type="checkbox" data-k="noAnnealNew" /> New brass: do <strong>not</strong> anneal</label>
+        <label><input type="checkbox" data-k="riceTumble" /> Tumble new brass in white rice</label>
+        <label><input type="checkbox" data-k="trimMax" /> Trim to max case length</label>
+        <label><input type="checkbox" data-k="dressEvery" /> Dress / deburr every firing</label>
+        <label><input type="checkbox" data-k="neck3thou" /> Neck tension targeted at 0.003&quot; (3 thou)</label>
+      </div>
+      <div class="actions">
+        <button class="go" id="toStep2">Continue to velocity windows</button>
+        <button class="btn" id="saveJson">Export session JSON</button>
+        <label class="btn">Import session JSON <input type="file" id="importJson" accept="application/json" hidden /></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-2">
+    <div class="card">
+      <div class="step"><span class="num">2</span> Optimum Velocity Windows &amp; Powder Screening</div>
+      <p class="note">Windows use Chris Long’s MASTER MODEL OBT math, matching Nodie. Speeds are estimates, not load data. Loadie never names a charge.</p>
+      <div id="windowsBox"></div>
+      <h3>Candidate powder suggestions</h3>
+      <div id="powderBox"></div>
+      <h3>GMP powder comparison <span class="badge gmp">GMP modeled — display only</span></h3>
+      <p class="note">Drop one or more GMP simulation files (.json / .xml) or a .grtload. Scores use Tim Johnson’s screens: about 95–100% powder burn in the barrel, 90–100% case fill, and peak pressure as a percent of max. These modeled numbers never become a charge recommendation.</p>
+      <label class="drop" id="gmpDrop">
+        <div class="big">Drop GMP results or .grtload files</div>
+        <input type="file" id="gmpFiles" accept=".json,.xml,.grtload,application/json,text/xml" multiple />
+      </label>
+      <div id="gmpBox"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-3">
+    <div class="card">
+      <div class="step"><span class="num">3</span> Bench &amp; Range Test Sheet</div>
+      <p class="note">Enter <strong>your</strong> published start charge, max charge, and increment — or populate steps from an imported GMP ladder. Loadie will not invent charges.</p>
+      <div class="row3">
+        <div><label>Start charge (gr) <input type="number" id="startCharge" step="0.01" /></label></div>
+        <div><label>Max charge (gr) <input type="number" id="maxCharge" step="0.01" /></label></div>
+        <div><label>Increment (gr) <input type="number" id="increment" step="0.01" value="0.2" /></label></div>
+      </div>
+      <div class="row3">
+        <div><label>Shots per charge <input type="number" id="shotsPer" min="1" max="10" value="1" /></label></div>
+        <div><label>Seating / jump note <input type="text" id="seatNote" placeholder="0.020&quot; off lands" /></label></div>
+        <div><label>Powder(s) to test <input type="text" id="powdersToTest" placeholder="H4350" /></label></div>
+      </div>
+      <div class="actions no-print">
+        <button class="go" id="buildLadder">Build sheet from my charges</button>
+        <button class="btn" id="ladderFromGmp">Use imported GMP / GRT charges</button>
+        <button class="btn" id="printSheet">Print sheet</button>
+      </div>
+      <div id="sheetBox"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-4">
+    <div class="card">
+      <div class="step"><span class="num">4</span> Target &amp; Shot-Number Analysis</div>
+      <p class="note">Upload a target photo, or try the built-in sample. Calibrate two points of a known distance, click POA, then click shots #1..N in firing order.</p>
+      <div class="row3">
+        <div><label>Range (yd) <input type="number" id="rangeYd" value="100" /></label></div>
+        <div><label>Known calibration distance (in) <input type="number" id="knownIn" value="1.0" step="0.01" /></label></div>
+        <div>
+          <label>Target photo
+            <input type="file" id="targetFile" accept="image/*" />
+          </label>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="useSample">Use sample target</button>
+        <button class="btn" id="undoPlot">Undo last click</button>
+        <button class="btn" id="resetPlot">Clear plot</button>
+        <button class="btn" id="zoomIn">Zoom in</button>
+        <button class="btn" id="zoomOut">Zoom out</button>
+      </div>
+      <div class="modebar" id="modebar">
+        <button class="btn on" data-mode="cal1">1. Calibrate A</button>
+        <button class="btn" data-mode="cal2">2. Calibrate B</button>
+        <button class="btn" data-mode="poa">3. POA</button>
+        <button class="btn" data-mode="shot">4. Shots #1..N</button>
+      </div>
+      <p class="note" id="plotHint">Click the first calibration point.</p>
+      <div class="plot-wrap"><canvas id="plot" width="1000" height="1000"></canvas></div>
+      <h3>Manual X/Y entry</h3>
+      <p class="note">Offsets in inches from POA (+X right, +Y up). Velocity and pressure signs stay linked to Step 3.</p>
+      <div class="scroll" id="manualBox"></div>
+      <h3>Post-session metrics</h3>
+      <div class="stats" id="metricBox"></div>
+      <p class="note" id="sdNote"></p>
+      <h3>Sweet-spot windows</h3>
+      <div id="sweetBox"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-5">
+    <div class="card">
+      <div class="step"><span class="num">5</span> Handoff to Nodie</div>
+      <p class="note">Download a CSV Nodie can read, or a .grtload with rifle / cartridge / bullet / powder / H2O and Measurement-tab shots. Then open Nodie to find the sweet-spot speed from the chrono data you actually fired.</p>
+      <div class="actions">
+        <button class="go" id="dlCsv">Download Nodie CSV</button>
+        <button class="btn" id="dlGrt">Download .grtload</button>
+        <a class="btn" href="https://mrzesty.com/nodie/" target="_blank" rel="noopener">Open Nodie</a>
+      </div>
+      <pre id="csvPreview" class="note" style="white-space:pre-wrap"></pre>
+    </div>
+  </section>
+
+  <div class="disclaimer">
+    Loadie never invents or recommends a powder charge. Always use current published load manuals, start low, and stop at the first pressure sign (flat or cratered primers, ejector marks, heavy bolt lift). GMP numbers are modeled and display-only. Optimum Velocity Windows are estimates from Chris Long’s OBT equation and Nodie’s pressure scaling.
+  </div>
+  <p class="legal">Loadie is open source under the MIT License. Companion to <a href="https://mrzesty.com/nodie/">Nodie</a>. © 2026 Brian Hanson. Cartridge table reused from Nodie.</p>
+</div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

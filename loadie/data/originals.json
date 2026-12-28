@@ -1,0 +1,336 @@
+{
+  ".223 Rem": {
+    "name": ".223 Rem",
+    "label": ".223 Remington / 5.56 NATO",
+    "saami_max_psi": 55000,
+    "bullet_dia_in": 0.224,
+    "case_h2o_gr": 31.06,
+    "case_vol_cm3": 2.013,
+    "coal_in": 2.26,
+    "case_len_in": 1.76,
+    "default_barrel_in": 18.0,
+    "saami_test_barrel_in": 24.0,
+    "default_bullet_gr": 69,
+    "common_bullets_gr": [
+      55,
+      62,
+      69,
+      73,
+      75,
+      77,
+      80
+    ],
+    "ref_bullet_gr": 69.0,
+    "ref_vel_24in_fps": 2950.0,
+    "ref_psi": 52000.0,
+    "fps_per_inch": 25.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "223 Remington",
+      "223 Rem",
+      "5.56 NATO",
+      "5.56",
+      "223 REM",
+      "5.56 x 45 NATO",
+      "5.56x45 NATO",
+      "5.56x45"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Vihtavuori N540",
+        "notes": "Common match candidate for 69-77 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "Accurate LT-32",
+        "notes": "Often used in .223 match loads; verify in published manuals / GMP"
+      },
+      {
+        "name": "Accurate 2520 / 2460",
+        "notes": "High case-fill ball powders sometimes screened for .223; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon Varget / H4895",
+        "notes": "Temperature-stable extruded match powders for 69-77 gr; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI Z299.4 (.223 Rem 55,000 PSI MAP, 0.224\" bore); H2O capacity 31.06 gr (2.013 cm\u00b3) typical fired-case approximation."
+  },
+  ".308 Win": {
+    "name": ".308 Win",
+    "label": ".308 Winchester",
+    "saami_max_psi": 62000,
+    "bullet_dia_in": 0.308,
+    "case_h2o_gr": 55.44,
+    "case_vol_cm3": 3.592,
+    "coal_in": 2.8,
+    "case_len_in": 2.015,
+    "default_barrel_in": 22.0,
+    "saami_test_barrel_in": 24.0,
+    "default_bullet_gr": 168,
+    "common_bullets_gr": [
+      150,
+      155,
+      165,
+      168,
+      175,
+      178,
+      185
+    ],
+    "ref_bullet_gr": 168.0,
+    "ref_vel_24in_fps": 2710.0,
+    "ref_psi": 58500.0,
+    "fps_per_inch": 22.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "308 Winchester",
+      "308 Win",
+      "7.62 NATO",
+      "7.62x51",
+      "308 WIN",
+      "7.62 x 51",
+      "7,62 x 51",
+      ".308 Winchester"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Vihtavuori N150",
+        "notes": "Common .308 match candidate; verify in published manuals / GMP"
+      },
+      {
+        "name": "Vihtavuori N540",
+        "notes": "Often screened in 20-24 in .308 barrels; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon Varget / H4895",
+        "notes": "Temperature-stable extruded powders for 155-175 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "Shooters World Match Rifle",
+        "notes": "Sometimes screened for gas-gun .308; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI Z299.4 (.308 Win 62,000 PSI MAP, 0.308\" bore); H2O capacity 55.44 gr (3.592 cm\u00b3) typical fired-case approximation."
+  },
+  "6.5 Creedmoor": {
+    "name": "6.5 Creedmoor",
+    "label": "6.5 Creedmoor",
+    "saami_max_psi": 62000,
+    "bullet_dia_in": 0.264,
+    "case_h2o_gr": 51.68,
+    "case_vol_cm3": 3.349,
+    "coal_in": 2.825,
+    "case_len_in": 1.92,
+    "default_barrel_in": 24.0,
+    "saami_test_barrel_in": 24.0,
+    "default_bullet_gr": 140,
+    "common_bullets_gr": [
+      120,
+      123,
+      130,
+      140,
+      143,
+      144,
+      145,
+      147
+    ],
+    "ref_bullet_gr": 140.0,
+    "ref_vel_24in_fps": 2720.0,
+    "ref_psi": 58500.0,
+    "fps_per_inch": 23.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "6.5 CM",
+      "65 CM",
+      "6.5 Creed"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Vihtavuori N150",
+        "notes": "Often screened with 140-147 gr 6.5 bullets; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon H4350 / Varget",
+        "notes": "Classic 6.5 CM match candidates; verify in published manuals / GMP"
+      },
+      {
+        "name": "Vihtavuori N550 / N555",
+        "notes": "Medium-slow candidates for 22-24 in barrels; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon Hybrid 100V",
+        "notes": "Sometimes screened for gas-gun 6.5 CM; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI Z299.4 (6.5 Creedmoor 62,000 PSI MAP, 0.264\" bore); H2O capacity 51.68 gr (3.349 cm\u00b3) typical fired-case approximation."
+  },
+  "6.5 Grendel": {
+    "name": "6.5 Grendel",
+    "label": "6.5 Grendel",
+    "saami_max_psi": 52000,
+    "bullet_dia_in": 0.264,
+    "case_h2o_gr": 36.27,
+    "case_vol_cm3": 2.35,
+    "coal_in": 2.26,
+    "case_len_in": 1.52,
+    "default_barrel_in": 20.0,
+    "saami_test_barrel_in": 24.0,
+    "default_bullet_gr": 123,
+    "common_bullets_gr": [
+      90,
+      100,
+      105,
+      107,
+      120,
+      123,
+      130
+    ],
+    "ref_bullet_gr": 123.0,
+    "ref_vel_24in_fps": 2580.0,
+    "ref_psi": 49500.0,
+    "fps_per_inch": 22.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "6.5 GREN",
+      "Grendel"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Shooters World Match Rifle / Accurate 2520",
+        "notes": "Often screened in 18-22 in Grendel barrels; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon LeverEvolution",
+        "notes": "Sometimes screened with 120-130 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "IMR 8208 XBR / Vihtavuori N133",
+        "notes": "Medium candidates for 100-130 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "Vihtavuori N540 / Hodgdon H335",
+        "notes": "Often screened in 18-20 in AR barrels; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI Z299.4 (6.5 Grendel 52,000 PSI MAP, 0.264\" bore); H2O capacity 36.27 gr (2.350 cm\u00b3) typical fired-case approximation."
+  },
+  "7mm PRC": {
+    "name": "7mm PRC",
+    "label": "7mm PRC (Precision Rifle Cartridge)",
+    "saami_max_psi": 65000,
+    "bullet_dia_in": 0.284,
+    "case_h2o_gr": 81.56,
+    "case_vol_cm3": 5.285,
+    "coal_in": 3.34,
+    "case_len_in": 2.28,
+    "default_barrel_in": 24.0,
+    "saami_test_barrel_in": 24.0,
+    "default_bullet_gr": 175,
+    "common_bullets_gr": [
+      160,
+      162,
+      168,
+      175,
+      180,
+      195,
+      200
+    ],
+    "ref_bullet_gr": 175.0,
+    "ref_vel_24in_fps": 2945.0,
+    "ref_psi": 61000.0,
+    "fps_per_inch": 25.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "7mm Precision Rifle Cartridge",
+      "7 PRC",
+      "7PRC",
+      "7 Precision Rifle Cartridge",
+      "7 mm PRC"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Vihtavuori N565",
+        "notes": "Slow candidate often screened in 24 in 7 PRC; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon H4831SC",
+        "notes": "Common 160-180 gr candidate; verify in published manuals / GMP"
+      },
+      {
+        "name": "Vihtavuori N560",
+        "notes": "Often screened with 160-175 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon H1000 / Vihtavuori N570",
+        "notes": "Slow candidates for heavier 7 PRC bullets; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI 7mm PRC Spec (65,000 PSI MAP, 0.284\" bore); H2O capacity 81.56 gr (5.285 cm\u00b3) typical fired-case approximation."
+  },
+  "300 BLK": {
+    "name": "300 BLK",
+    "label": "300 AAC Blackout",
+    "saami_max_psi": 55000,
+    "bullet_dia_in": 0.308,
+    "case_h2o_gr": 24.45,
+    "case_vol_cm3": 1.584,
+    "coal_in": 2.26,
+    "case_len_in": 1.368,
+    "default_barrel_in": 10.5,
+    "saami_test_barrel_in": 16.0,
+    "default_bullet_gr": 110,
+    "common_bullets_gr": [
+      110,
+      125,
+      150,
+      190,
+      200,
+      220
+    ],
+    "ref_bullet_gr": 110.0,
+    "ref_vel_24in_fps": 2470.0,
+    "ref_psi": 51000.0,
+    "fps_per_inch": 18.0,
+    "status": "full",
+    "standard": "SAAMI",
+    "calibrated": true,
+    "aliases": [
+      "300 AAC Blackout",
+      "300 Blackout",
+      "300 AAC",
+      "300 BLK",
+      "300 Whisper",
+      "7.62 x 35",
+      "7,62 x 35",
+      "7.62x35"
+    ],
+    "candidate_powders": [
+      {
+        "name": "Vihtavuori N110",
+        "notes": "Fast candidate for supersonic and some heavy-bullet 300 BLK loads; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon H110 / Winchester 296",
+        "notes": "Standard fast powders for 110-125 gr; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon CFE BLK / Accurate 1680",
+        "notes": "Often screened for 190-220 gr subsonics; verify in published manuals / GMP"
+      },
+      {
+        "name": "Hodgdon Lil'Gun",
+        "notes": "Sometimes screened in short 300 BLK barrels; verify in published manuals / GMP"
+      }
+    ],
+    "source_note": "SAAMI Z299.4 (300 AAC Blackout 55,000 PSI MAP, 0.308\" bore); H2O capacity 24.45 gr (1.584 cm\u00b3) typical fired-case approximation."
+  }
+}
