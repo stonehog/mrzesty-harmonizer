@@ -20,6 +20,7 @@ import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js?v=b7d7644f9d";
 import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=aca9681fbd";
 import { buildTargetSvg, headerFromSession, layoutFromTargetControls, targetControlsFromLayout, targetSvgFilename } from "./printTargets.js?v=a9b324f794";
 import { STORE_KEY, clearPersistedSession } from "./sessionStore.js?v=dfc6c85407";
+import { defaultSession, emptySession, escapeHtml, finiteAttr, sanitizeGmpScores, sanitizeSession } from "./sanitize.js?v=b9e34b5a76";
 
 const STORE = STORE_KEY;
 
@@ -45,46 +46,6 @@ const state = {
     history: [],
   },
 };
-
-function emptySession() {
-  return {
-    rifleName: "",
-    cartridge: "",
-    barrelLength: "",
-    contour: "",
-    twist: "",
-    h2o: "",
-    bulletName: "",
-    bulletWeight: "",
-    landsType: "CBTO",
-    lands: "",
-    jump: "",
-    brass: "",
-    firings: "",
-    primer: "",
-    powder: "",
-    brassCheck: {},
-    startCharge: "",
-    maxCharge: "",
-    increment: "",
-    shotsPer: 1,
-    seatNote: "",
-    powdersToTest: "",
-    rangeYd: 100,
-    shots: [],
-    ladderSource: null,
-    targetMode: "multi",
-    dotCount: 6,
-    customDots: 6,
-    targetLayout: "multi6",
-    aimColor: "red",
-    sessionDate: "",
-  };
-}
-
-function defaultSession() {
-  return emptySession();
-}
 
 function blankToEmpty(value) {
   return value == null ? "" : value;
@@ -190,13 +151,20 @@ function persist() {
   localStorage.setItem(STORE, JSON.stringify(dump));
 }
 
+function applySanitizedSession(raw) {
+  const clean = sanitizeSession(raw);
+  state.gmpScores = sanitizeGmpScores(clean.gmpScores);
+  delete clean.gmpScores;
+  state.session = clean;
+}
+
 function loadStored() {
   try {
     const raw = localStorage.getItem(STORE);
     if (!raw) return;
     const obj = JSON.parse(raw);
-    state.session = { ...defaultSession(), ...obj };
-    state.gmpScores = obj.gmpScores || [];
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
+    applySanitizedSession(obj);
   } catch {
     /* ignore */
   }
@@ -227,7 +195,7 @@ function updateCooling() {
     return;
   }
   const c = coolingCadence(contour);
-  $("coolNote").innerHTML = `<strong>Cooling cadence (${contour}):</strong> ${c.between} ${c.string}`;
+  $("coolNote").innerHTML = `<strong>Cooling cadence (${escapeHtml(contour)}):</strong> ${escapeHtml(c.between)} ${escapeHtml(c.string)}`;
 }
 
 function updateSeated() {
@@ -269,8 +237,22 @@ function renderCartList(q) {
 }
 
 function pill(badge) {
-  const cls = badge === "pass" ? "good" : badge === "marginal" ? "warn" : "bad";
-  return `<span class="pill ${cls}">${badge}</span>`;
+  const allowed = badge === "pass" || badge === "marginal" || badge === "fail" || badge === "unknown" ? badge : "unknown";
+  const cls = allowed === "pass" ? "good" : allowed === "marginal" ? "warn" : "bad";
+  return `<span class="pill ${cls}">${escapeHtml(allowed)}</span>`;
+}
+
+function safeColor(color) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(color || "")) ? color : "#7aa2ff";
+}
+
+function dash(v) {
+  return v == null || v === "" ? "—" : v;
+}
+
+function chargeText(v) {
+  if (v == null || v === "") return "—";
+  return Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "—";
 }
 
 function renderWindows() {
@@ -295,23 +277,23 @@ function renderWindows() {
   const box = $("windowsBox");
   if (!win.available) {
     const times = (win.obt.obt_times_only || [])
-      .map((n) => `<tr><td>${n.node}</td><td>${n.time_ms} ms</td><td>${n.description}</td></tr>`)
+      .map((n) => `<tr><td>${escapeHtml(n.node)}</td><td>${escapeHtml(n.time_ms)} ms</td><td>${escapeHtml(n.description)}</td></tr>`)
       .join("");
-    box.innerHTML = `<p class="note">${win.picks.basic_note}</p>
+    box.innerHTML = `<p class="note">${escapeHtml(win.picks.basic_note)}</p>
       <div class="scroll"><table class="tbl"><thead><tr><th>Node</th><th>OBT time</th><th></th></tr></thead><tbody>${times}</tbody></table></div>`;
   } else {
     const card = (kind, row, note, fuel) => {
-      if (!row) return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${kind}</div><p class="muted">${note || "No window"}</p></div>`;
-      return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${kind}</div>
-        <div class="speed">${row.target_fps_59f} <small>fps</small></div>
-        <div class="muted">${row.node} · ${row.window_fps}</div>
-        <div>Est. ${row.est_psi.toLocaleString()} psi · ${row.pct_of_limit}% of max</div>
-        ${note ? `<p class="note">${note}</p>` : ""}</div>`;
+      if (!row) return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${escapeHtml(kind)}</div><p class="muted">${escapeHtml(note || "No window")}</p></div>`;
+      return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${escapeHtml(kind)}</div>
+        <div class="speed">${escapeHtml(row.target_fps_59f)} <small>fps</small></div>
+        <div class="muted">${escapeHtml(row.node)} · ${escapeHtml(row.window_fps)}</div>
+        <div>Est. ${escapeHtml(row.est_psi.toLocaleString())} psi · ${escapeHtml(row.pct_of_limit)}% of max</div>
+        ${note ? `<p class="note">${escapeHtml(note)}</p>` : ""}</div>`;
     };
     const rows = win.targets
       .map(
-        (r) => `<tr class="${r.over_limit ? "muted" : ""}"><td>${r.node}</td><td>${r.time_ms} ms</td><td>${r.window_fps}</td>
-        <td>${r.est_psi.toLocaleString()}</td><td>${r.pct_of_limit}%</td><td>${r.over_limit ? "Over limit" : ""}</td></tr>`,
+        (r) => `<tr class="${r.over_limit ? "muted" : ""}"><td>${escapeHtml(r.node)}</td><td>${escapeHtml(r.time_ms)} ms</td><td>${escapeHtml(r.window_fps)}</td>
+        <td>${escapeHtml(r.est_psi.toLocaleString())}</td><td>${escapeHtml(r.pct_of_limit)}%</td><td>${r.over_limit ? "Over limit" : ""}</td></tr>`,
       )
       .join("");
     box.innerHTML = `<div class="picks">
@@ -319,14 +301,14 @@ function renderWindows() {
       ${card("Sports Car", win.picks.sports_car, win.picks.sports_car_note)}
       ${card("Top Fuel", win.picks.top_fuel, win.picks.top_fuel_note, true)}
     </div>
-    <p class="note">${win.policy}</p>
+    <p class="note">${escapeHtml(win.policy)}</p>
     <div class="scroll"><table class="tbl"><thead><tr><th>Node</th><th>OBT</th><th>Window</th><th>Est. psi</th><th>% max</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   const cand = candidatePowders(spec);
-  $("powderBox").innerHTML = `<p class="note"><strong>${cand.class_label}</strong> · burn-rate band: ${cand.burn_band}. ${cand.note}</p>` +
+  $("powderBox").innerHTML = `<p class="note"><strong>${escapeHtml(cand.class_label)}</strong> · burn-rate band: ${escapeHtml(cand.burn_band)}. ${escapeHtml(cand.note)}</p>` +
     cand.powders
-      .map((p) => `<div class="powder-card"><strong>${p.name}</strong> · <span class="badge">${p.burn_tier || p.burn}</span><div class="muted">${p.temp}</div></div>`)
+      .map((p) => `<div class="powder-card"><strong>${escapeHtml(p.name)}</strong> · <span class="badge">${escapeHtml(p.burn_tier || p.burn)}</span><div class="muted">${escapeHtml(p.temp)}</div></div>`)
       .join("");
   renderGmp();
 }
@@ -405,34 +387,34 @@ function renderGmp() {
         .map((r) => {
           if (isGrt) {
             return `<tr>
-              <td>${p.title || p.filename}</td>
-              <td>${p.powder_name || "—"}</td>
-              <td>${r.charge_gr ?? "—"}</td>
-              <td>${r.cartridge || "—"} · ${r.bullet || "—"}</td>
-              <td>${r.load_ratio_pct ?? "—"}</td>
+              <td>${escapeHtml(p.title || p.filename)}</td>
+              <td>${escapeHtml(p.powder_name || "—")}</td>
+              <td>${escapeHtml(dash(r.charge_gr))}</td>
+              <td>${escapeHtml(r.cartridge || "—")} · ${escapeHtml(r.bullet || "—")}</td>
+              <td>${escapeHtml(dash(r.load_ratio_pct))}</td>
               <td>—</td>
               <td><span class="badge">GRT input</span></td>
             </tr>`;
           }
-          return `<tr><td>${r.charge_gr ?? "—"}</td><td>${r.burn_ratio_pct ?? "—"} ${pill(r.burn_badge)}</td>
-          <td>${r.load_ratio_pct ?? "—"} ${pill(r.fill_badge)}</td>
-          <td>${r.peak_psi ?? "—"} / ${r.pct_of_max ?? "—"}% ${pill(r.pressure_badge)}</td>
+          return `<tr><td>${escapeHtml(dash(r.charge_gr))}</td><td>${escapeHtml(dash(r.burn_ratio_pct))} ${pill(r.burn_badge)}</td>
+          <td>${escapeHtml(dash(r.load_ratio_pct))} ${pill(r.fill_badge)}</td>
+          <td>${escapeHtml(dash(r.peak_psi))} / ${escapeHtml(dash(r.pct_of_max))}% ${pill(r.pressure_badge)}</td>
           <td>${pill(r.overall)}</td></tr>`;
         })
         .join("");
-      const removeBtn = `<button type="button" class="btn gmp-remove" data-filename="${String(p.filename || "").replace(/"/g, "&quot;")}" aria-label="Remove ${p.powder_name || p.filename}">×</button>`;
-      const warn = mismatch ? `<p class="gmp-mismatch-badge">${mismatch.message}</p>` : "";
+      const removeBtn = `<button type="button" class="btn gmp-remove" data-filename="${escapeHtml(p.filename || "")}" aria-label="Remove ${escapeHtml(p.powder_name || p.filename)}">×</button>`;
+      const warn = mismatch ? `<p class="gmp-mismatch-badge">${escapeHtml(mismatch.message)}</p>` : "";
       if (isGrt) {
         return `<div class="powder-card${mismatch ? " mismatch" : ""}">
-        <div class="gmp-card-head"><div><strong>${p.powder_name}</strong>
+        <div class="gmp-card-head"><div><strong>${escapeHtml(p.powder_name)}</strong>
         <span class="badge">GRT input</span>
-        <div class="muted">${p.filename}</div></div>${removeBtn}</div>
+        <div class="muted">${escapeHtml(p.filename)}</div></div>${removeBtn}</div>
         ${warn}
         <div class="scroll"><table class="tbl"><thead><tr><th>File / title</th><th>Powder</th><th>Charge (gr)</th><th>Cartridge / bullet</th><th>Fill %</th><th>Burn %</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
       }
       return `<div class="powder-card${mismatch ? " mismatch" : ""}">
-        <div class="gmp-card-head"><div><strong>${p.powder_name}</strong> ${pill(p.overall)}
-        <span class="badge gmp">${p.label || "GMP modeled — display only"}</span></div>${removeBtn}</div>
+        <div class="gmp-card-head"><div><strong>${escapeHtml(p.powder_name)}</strong> ${pill(p.overall)}
+        <span class="badge gmp">${escapeHtml(p.label || "GMP modeled — display only")}</span></div>${removeBtn}</div>
         ${warn}
         <div class="scroll"><table class="tbl"><thead><tr><th>Charge (from file)</th><th>Burn %</th><th>Fill %</th><th>Peak psi / % max</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     })
@@ -449,21 +431,21 @@ function renderSheet() {
   const rows = shots
     .map(
       (sh, i) => `<tr>
-      <td>#${sh.shot_num}</td>
-      <td>${Number(sh.charge_gr).toFixed(2)}</td>
-      <td><input data-i="${i}" data-f="target_dot" type="number" min="1" max="12" step="1" value="${sh.target_dot ?? 1}" /></td>
-      <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${sh.velocity_fps ?? ""}" /></td>
+      <td>#${escapeHtml(finiteAttr(sh.shot_num) || String(i + 1))}</td>
+      <td>${escapeHtml(chargeText(sh.charge_gr))}</td>
+      <td><input data-i="${i}" data-f="target_dot" type="number" min="1" max="12" step="1" value="${escapeHtml(finiteAttr(sh.target_dot) || "1")}" /></td>
+      <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${escapeHtml(finiteAttr(sh.velocity_fps))}" /></td>
       <td><input data-i="${i}" data-f="pressure_flat_primer" type="checkbox" ${sh.pressure_flat_primer ? "checked" : ""} /></td>
       <td><input data-i="${i}" data-f="pressure_ejector" type="checkbox" ${sh.pressure_ejector ? "checked" : ""} /></td>
       <td><input data-i="${i}" data-f="pressure_bolt" type="checkbox" ${sh.pressure_bolt ? "checked" : ""} /></td>
-      <td><input data-i="${i}" data-f="notes" type="text" value="${sh.notes || ""}" /></td>
+      <td><input data-i="${i}" data-f="notes" type="text" value="${escapeHtml(sh.notes || "")}" /></td>
     </tr>`,
     )
     .join("");
   $("sheetBox").innerHTML = `<div class="sheet-print">
     <h3>Bench &amp; Range Sheet</h3>
-    <p>${s.rifleName || "Rifle"} · ${s.cartridge} · ${s.bulletName || ""} ${s.bulletWeight || ""} gr · ${s.barrelLength}" ${s.contour}<br/>
-    Powder: ${s.powdersToTest || s.powder || "—"} · Brass: ${s.brass || "—"} · Primer: ${s.primer || "—"} · Seating: ${s.seatNote || "—"}<br/>
+    <p>${escapeHtml(s.rifleName || "Rifle")} · ${escapeHtml(s.cartridge)} · ${escapeHtml(s.bulletName || "")} ${escapeHtml(s.bulletWeight || "")} gr · ${escapeHtml(s.barrelLength)}" ${escapeHtml(s.contour)}<br/>
+    Powder: ${escapeHtml(s.powdersToTest || s.powder || "—")} · Brass: ${escapeHtml(s.brass || "—")} · Primer: ${escapeHtml(s.primer || "—")} · Seating: ${escapeHtml(s.seatNote || "—")}<br/>
     Charges on this sheet came from ${s.ladderSource === "imported" ? "your imported GMP / GRT file" : "the start / max / increment you entered"}.</p>
     <div class="scroll"><table class="tbl" id="shotTable"><thead><tr>
       <th>Shot</th><th>Charge (gr)</th><th>Dot #</th><th>Velocity (fps)</th><th>Flat primer</th><th>Ejector</th><th>Heavy bolt</th><th>Notes</th>
@@ -733,12 +715,12 @@ function renderManual() {
   const rows = shots
     .map(
       (s, i) => `<tr>
-      <td>#${s.shot_num}</td><td>${s.charge_gr != null ? Number(s.charge_gr).toFixed(2) : ""}</td>
-      <td>${shotDot(s)}</td>
-      <td><input data-i="${i}" data-f="x_in" type="number" step="0.001" value="${s.x_in ?? ""}" /></td>
-      <td><input data-i="${i}" data-f="y_in" type="number" step="0.001" value="${s.y_in ?? ""}" /></td>
-      <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${s.velocity_fps ?? ""}" /></td>
-      <td>${[s.pressure_flat_primer && "flat", s.pressure_ejector && "ejector", s.pressure_bolt && "bolt"].filter(Boolean).join(", ") || "—"}</td>
+      <td>#${escapeHtml(finiteAttr(s.shot_num) || String(i + 1))}</td><td>${escapeHtml(s.charge_gr != null ? chargeText(s.charge_gr) : "")}</td>
+      <td>${escapeHtml(finiteAttr(shotDot(s)) || "1")}</td>
+      <td><input data-i="${i}" data-f="x_in" type="number" step="0.001" value="${escapeHtml(finiteAttr(s.x_in))}" /></td>
+      <td><input data-i="${i}" data-f="y_in" type="number" step="0.001" value="${escapeHtml(finiteAttr(s.y_in))}" /></td>
+      <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${escapeHtml(finiteAttr(s.velocity_fps))}" /></td>
+      <td>${escapeHtml([s.pressure_flat_primer && "flat", s.pressure_ejector && "ejector", s.pressure_bolt && "bolt"].filter(Boolean).join(", ") || "—")}</td>
     </tr>`,
     )
     .join("");
@@ -758,7 +740,7 @@ function renderMetrics() {
   const shots = state.session.shots || [];
   const m = groupMetrics(shots, state.session.rangeYd);
   const vs = sessionVelocityStats(shots);
-  const cell = (l, v) => `<div class="stat"><div class="l">${l}</div><div class="v">${v ?? "—"}</div></div>`;
+  const cell = (l, v) => `<div class="stat"><div class="l">${escapeHtml(l)}</div><div class="v">${escapeHtml(v ?? "—")}</div></div>`;
   $("metricBox").innerHTML = [
     cell("Vertical", m.vertical_in == null ? "—" : `${m.vertical_in}" / ${m.vertical_moa} MOA`),
     cell("Horizontal", m.horizontal_in == null ? "—" : `${m.horizontal_in}" / ${m.horizontal_moa} MOA`),
@@ -772,10 +754,10 @@ function renderMetrics() {
   $("sweetBox").innerHTML = spots.length
     ? spots
         .map(
-          (w) => `<div class="powder-card"><strong>Shots #${w.shot_from}–#${w.shot_to}</strong> · charges ${w.charge_from}–${w.charge_to} gr
-          <div>Vertical ${w.vertical_moa} MOA · mean radius ${w.mean_radius_moa} MOA${w.velocity_avg ? ` · avg ${w.velocity_avg} fps` : ""}</div>
-          <div class="muted">${w.note}</div>
-          ${w.pressure_flags.length ? `<div class="pill warn">Pressure signs: ${w.pressure_flags.join("; ")}</div>` : ""}</div>`,
+          (w) => `<div class="powder-card"><strong>Shots #${escapeHtml(w.shot_from)}–#${escapeHtml(w.shot_to)}</strong> · charges ${escapeHtml(w.charge_from)}–${escapeHtml(w.charge_to)} gr
+          <div>Vertical ${escapeHtml(w.vertical_moa)} MOA · mean radius ${escapeHtml(w.mean_radius_moa)} MOA${w.velocity_avg ? ` · avg ${escapeHtml(w.velocity_avg)} fps` : ""}</div>
+          <div class="muted">${escapeHtml(w.note)}</div>
+          ${w.pressure_flags.length ? `<div class="pill warn">Pressure signs: ${escapeHtml(w.pressure_flags.join("; "))}</div>` : ""}</div>`,
         )
         .join("")
     : `<p class="note">Plot at least three adjacent ladder shots to look for a tight POI window.</p>`;
@@ -800,16 +782,16 @@ function renderPerDot() {
       const v = r.velocity;
       const sd = v.sd_shown ? `${v.sd} fps` : "—";
       return `<tr>
-        <td>Dot ${r.dot}</td>
-        <td>${r.plotted}/${r.n}</td>
-        <td>${r.charge_label}</td>
-        <td>${m.extreme_spread_in == null ? "—" : `${m.extreme_spread_in}" / ${m.extreme_spread_moa} MOA`}</td>
-        <td>${m.vertical_in == null ? "—" : `${m.vertical_in}" / ${m.vertical_moa} MOA`}</td>
-        <td>${m.horizontal_in == null ? "—" : `${m.horizontal_in}" / ${m.horizontal_moa} MOA`}</td>
-        <td>${m.mean_radius_in == null ? "—" : `${m.mean_radius_in}" / ${m.mean_radius_moa} MOA`}</td>
-        <td>${v.avg == null ? "—" : `${v.avg} fps`}</td>
-        <td>${v.es == null ? "—" : `${v.es} fps`}</td>
-        <td>${sd}</td>
+        <td>Dot ${escapeHtml(r.dot)}</td>
+        <td>${escapeHtml(r.plotted)}/${escapeHtml(r.n)}</td>
+        <td>${escapeHtml(r.charge_label)}</td>
+        <td>${m.extreme_spread_in == null ? "—" : `${escapeHtml(m.extreme_spread_in)}" / ${escapeHtml(m.extreme_spread_moa)} MOA`}</td>
+        <td>${m.vertical_in == null ? "—" : `${escapeHtml(m.vertical_in)}" / ${escapeHtml(m.vertical_moa)} MOA`}</td>
+        <td>${m.horizontal_in == null ? "—" : `${escapeHtml(m.horizontal_in)}" / ${escapeHtml(m.horizontal_moa)} MOA`}</td>
+        <td>${m.mean_radius_in == null ? "—" : `${escapeHtml(m.mean_radius_in)}" / ${escapeHtml(m.mean_radius_moa)} MOA`}</td>
+        <td>${v.avg == null ? "—" : `${escapeHtml(v.avg)} fps`}</td>
+        <td>${v.es == null ? "—" : `${escapeHtml(v.es)} fps`}</td>
+        <td>${escapeHtml(sd)}</td>
       </tr>`;
     })
     .join("");
@@ -817,7 +799,7 @@ function renderPerDot() {
     <th>Dot</th><th>Shots</th><th>Charge / label</th><th>Group size</th><th>Vertical</th><th>Horizontal</th><th>Mean radius</th><th>Vel. avg</th><th>Vel. ES</th><th>Vel. SD</th>
   </tr></thead><tbody>${body}</tbody></table>`;
   $("overlayLegend").innerHTML = rows
-    .map((r) => `<span><i style="background:${colorForDot(r.dot)}"></i>Dot ${r.dot} · ${r.charge_label}</span>`)
+    .map((r) => `<span><i style="background:${safeColor(colorForDot(r.dot))}"></i>Dot ${escapeHtml(r.dot)} · ${escapeHtml(r.charge_label)}</span>`)
     .join("");
 }
 
@@ -896,7 +878,7 @@ function svgPreviewUrl(svg) {
 function renderTargetPack() {
   if (!$("targetPreview3")) return;
   const svg = currentTargetSvg();
-  const img = `<img alt="Printable 8.5 by 11 inch target preview" src="${svgPreviewUrl(svg)}" />`;
+  const img = `<img alt="Printable 8.5 by 11 inch target preview" src="${escapeHtml(svgPreviewUrl(svg))}" />`;
   $("targetPreview3").innerHTML = img;
   $("targetPreview3").dataset.dotCount = String((svg.match(/data-dot-count="(\d+)"/) || [])[1] || "");
   $("targetPreview3").dataset.svg = svg;
@@ -909,7 +891,7 @@ function renderTargetPack() {
 
 function printTargetPack() {
   const svg = currentTargetSvg();
-  $("printTargetRoot").innerHTML = `<img alt="Printable target" src="${svgPreviewUrl(svg)}" />`;
+  $("printTargetRoot").innerHTML = `<img alt="Printable target" src="${escapeHtml(svgPreviewUrl(svg))}" />`;
   $("printTargetRoot").hidden = false;
   document.body.classList.add("print-targets");
   const cleanup = () => {
@@ -1428,9 +1410,17 @@ function bind() {
       if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
         throw new Error("not a session object");
       }
-      state.session = { ...defaultSession(), ...obj };
+      applySanitizedSession(obj);
       writeForm();
+      applyLayoutChoice(state.session.targetLayout || "multi6");
       persist();
+      renderGmp();
+      if (state.session.shots.length) {
+        renderSheet();
+        renderManual();
+        renderMetrics();
+      }
+      renderTargetPack();
       showErr("");
     } catch {
       showErr(`${f.name} is not a Loadie session JSON file.`);
