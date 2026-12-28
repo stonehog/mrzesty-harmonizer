@@ -17,8 +17,8 @@ import {
 } from "./target.js?v=6129497245";
 import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js?v=13e31608ef";
 import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js?v=b7d7644f9d";
-import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=dfa7dd8ee5";
-import { buildTargetSvg, headerFromSession, layoutDotCount, targetSvgFilename } from "./printTargets.js?v=e38b3fa4ad";
+import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=aca9681fbd";
+import { buildTargetSvg, headerFromSession, layoutFromTargetControls, targetControlsFromLayout, targetSvgFilename } from "./printTargets.js?v=a9b324f794";
 import { STORE_KEY, clearPersistedSession } from "./sessionStore.js?v=dfc6c85407";
 
 const STORE = STORE_KEY;
@@ -73,7 +73,7 @@ function emptySession() {
     rangeYd: 100,
     shots: [],
     ladderSource: null,
-    targetMode: "single",
+    targetMode: "multi",
     dotCount: 6,
     customDots: 6,
     targetLayout: "multi6",
@@ -132,7 +132,7 @@ function readForm() {
   s.seatNote = $("seatNote").value.trim();
   s.powdersToTest = $("powdersToTest").value.trim();
   s.rangeYd = Number($("rangeYd").value) || 100;
-  s.targetMode = $("targetMode").value || "single";
+  s.targetMode = $("targetMode").value || "multi";
   s.dotCount = $("dotCount").value || "6";
   s.customDots = Number($("customDots").value) || 6;
   s.targetLayout = $("targetLayout3").value || $("targetLayout4").value || "multi6";
@@ -168,7 +168,7 @@ function writeForm() {
   $("seatNote").value = s.seatNote || "";
   $("powdersToTest").value = s.powdersToTest || s.powder || "";
   $("rangeYd").value = s.rangeYd ?? 100;
-  $("targetMode").value = s.targetMode || "single";
+  $("targetMode").value = s.targetMode || "multi";
   $("dotCount").value = s.dotCount || "6";
   $("customDots").value = s.customDots ?? 6;
   $("targetLayout3").value = s.targetLayout || "multi6";
@@ -933,20 +933,29 @@ function syncModebar() {
   document.querySelectorAll("#modebar .btn").forEach((b) => b.classList.toggle("on", b.dataset.mode === p.mode));
 }
 
+function applyLayoutChoice(layout) {
+  const synced = targetControlsFromLayout(layout, $("customDots") ? $("customDots").value : 6);
+  syncLayoutControls(synced.targetLayout);
+  $("targetMode").value = synced.targetMode;
+  if (synced.targetMode === "multi") {
+    $("dotCount").value = synced.dotCount === 2 || synced.dotCount === 6 || synced.dotCount === 9 ? String(synced.dotCount) : "custom";
+    if ($("dotCount").value === "custom") $("customDots").value = synced.dotCount;
+  }
+  applyTargetMode();
+}
+
 function applyTargetMode() {
   readForm();
   const multi = isMulti();
   $("dotCount").disabled = !multi;
   $("customDots").disabled = !multi || $("dotCount").value !== "custom";
+  const layout = layoutFromTargetControls(multi ? "multi" : "single", activeDotCount());
+  if (layout) syncLayoutControls(layout);
   if (state.session.shots.length) {
     assignDotsFromCharges(state.session.shots, {
       mode: multi ? "multi" : "single",
-      dotCount: activeDotCount(),
+      dotCount: multi ? activeDotCount() : 1,
     });
-  }
-  if (multi) {
-    const layout = activeDotCount() === 9 ? "multi9" : activeDotCount() === 2 ? "confirm2" : "multi6";
-    if (activeDotCount() === 6 || activeDotCount() === 9 || activeDotCount() === 2) syncLayoutControls(layout);
   }
   syncModebar();
   renderSheet();
@@ -1005,8 +1014,7 @@ function clearAllSession() {
     $("cartStatus").textContent = "Reference only, not load data. Max pressures are industry limits, not targets.";
   }
   if ($("cartList")) $("cartList").hidden = true;
-  $("dotCount").disabled = true;
-  $("customDots").disabled = true;
+  applyLayoutChoice(currentLayout());
   setGmpStatus("");
   showErr("");
   clearPersistedSession(localStorage);
@@ -1242,9 +1250,10 @@ function bind() {
         shotsPerCharge: state.session.shotsPer,
       });
       state.session.shots = ladder.shots;
+      applyLayoutChoice(currentLayout());
       assignDotsFromCharges(state.session.shots, {
         mode: isMulti() ? "multi" : "single",
-        dotCount: activeDotCount(),
+        dotCount: isMulti() ? activeDotCount() : 1,
       });
       state.session.ladderSource = "user";
       persist();
@@ -1260,9 +1269,10 @@ function bind() {
       readForm();
       const ladder = buildLadderFromImportedCharges(state.importedCharges, state.session.shotsPer);
       state.session.shots = ladder.shots;
+      applyLayoutChoice(currentLayout());
       assignDotsFromCharges(state.session.shots, {
         mode: isMulti() ? "multi" : "single",
-        dotCount: activeDotCount(),
+        dotCount: isMulti() ? activeDotCount() : 1,
       });
       state.session.ladderSource = "imported";
       persist();
@@ -1282,16 +1292,7 @@ function bind() {
   $("dlTargetSvg4").addEventListener("click", downloadTargetSvg);
   ["targetLayout3", "targetLayout4"].forEach((id) =>
     $(id).addEventListener("change", () => {
-      syncLayoutControls($(id).value);
-      const n = layoutDotCount($(id).value);
-      if (n === 1) {
-        $("targetMode").value = "single";
-      } else {
-        $("targetMode").value = "multi";
-        $("dotCount").value = n === 2 || n === 6 || n === 9 ? String(n) : "custom";
-        if ($("dotCount").value === "custom") $("customDots").value = n;
-      }
-      applyTargetMode();
+      applyLayoutChoice($(id).value);
     }),
   );
   ["aimColor3", "aimColor4"].forEach((id) =>
@@ -1440,7 +1441,7 @@ async function boot() {
   updateCooling();
   updateSeated();
   bind();
-  applyTargetMode();
+  applyLayoutChoice(currentLayout());
   renderTargetPack();
   window.LoadieTest = {
     state,

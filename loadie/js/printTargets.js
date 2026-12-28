@@ -49,6 +49,22 @@ export function layoutDotCount(layout, customCount) {
   return 1;
 }
 
+export function targetControlsFromLayout(layout, customCount) {
+  const n = layoutDotCount(layout, customCount);
+  if (n <= 1) return { targetMode: "single", dotCount: 1, targetLayout: "ladder" };
+  const targetLayout = layout === "confirm2" || layout === "multi6" || layout === "multi9" ? layout : "multi6";
+  return { targetMode: "multi", dotCount: n, targetLayout };
+}
+
+export function layoutFromTargetControls(mode, dotCount) {
+  if (mode !== "multi") return "ladder";
+  const n = Math.trunc(Number(dotCount) || 6);
+  if (n === 2) return "confirm2";
+  if (n === 9) return "multi9";
+  if (n === 6) return "multi6";
+  return null;
+}
+
 export function layoutPositions(layout, customCount) {
   const n = layoutDotCount(layout, customCount);
   if (n === 1) {
@@ -119,20 +135,51 @@ export function headerFromSession(session = {}, extras = {}) {
   };
 }
 
+function uniqueChargeLabels(shots) {
+  const charges = [];
+  for (const s of shots || []) {
+    if (s.charge_gr == null || !Number.isFinite(Number(s.charge_gr))) continue;
+    const key = Number(s.charge_gr).toFixed(2);
+    if (!charges.includes(key)) charges.push(key);
+  }
+  return charges;
+}
+
+export function formatDotChargeLabel(charges) {
+  if (!charges || !charges.length) return "";
+  if (charges.length >= 3) {
+    const nums = charges.map(Number);
+    return `${Math.min(...nums).toFixed(2)}–${Math.max(...nums).toFixed(2)} gr`;
+  }
+  return `${charges.join("/")} gr`;
+}
+
+function distributeChargesAcrossDots(charges, dotCount) {
+  const byDot = Array.from({ length: dotCount }, () => []);
+  charges.forEach((charge, idx) => {
+    const dot = Math.min(idx + 1, dotCount);
+    byDot[dot - 1].push(charge);
+  });
+  return byDot;
+}
+
 export function labelsFromShots(shots, powder, dotCount) {
+  const n = Math.max(1, Math.trunc(Number(dotCount) || 1));
+  const list = shots || [];
+  const charged = list.filter((s) => s.charge_gr != null && Number.isFinite(Number(s.charge_gr)));
+  const distinct = uniqueChargeLabels(charged);
+  const allOnDot1 = charged.length > 0 && charged.every((s) => Number(s.target_dot || 1) === 1);
+  const fallback = n > 1 && allOnDot1 && distinct.length > 1;
+  const fallbackDots = fallback ? distributeChargesAcrossDots(distinct, n) : null;
   const labels = [];
-  for (let d = 1; d <= dotCount; d++) {
-    const group = (shots || []).filter((s) => Number(s.target_dot || 1) === d);
-    const charges = [
-      ...new Set(
-        group
-          .map((s) => s.charge_gr)
-          .filter((c) => c != null && Number.isFinite(Number(c)))
-          .map((c) => Number(c).toFixed(2)),
-      ),
-    ];
+  for (let d = 1; d <= n; d++) {
+    let charges;
+    if (n === 1) charges = distinct;
+    else if (fallbackDots) charges = fallbackDots[d - 1];
+    else charges = uniqueChargeLabels(list.filter((s) => Number(s.target_dot || 1) === d));
     const bits = [`Dot ${d}`];
-    if (charges.length) bits.push(`${charges.join("/")} gr`);
+    const chargeText = formatDotChargeLabel(charges);
+    if (chargeText) bits.push(chargeText);
     if (powder) bits.push(powder);
     labels.push({
       dot: d,
