@@ -3,7 +3,7 @@
  * Math matches uploads/engine.py and Nodie's targets.py. Velocity targets only — never charge weights.
  */
 
-import { getCartridgeSpec, hasPressureModel } from "./cartridges.js?v=3b50a5f964";
+import { getCartridgeSpec, hasPressureModel } from "./cartridges.js?v=ldrev20261229";
 
 export const OBT_ODD_COEFFS = [4.42642857e-03, 2.84942857e-02, -3.18785714e-03, 2.91180952e-02];
 export const OBT_EVEN_COEFFS = [4.40803571e-03, 2.68380952e-02, -2.40148810e-03, 4.39015873e-02];
@@ -20,6 +20,9 @@ export const OBT_NODE_SPECS = [
   [7.0, "Node 7", "Sub-Max / Reduced Load Full Node"],
 ];
 
+/** Shared Loadie / Nodie contour labels. Import still accepts older strings. */
+export const CONTOUR_CHOICES = ["Light / Sporter", "Medium", "Heavy", "Bull", "Carbon"];
+
 const CONTOUR_FACTORS = {
   sporter: 0.985,
   light: 0.985,
@@ -27,6 +30,15 @@ const CONTOUR_FACTORS = {
   heavy: 1.015,
   bull: 1.015,
   carbon: 1.0,
+};
+
+const CONTOUR_LABELS = {
+  sporter: "Light / Sporter",
+  light: "Light / Sporter",
+  medium: "Medium",
+  heavy: "Heavy",
+  bull: "Bull",
+  carbon: "Carbon",
 };
 
 export function pyRound(value, digits = 0) {
@@ -86,12 +98,33 @@ export function caseVolumeFactor(spec, caseH2oGr) {
 }
 
 export function contourKey(contour) {
-  const c = String(contour || "medium").toLowerCase();
-  if (c.includes("sport") || c === "light") return "sporter";
-  if (c.includes("bull")) return "bull";
+  const c = String(contour || "medium").toLowerCase().trim();
+  if (!c) return "medium";
   if (c.includes("carbon")) return "carbon";
+  if (c.includes("bull") && !c.includes("heavy")) return "bull";
   if (c.includes("heavy")) return "heavy";
+  if (c.includes("medium")) return "medium";
+  if (c.includes("light") || c.includes("sport") || c === "sporter") return "sporter";
+  if (c.includes("bull")) return "bull";
   return "medium";
+}
+
+/** Map saved/imported contour strings onto the shared Loadie / Nodie list. */
+export function canonicalContourLabel(contour) {
+  const raw = String(contour || "").trim();
+  if (!raw) return "";
+  return CONTOUR_LABELS[contourKey(raw)] || "";
+}
+
+export function contourVelocityNote(contour) {
+  const key = contourKey(contour);
+  if (key === "carbon") {
+    return "Carbon uses the same velocity factor as Medium. Cooling is longer because the bore can stay hot while the outside feels cool.";
+  }
+  if (key === "bull") {
+    return "Bull uses the same velocity factor as Heavy. Cooling is longer because a bull barrel holds heat.";
+  }
+  return "";
 }
 
 export function contourVelocityScale(contour) {

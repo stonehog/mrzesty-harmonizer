@@ -1,9 +1,9 @@
-import { buildCartridgeDb, cartridgeMismatchWarning, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js?v=3b50a5f964";
-import { computeVelocityWindows, coolingCadence, targetSeatedMeasurement } from "./engine.js?v=cd2e7380e3";
-import { applyGrtloadMeta, clearComparisonCards, comparisonCardCartridge, detectKind, grtloadComparisonCard, parseGmpResults, parseGrtload, removeComparisonCard, scorePowderFile } from "./gmp.js?v=62c5850ea2";
-import { candidatePowders } from "./powders.js?v=e9b9020423";
-import { assignDotsFromCharges, buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js?v=f96a4f061b";
-import { sessionVelocityStats, SD_NOTE } from "./stats.js?v=e3a4244743";
+import { buildCartridgeDb, cartridgeMismatchWarning, getCartridgeSpec, resolveCartridge, searchCartridges } from "./cartridges.js?v=ldrev20261229";
+import { canonicalContourLabel, computeVelocityWindows, contourVelocityNote, coolingCadence, targetSeatedMeasurement } from "./engine.js?v=ldrev20261229";
+import { applyGrtloadMeta, clearComparisonCards, comparisonCardCartridge, detectKind, grtloadComparisonCard, parseGmpResults, parseGrtload, removeComparisonCard, scorePowderFile } from "./gmp.js?v=ldrev20261229";
+import { candidatePowders } from "./powders.js?v=ldrev20261229";
+import { assignDotsFromCharges, buildLadderFromImportedCharges, buildLadderFromUser } from "./ladder.js?v=ldrev20261229";
+import { sessionVelocityStats, SD_NOTE } from "./stats.js?v=ldrev20261229";
 import {
   applyShotOffsets,
   clusterColors,
@@ -14,13 +14,13 @@ import {
   perDotStats,
   sharedPoaOverlayPoints,
   shotDot,
-} from "./target.js?v=6129497245";
-import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js?v=13e31608ef";
-import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js?v=b7d7644f9d";
-import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=aca9681fbd";
-import { buildTargetSvg, headerFromSession, layoutFromTargetControls, targetControlsFromLayout, targetSvgFilename } from "./printTargets.js?v=a9b324f794";
-import { STORE_KEY, clearPersistedSession } from "./sessionStore.js?v=dfc6c85407";
-import { defaultSession, emptySession, escapeHtml, finiteAttr, sanitizeGmpScores, sanitizeSession } from "./sanitize.js?v=b9e34b5a76";
+} from "./target.js?v=ldrev20261229";
+import { buildGrtloadXml, buildNodieCsv, downloadText } from "./export.js?v=ldrev20261229";
+import { SAMPLE, sampleTargetDataUrl } from "./sampleTarget.js?v=ldrev20261229";
+import { SAMPLE6, sampleMultiTargetDataUrl } from "./sampleMultiTarget.js?v=ldrev20261229";
+import { buildTargetSheets, buildTargetSvg, headerFromSession, layoutFromTargetControls, nearestSupportedDotCount, sheetCountForShots, targetControlsFromLayout, targetSvgFilename } from "./printTargets.js?v=ldrev20261229";
+import { STORE_KEY, clearPersistedSession } from "./sessionStore.js?v=ldrev20261229";
+import { defaultSession, emptySession, escapeHtml, finiteAttr, sanitizeGmpScores, sanitizeSession } from "./sanitize.js?v=ldrev20261229";
 
 const STORE = STORE_KEY;
 
@@ -45,6 +45,8 @@ const state = {
     panY: 0,
     history: [],
   },
+  analysisSheet: 0,
+  step: 1,
 };
 
 function blankToEmpty(value) {
@@ -61,11 +63,11 @@ function numOrBlank(value) {
 function showErr(msg) {
   const el = $("err");
   if (!msg) {
-    el.style.display = "none";
+    el.classList.remove("on");
     el.textContent = "";
     return;
   }
-  el.style.display = "block";
+  el.classList.add("on");
   el.textContent = msg;
 }
 
@@ -74,7 +76,7 @@ function readForm() {
   s.rifleName = $("rifleName").value.trim();
   s.cartridge = $("cartridge").value.trim();
   s.barrelLength = numOrBlank($("barrelLength").value);
-  s.contour = $("contour").value;
+  s.contour = canonicalContourLabel($("contour").value);
   s.twist = $("twist").value.trim();
   s.h2o = $("h2o").value;
   s.bulletName = $("bulletName").value.trim();
@@ -95,10 +97,10 @@ function readForm() {
   s.rangeYd = Number($("rangeYd").value) || 100;
   s.targetMode = $("targetMode").value || "multi";
   s.dotCount = $("dotCount").value || "6";
-  s.customDots = Number($("customDots").value) || 6;
-  s.targetLayout = $("targetLayout3").value || $("targetLayout4").value || "multi6";
-  s.aimColor = ($("aimColor3") && $("aimColor3").value) || ($("aimColor4") && $("aimColor4").value) || "red";
-  s.sessionDate = $("sessionDate3").value || $("sessionDate4").value || "";
+  s.customDots = nearestSupportedDotCount($("dotCount").value || 6);
+  s.targetLayout = $("targetLayout3").value || "multi6";
+  s.aimColor = ($("aimColor3") && $("aimColor3").value) || "red";
+  s.sessionDate = ($("sessionDate3") && $("sessionDate3").value) || "";
   s.brassCheck = {};
   document.querySelectorAll("#brassCheck input").forEach((inp) => {
     s.brassCheck[inp.dataset.k] = inp.checked;
@@ -110,7 +112,7 @@ function writeForm() {
   $("rifleName").value = s.rifleName || "";
   $("cartridge").value = s.cartridge || "";
   $("barrelLength").value = blankToEmpty(s.barrelLength);
-  $("contour").value = s.contour || "";
+  $("contour").value = canonicalContourLabel(s.contour) || "";
   $("twist").value = s.twist || "";
   $("h2o").value = blankToEmpty(s.h2o);
   $("bulletName").value = s.bulletName || "";
@@ -130,16 +132,15 @@ function writeForm() {
   $("powdersToTest").value = s.powdersToTest || s.powder || "";
   $("rangeYd").value = s.rangeYd ?? 100;
   $("targetMode").value = s.targetMode || "multi";
-  $("dotCount").value = s.dotCount || "6";
-  $("customDots").value = s.customDots ?? 6;
+  {
+    const rawDots = s.dotCount === "custom" ? s.customDots : s.dotCount || 6;
+    const mapped = nearestSupportedDotCount(rawDots);
+    $("dotCount").value = String(mapped === 1 ? 6 : mapped);
+  }
   $("targetLayout3").value = s.targetLayout || "multi6";
-  $("targetLayout4").value = s.targetLayout || "multi6";
   $("aimColor3").value = s.aimColor || "red";
-  $("aimColor4").value = s.aimColor || "red";
   $("sessionDate3").value = s.sessionDate || "";
-  $("sessionDate4").value = s.sessionDate || "";
   $("targetDist3").value = s.rangeYd ?? 100;
-  $("targetDist4").value = s.rangeYd ?? 100;
   document.querySelectorAll("#brassCheck input").forEach((inp) => {
     inp.checked = !!(s.brassCheck && s.brassCheck[inp.dataset.k]);
   });
@@ -170,22 +171,34 @@ function loadStored() {
   }
 }
 
+const STEP_LABELS = {
+  1: "Rifle setup",
+  2: "Windows & powders",
+  3: "Bench sheet",
+  4: "Target analysis",
+  5: "Handoff to Nodie",
+};
+
 function setStep(n) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.step === String(n)));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${n}`));
-  if (n === 2) renderWindows();
-  if (n === 3) {
+  const step = Math.max(1, Math.min(5, Number(n) || 1));
+  state.step = step;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.step === String(step)));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("on", p.id === `panel-${step}`));
+  if ($("stepStatus")) $("stepStatus").textContent = `Step ${step} of 5 · ${STEP_LABELS[step]}`;
+  if (step === 2) renderWindows();
+  if (step === 3) {
     renderSheet();
     renderTargetPack();
   }
-  if (n === 4) {
+  if (step === 4) {
+    syncAnalysisSheetPicker();
     renderManual();
     renderMetrics();
     drawPlot();
-    renderTargetPack();
     syncModebar();
   }
-  if (n === 5) renderHandoff();
+  if (step === 5) renderHandoff();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function updateCooling() {
@@ -195,7 +208,8 @@ function updateCooling() {
     return;
   }
   const c = coolingCadence(contour);
-  $("coolNote").innerHTML = `<strong>Cooling cadence (${escapeHtml(contour)}):</strong> ${escapeHtml(c.between)} ${escapeHtml(c.string)}`;
+  const extra = contourVelocityNote(contour);
+  $("coolNote").innerHTML = `<strong>Cooling cadence (${escapeHtml(canonicalContourLabel(contour) || contour)}):</strong> ${escapeHtml(c.between)} ${escapeHtml(c.string)}${extra ? ` ${escapeHtml(extra)}` : ""}`;
 }
 
 function updateSeated() {
@@ -255,21 +269,59 @@ function chargeText(v) {
   return Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "—";
 }
 
+function assumedWindowInputs(spec) {
+  const assumed = [];
+  let bulletWeightGr = state.session.bulletWeight;
+  if (bulletWeightGr === "" || bulletWeightGr == null) {
+    bulletWeightGr = spec.default_bullet_gr || 140;
+    assumed.push(
+      spec.default_bullet_gr
+        ? `bullet weight ${bulletWeightGr} gr (cartridge default)`
+        : `bullet weight ${bulletWeightGr} gr (Loadie fallback)`,
+    );
+  }
+  let barrelLengthIn = state.session.barrelLength;
+  if (barrelLengthIn === "" || barrelLengthIn == null) {
+    barrelLengthIn = spec.default_barrel_in || 24;
+    assumed.push(
+      spec.default_barrel_in
+        ? `barrel length ${barrelLengthIn}" (cartridge default)`
+        : `barrel length ${barrelLengthIn}" (Loadie fallback)`,
+    );
+  }
+  return { bulletWeightGr, barrelLengthIn, assumed };
+}
+
+function renderAssumeNote(assumed) {
+  const el = $("assumeNote");
+  if (!el) return;
+  if (!assumed || !assumed.length) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = `Using assumed values because Step 1 is blank: ${assumed.join("; ")}. These velocity windows are estimates only, not charge recommendations.`;
+}
+
 function renderWindows() {
   readForm();
   if (!String(state.session.cartridge || "").trim()) {
     $("windowsBox").innerHTML = `<p class="note">Enter a cartridge in Step 1 to see velocity windows.</p>`;
     $("powderBox").innerHTML = `<p class="note">Enter a cartridge in Step 1 to see candidate powders.</p>`;
+    renderAssumeNote([]);
     renderGmp();
     return;
   }
   const spec = resolveCartridge(state.db, state.session.cartridge) || getCartridgeSpec(state.db, state.session.cartridge);
   state.session.cartridge = spec.name.startsWith("Other:") ? state.session.cartridge : spec.name;
   $("cartridge").value = state.session.cartridge;
+  const inputs = assumedWindowInputs(spec);
+  renderAssumeNote(inputs.assumed);
   const win = computeVelocityWindows(state.db, {
     cartridge: spec.name,
-    bulletWeightGr: state.session.bulletWeight || spec.default_bullet_gr || 140,
-    barrelLengthIn: state.session.barrelLength || spec.default_barrel_in || 24,
+    bulletWeightGr: inputs.bulletWeightGr,
+    barrelLengthIn: inputs.barrelLengthIn,
     barrelContour: state.session.contour,
     caseH2oGr: state.session.h2o ? Number(state.session.h2o) : null,
   });
@@ -282,9 +334,10 @@ function renderWindows() {
     box.innerHTML = `<p class="note">${escapeHtml(win.picks.basic_note)}</p>
       <div class="scroll"><table class="tbl"><thead><tr><th>Node</th><th>OBT time</th><th></th></tr></thead><tbody>${times}</tbody></table></div>`;
   } else {
-    const card = (kind, row, note, fuel) => {
-      if (!row) return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${escapeHtml(kind)}</div><p class="muted">${escapeHtml(note || "No window")}</p></div>`;
-      return `<div class="pick ${fuel ? "fuel" : ""}"><div class="kind">${escapeHtml(kind)}</div>
+    const card = (kind, row, note, fuel, extraClass = "") => {
+      const cls = ["pick", fuel ? "fuel" : "", extraClass].filter(Boolean).join(" ");
+      if (!row) return `<div class="${cls}"><div class="kind">${escapeHtml(kind)}</div><p class="muted">${escapeHtml(note || "No window")}</p></div>`;
+      return `<div class="${cls}"><div class="kind">${escapeHtml(kind)}</div>
         <div class="speed">${escapeHtml(row.target_fps_59f)} <small>fps</small></div>
         <div class="muted">${escapeHtml(row.node)} · ${escapeHtml(row.window_fps)}</div>
         <div>Est. ${escapeHtml(row.est_psi.toLocaleString())} psi · ${escapeHtml(row.pct_of_limit)}% of max</div>
@@ -296,10 +349,27 @@ function renderWindows() {
         <td>${escapeHtml(r.est_psi.toLocaleString())}</td><td>${escapeHtml(r.pct_of_limit)}%</td><td>${r.over_limit ? "Over limit" : ""}</td></tr>`,
       )
       .join("");
+    const daily = win.picks.daily_driver;
+    const sports = win.picks.sports_car;
+    const samePick =
+      daily &&
+      sports &&
+      daily.node === sports.node &&
+      daily.target_fps_59f === sports.target_fps_59f;
+    const picksHtml = samePick
+      ? `${card(
+          "Daily Driver & Sports Car",
+          daily,
+          "Both Daily Driver and Sports Car land on this same node and speed for this rifle, so Loadie shows one velocity window.",
+          false,
+          "unified",
+        )}
+      ${card("Top Fuel", win.picks.top_fuel, win.picks.top_fuel_note, true)}`
+      : `${card("Daily Driver", daily, win.picks.daily_note)}
+      ${card("Sports Car", sports, win.picks.sports_car_note)}
+      ${card("Top Fuel", win.picks.top_fuel, win.picks.top_fuel_note, true)}`;
     box.innerHTML = `<div class="picks">
-      ${card("Daily Driver", win.picks.daily_driver, win.picks.daily_note)}
-      ${card("Sports Car", win.picks.sports_car, win.picks.sports_car_note)}
-      ${card("Top Fuel", win.picks.top_fuel, win.picks.top_fuel_note, true)}
+      ${picksHtml}
     </div>
     <p class="note">${escapeHtml(win.policy)}</p>
     <div class="scroll"><table class="tbl"><thead><tr><th>Node</th><th>OBT</th><th>Window</th><th>Est. psi</th><th>% max</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -433,7 +503,7 @@ function renderSheet() {
       (sh, i) => `<tr>
       <td>#${escapeHtml(finiteAttr(sh.shot_num) || String(i + 1))}</td>
       <td>${escapeHtml(chargeText(sh.charge_gr))}</td>
-      <td><input data-i="${i}" data-f="target_dot" type="number" min="1" max="12" step="1" value="${escapeHtml(finiteAttr(sh.target_dot) || "1")}" /></td>
+      <td><input data-i="${i}" data-f="target_dot" type="number" min="1" max="80" step="1" value="${escapeHtml(finiteAttr(sh.target_dot) || "1")}" /></td>
       <td><input data-i="${i}" data-f="velocity_fps" type="number" step="0.1" value="${escapeHtml(finiteAttr(sh.velocity_fps))}" /></td>
       <td><input data-i="${i}" data-f="pressure_flat_primer" type="checkbox" ${sh.pressure_flat_primer ? "checked" : ""} /></td>
       <td><input data-i="${i}" data-f="pressure_ejector" type="checkbox" ${sh.pressure_ejector ? "checked" : ""} /></td>
@@ -468,9 +538,9 @@ function isMulti() {
 }
 
 function activeDotCount() {
+  if (!isMulti()) return 1;
   const sel = $("dotCount") ? $("dotCount").value : state.session.dotCount;
-  if (sel === "custom") return Math.min(12, Math.max(2, Math.trunc(Number($("customDots").value) || 6)));
-  return Math.max(1, Math.trunc(Number(sel) || 6));
+  return nearestSupportedDotCount(sel || 6);
 }
 
 function currentLayout() {
@@ -479,8 +549,40 @@ function currentLayout() {
 
 function syncLayoutControls(layout) {
   if ($("targetLayout3")) $("targetLayout3").value = layout;
-  if ($("targetLayout4")) $("targetLayout4").value = layout;
   state.session.targetLayout = layout;
+}
+
+function printSheetCount() {
+  return sheetCountForShots(state.session.shots || [], isMulti() ? activeDotCount() : 1);
+}
+
+function analysisSheetIndex() {
+  const sheets = printSheetCount();
+  const idx = Math.max(0, Math.trunc(Number(state.analysisSheet) || 0));
+  return Math.min(sheets - 1, idx);
+}
+
+function analysisDotRange() {
+  const per = isMulti() ? activeDotCount() : 1;
+  const start = analysisSheetIndex() * per + 1;
+  return { start, end: start + per - 1, per };
+}
+
+function syncAnalysisSheetPicker() {
+  const row = $("sheetPickRow");
+  const sel = $("analysisSheet");
+  if (!row || !sel) return;
+  const sheets = printSheetCount();
+  if (!isMulti() || sheets <= 1) {
+    row.hidden = true;
+    state.analysisSheet = 0;
+    return;
+  }
+  row.hidden = false;
+  const current = analysisSheetIndex();
+  sel.innerHTML = Array.from({ length: sheets }, (_, i) => `<option value="${i}">Sheet ${i + 1} of ${sheets}</option>`).join("");
+  sel.value = String(current);
+  state.analysisSheet = current;
 }
 
 function snapshotPlot() {
@@ -599,8 +701,8 @@ function refreshPlottedOffsets() {
 }
 
 function nextUnsetDot() {
-  const n = activeDotCount();
-  for (let d = 1; d <= n; d++) {
+  const { start, end } = analysisDotRange();
+  for (let d = start; d <= end; d++) {
     if (!state.plot.poas[d]) return d;
   }
   return 0;
@@ -618,7 +720,7 @@ function onPlotClick(evt) {
   } else if (p.mode === "cal2") {
     p.cal[1] = pt;
     try {
-      p.scale = inchesPerPixel(p.cal[0], p.cal[1], Number($("knownIn").value) || 1);
+      p.scale = inchesPerPixel(p.cal[0], p.cal[1], Number($("knownIn").value) || 5);
       p.mode = "poa";
       if (isMulti()) {
         p.nextDot = nextUnsetDot() || 1;
@@ -799,7 +901,10 @@ function renderPerDot() {
     <th>Dot</th><th>Shots</th><th>Charge / label</th><th>Group size</th><th>Vertical</th><th>Horizontal</th><th>Mean radius</th><th>Vel. avg</th><th>Vel. ES</th><th>Vel. SD</th>
   </tr></thead><tbody>${body}</tbody></table>`;
   $("overlayLegend").innerHTML = rows
-    .map((r) => `<span><i style="background:${safeColor(colorForDot(r.dot))}"></i>Dot ${escapeHtml(r.dot)} · ${escapeHtml(r.charge_label)}</span>`)
+    .map((r) => {
+      const swatch = ((Math.max(1, Number(r.dot) || 1) - 1) % 9) + 1;
+      return `<span><i class="swatch swatch-${swatch}"></i>Dot ${escapeHtml(r.dot)} · ${escapeHtml(r.charge_label)}</span>`;
+    })
     .join("");
 }
 
@@ -854,21 +959,29 @@ function drawOverlay() {
   }
 }
 
-function currentTargetSvg() {
+function currentTargetOptions() {
   readForm();
   const layout = currentLayout();
-  const dist = Number($("targetDist3").value || $("targetDist4").value || state.session.rangeYd) || 100;
-  const date = $("sessionDate3").value || $("sessionDate4").value || state.session.sessionDate;
+  const dist = Number(($("targetDist3") && $("targetDist3").value) || state.session.rangeYd) || 100;
+  const date = ($("sessionDate3") && $("sessionDate3").value) || state.session.sessionDate;
   state.session.rangeYd = Number($("rangeYd").value) || dist;
   const header = headerFromSession(state.session, { date, distance: dist });
-  return buildTargetSvg({
+  return {
     layout,
     customCount: activeDotCount(),
     session: state.session,
     header,
     date,
     aimColor: state.session.aimColor || "red",
-  });
+  };
+}
+
+function currentTargetSheets() {
+  return buildTargetSheets(currentTargetOptions());
+}
+
+function currentTargetSvg() {
+  return currentTargetSheets()[0] || buildTargetSvg(currentTargetOptions());
 }
 
 function svgPreviewUrl(svg) {
@@ -877,21 +990,24 @@ function svgPreviewUrl(svg) {
 
 function renderTargetPack() {
   if (!$("targetPreview3")) return;
-  const svg = currentTargetSvg();
-  const img = `<img alt="Printable 8.5 by 11 inch target preview" src="${escapeHtml(svgPreviewUrl(svg))}" />`;
-  $("targetPreview3").innerHTML = img;
-  $("targetPreview3").dataset.dotCount = String((svg.match(/data-dot-count="(\d+)"/) || [])[1] || "");
-  $("targetPreview3").dataset.svg = svg;
-  if ($("targetPreview4")) {
-    $("targetPreview4").innerHTML = img;
-    $("targetPreview4").dataset.dotCount = $("targetPreview3").dataset.dotCount;
-    $("targetPreview4").dataset.svg = svg;
-  }
+  const sheets = currentTargetSheets();
+  const html = sheets
+    .map((svg, i) => {
+      const caption = sheets.length > 1 ? `<div class="sheet-caption">Sheet ${i + 1} of ${sheets.length}</div>` : "";
+      return `<div class="sheet-block">${caption}<img alt="Printable 8.5 by 11 inch target preview, sheet ${i + 1} of ${sheets.length}" src="${escapeHtml(svgPreviewUrl(svg))}" /></div>`;
+    })
+    .join("");
+  $("targetPreview3").innerHTML = html;
+  $("targetPreview3").dataset.dotCount = String((sheets[0].match(/data-dot-count="(\d+)"/) || [])[1] || "");
+  $("targetPreview3").dataset.sheetCount = String(sheets.length);
+  $("targetPreview3").dataset.svg = sheets[0] || "";
 }
 
 function printTargetPack() {
-  const svg = currentTargetSvg();
-  $("printTargetRoot").innerHTML = `<img alt="Printable target" src="${escapeHtml(svgPreviewUrl(svg))}" />`;
+  const sheets = currentTargetSheets();
+  $("printTargetRoot").innerHTML = sheets
+    .map((svg, i) => `<img alt="Printable target sheet ${i + 1} of ${sheets.length}" src="${escapeHtml(svgPreviewUrl(svg))}" />`)
+    .join("");
   $("printTargetRoot").hidden = false;
   document.body.classList.add("print-targets");
   const cleanup = () => {
@@ -904,7 +1020,22 @@ function printTargetPack() {
 
 function downloadTargetSvg() {
   const layout = currentLayout();
-  downloadText(targetSvgFilename(layout, activeDotCount()), currentTargetSvg(), "image/svg+xml");
+  const sheets = currentTargetSheets();
+  if (sheets.length === 1) {
+    downloadText(targetSvgFilename(layout, activeDotCount(), 1), sheets[0], "image/svg+xml");
+    return;
+  }
+  const wrapped = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="${sheets.length * 11}in" viewBox="0 0 8.5 ${sheets.length * 11}">
+${sheets
+  .map((svg, i) => {
+    const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+    return `<g transform="translate(0 ${i * 11})">${inner}</g>`;
+  })
+  .join("\n")}
+</svg>
+`;
+  downloadText(targetSvgFilename(layout, activeDotCount(), sheets.length), wrapped, "image/svg+xml");
 }
 
 function syncModebar() {
@@ -916,12 +1047,11 @@ function syncModebar() {
 }
 
 function applyLayoutChoice(layout) {
-  const synced = targetControlsFromLayout(layout, $("customDots") ? $("customDots").value : 6);
+  const synced = targetControlsFromLayout(layout, activeDotCount());
   syncLayoutControls(synced.targetLayout);
   $("targetMode").value = synced.targetMode;
   if (synced.targetMode === "multi") {
-    $("dotCount").value = synced.dotCount === 2 || synced.dotCount === 6 || synced.dotCount === 9 ? String(synced.dotCount) : "custom";
-    if ($("dotCount").value === "custom") $("customDots").value = synced.dotCount;
+    $("dotCount").value = String(nearestSupportedDotCount(synced.dotCount));
   }
   applyTargetMode();
 }
@@ -930,7 +1060,6 @@ function applyTargetMode() {
   readForm();
   const multi = isMulti();
   $("dotCount").disabled = !multi;
-  $("customDots").disabled = !multi || $("dotCount").value !== "custom";
   const layout = layoutFromTargetControls(multi ? "multi" : "single", activeDotCount());
   if (layout) syncLayoutControls(layout);
   if (state.session.shots.length) {
@@ -939,6 +1068,7 @@ function applyTargetMode() {
       dotCount: multi ? activeDotCount() : 1,
     });
   }
+  syncAnalysisSheetPicker();
   syncModebar();
   renderSheet();
   renderTargetPack();
@@ -975,9 +1105,10 @@ function clearAllSession() {
     panY: 0,
     history: [],
   };
+  state.analysisSheet = 0;
   writeForm();
-  $("knownIn").value = "1.0";
-  document.querySelectorAll("#calPresets .btn").forEach((b) => b.classList.toggle("on", b.dataset.cal === "1"));
+  $("knownIn").value = "5.0";
+  document.querySelectorAll("#calPresets .btn, #calPresetsMore .btn").forEach((b) => b.classList.toggle("on", b.dataset.cal === "5"));
   document.querySelectorAll('input[type="file"]').forEach((inp) => {
     inp.value = "";
   });
@@ -986,7 +1117,7 @@ function clearAllSession() {
     canvas.width = 1000;
     canvas.height = 1000;
   }
-  if ($("plotHint")) $("plotHint").textContent = "Click the first calibration point.";
+  if ($("plotHint")) $("plotHint").textContent = "Upload a target photo, then click the first end of the 5.0″ calibration bar.";
   if ($("multiDotBox")) $("multiDotBox").hidden = true;
   if ($("grtStatus1")) {
     $("grtStatus1").hidden = true;
@@ -1164,10 +1295,18 @@ function bindWindowFileFallback() {
 
 function bind() {
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setStep(Number(t.dataset.step))));
-  $("toStep2").addEventListener("click", () => {
-    persist();
-    setStep(2);
-  });
+  document.querySelectorAll("[data-next]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      persist();
+      setStep(Number(btn.dataset.next));
+    }),
+  );
+  document.querySelectorAll("[data-back]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      persist();
+      setStep(Number(btn.dataset.back));
+    }),
+  );
   $("contour").addEventListener("change", () => {
     updateCooling();
     persist();
@@ -1269,57 +1408,49 @@ function bind() {
     window.print();
   });
   $("printTarget3").addEventListener("click", printTargetPack);
-  $("printTarget4").addEventListener("click", printTargetPack);
   $("dlTargetSvg3").addEventListener("click", downloadTargetSvg);
-  $("dlTargetSvg4").addEventListener("click", downloadTargetSvg);
-  ["targetLayout3", "targetLayout4"].forEach((id) =>
+  $("targetLayout3").addEventListener("change", () => {
+    applyLayoutChoice($("targetLayout3").value);
+  });
+  $("aimColor3").addEventListener("change", () => {
+    state.session.aimColor = $("aimColor3").value;
+    persist();
+    renderTargetPack();
+  });
+  ["sessionDate3", "targetDist3"].forEach((id) =>
     $(id).addEventListener("change", () => {
-      applyLayoutChoice($(id).value);
-    }),
-  );
-  ["aimColor3", "aimColor4"].forEach((id) =>
-    $(id).addEventListener("change", () => {
-      $("aimColor3").value = $(id).value;
-      $("aimColor4").value = $(id).value;
-      state.session.aimColor = $(id).value;
-      persist();
-      renderTargetPack();
-    }),
-  );
-  ["sessionDate3", "sessionDate4", "targetDist3", "targetDist4"].forEach((id) =>
-    $(id).addEventListener("change", () => {
-      if (id.startsWith("sessionDate")) {
-        $("sessionDate3").value = $(id).value;
-        $("sessionDate4").value = $(id).value;
-      }
-      if (id.startsWith("targetDist")) {
-        $("targetDist3").value = $(id).value;
-        $("targetDist4").value = $(id).value;
-        $("rangeYd").value = $(id).value;
-      }
+      if (id === "targetDist3") $("rangeYd").value = $("targetDist3").value;
       persist();
       renderTargetPack();
     }),
   );
   $("targetMode").addEventListener("change", applyTargetMode);
   $("dotCount").addEventListener("change", applyTargetMode);
-  $("customDots").addEventListener("change", applyTargetMode);
-  document.querySelectorAll("#calPresets .btn").forEach((b) =>
+  if ($("analysisSheet")) {
+    $("analysisSheet").addEventListener("change", () => {
+      state.analysisSheet = Number($("analysisSheet").value) || 0;
+      state.plot.mode = "cal1";
+      $("plotHint").textContent = `Sheet ${state.analysisSheet + 1}: upload that sheet’s photo, then click the first end of the 5.0″ calibration bar.`;
+      syncModebar();
+    });
+  }
+  const calButtons = () => document.querySelectorAll("#calPresets .btn, #calPresetsMore .btn");
+  calButtons().forEach((b) =>
     b.addEventListener("click", () => {
       $("knownIn").value = b.dataset.cal;
-      document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x === b));
+      calButtons().forEach((x) => x.classList.toggle("on", x === b));
       persist();
     }),
   );
   $("knownIn").addEventListener("input", () => {
     const v = String($("knownIn").value);
-    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === v));
+    calButtons().forEach((x) => x.classList.toggle("on", x.dataset.cal === v));
   });
   $("useSample").addEventListener("click", async () => {
     $("targetMode").value = "single";
     applyTargetMode();
     $("knownIn").value = "1.0";
-    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === "1"));
+    calButtons().forEach((x) => x.classList.toggle("on", x.dataset.cal === "1"));
     await setPlotImage(sampleTargetDataUrl());
     $("plotHint").textContent = "Sample target loaded. Calibrate the 1.00 in grid, then POA, then shots.";
   });
@@ -1329,7 +1460,7 @@ function bind() {
     syncLayoutControls("multi6");
     applyTargetMode();
     $("knownIn").value = "5.0";
-    document.querySelectorAll("#calPresets .btn").forEach((x) => x.classList.toggle("on", x.dataset.cal === "5"));
+    calButtons().forEach((x) => x.classList.toggle("on", x.dataset.cal === "5"));
     if ((state.session.shots || []).length && state.session.shots.length !== 12) {
       // Keep the shooter's charges; map existing shots onto 6 dots by charge order.
     }
@@ -1381,6 +1512,8 @@ function bind() {
       s.px = s.py = s.x_in = s.y_in = null;
       s.plotted = false;
     }
+    if ($("plotHint")) $("plotHint").textContent = "Click the first end of the calibration bar.";
+    syncModebar();
     drawPlot();
     renderManual();
     renderMetrics();
@@ -1461,6 +1594,7 @@ async function boot() {
     renderMetrics,
     renderTargetPack,
     currentTargetSvg,
+    currentTargetSheets,
     perDotStats,
     sharedPoaOverlayPoints,
   };

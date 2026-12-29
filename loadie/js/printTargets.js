@@ -37,6 +37,8 @@ export function calBarGeometry() {
   };
 }
 
+export const SUPPORTED_DOT_COUNTS = [1, 2, 6, 9];
+
 export function layoutDotCount(layout, customCount) {
   if (layout === "ladder") return 1;
   if (layout === "confirm2") return 2;
@@ -44,25 +46,34 @@ export function layoutDotCount(layout, customCount) {
   if (layout === "multi9") return 9;
   if (layout === "custom") {
     const n = Math.trunc(Number(customCount) || 0);
-    return Math.min(12, Math.max(2, n || 6));
+    if (n === 2 || n === 6 || n === 9) return n;
+    return 6;
   }
   return 1;
+}
+
+export function nearestSupportedDotCount(n) {
+  const v = Math.trunc(Number(n) || 6);
+  if (v <= 1) return 1;
+  if (v === 2) return 2;
+  if (v === 9) return 9;
+  return 6;
 }
 
 export function targetControlsFromLayout(layout, customCount) {
   const n = layoutDotCount(layout, customCount);
   if (n <= 1) return { targetMode: "single", dotCount: 1, targetLayout: "ladder" };
-  const targetLayout = layout === "confirm2" || layout === "multi6" || layout === "multi9" ? layout : "multi6";
-  return { targetMode: "multi", dotCount: n, targetLayout };
+  const supported = nearestSupportedDotCount(n);
+  const targetLayout = supported === 2 ? "confirm2" : supported === 9 ? "multi9" : "multi6";
+  return { targetMode: "multi", dotCount: supported, targetLayout };
 }
 
 export function layoutFromTargetControls(mode, dotCount) {
   if (mode !== "multi") return "ladder";
-  const n = Math.trunc(Number(dotCount) || 6);
+  const n = nearestSupportedDotCount(dotCount);
   if (n === 2) return "confirm2";
   if (n === 9) return "multi9";
-  if (n === 6) return "multi6";
-  return null;
+  return "multi6";
 }
 
 export function layoutPositions(layout, customCount) {
@@ -154,28 +165,49 @@ export function formatDotChargeLabel(charges) {
   return `${charges.join("/")} gr`;
 }
 
-function distributeChargesAcrossDots(charges, dotCount) {
-  const byDot = Array.from({ length: dotCount }, () => []);
+function distributeChargesAcrossDots(charges, totalDots) {
+  const n = Math.max(1, Math.trunc(Number(totalDots) || charges.length || 1));
+  const byDot = Array.from({ length: n }, () => []);
   charges.forEach((charge, idx) => {
-    const dot = Math.min(idx + 1, dotCount);
+    const dot = Math.min(idx + 1, n);
     byDot[dot - 1].push(charge);
   });
   return byDot;
 }
 
-export function labelsFromShots(shots, powder, dotCount) {
+export function totalPrintDots(shots, dotsPerSheet) {
+  const per = Math.max(1, Math.trunc(Number(dotsPerSheet) || 1));
+  const list = shots || [];
+  const distinct = uniqueChargeLabels(list.filter((s) => s.charge_gr != null && Number.isFinite(Number(s.charge_gr))));
+  let maxDot = 1;
+  for (const s of list) {
+    const d = Math.trunc(Number(s.target_dot) || 1);
+    if (d > maxDot) maxDot = d;
+  }
+  return Math.max(per, distinct.length, maxDot);
+}
+
+export function sheetCountForShots(shots, dotsPerSheet) {
+  const per = Math.max(1, Math.trunc(Number(dotsPerSheet) || 1));
+  return Math.max(1, Math.ceil(totalPrintDots(shots, per) / per));
+}
+
+export function labelsFromShots(shots, powder, dotCount, startDot = 1) {
   const n = Math.max(1, Math.trunc(Number(dotCount) || 1));
+  const start = Math.max(1, Math.trunc(Number(startDot) || 1));
   const list = shots || [];
   const charged = list.filter((s) => s.charge_gr != null && Number.isFinite(Number(s.charge_gr)));
   const distinct = uniqueChargeLabels(charged);
   const allOnDot1 = charged.length > 0 && charged.every((s) => Number(s.target_dot || 1) === 1);
-  const fallback = n > 1 && allOnDot1 && distinct.length > 1;
-  const fallbackDots = fallback ? distributeChargesAcrossDots(distinct, n) : null;
+  const totalDots = Math.max(n, distinct.length, totalPrintDots(list, n));
+  const fallback = (n > 1 || start > 1) && allOnDot1 && distinct.length > 1;
+  const fallbackDots = fallback ? distributeChargesAcrossDots(distinct, Math.max(totalDots, distinct.length)) : null;
   const labels = [];
-  for (let d = 1; d <= n; d++) {
+  for (let i = 0; i < n; i++) {
+    const d = start + i;
     let charges;
-    if (n === 1) charges = distinct;
-    else if (fallbackDots) charges = fallbackDots[d - 1];
+    if (n === 1 && start === 1) charges = distinct;
+    else if (fallbackDots) charges = fallbackDots[d - 1] || [];
     else charges = uniqueChargeLabels(list.filter((s) => Number(s.target_dot || 1) === d));
     const bits = [`Dot ${d}`];
     const chargeText = formatDotChargeLabel(charges);
@@ -261,13 +293,14 @@ function calibrationBar() {
     </g>`;
 }
 
-function headerBlock(header, layoutLabel) {
+function headerBlock(header, layoutLabel, sheetLabel) {
   const h = header || {};
   const line = (y, text, size = 0.125, weight = "500") =>
     `<text x="${fmt(PAGE_MARGIN + 0.05)}" y="${fmt(y)}" font-size="${size}" font-weight="${weight}" font-family="ui-sans-serif, system-ui, sans-serif" fill="#111">${xmlEsc(text)}</text>`;
+  const title = sheetLabel ? `Loadie target pack  ·  ${layoutLabel}  ·  ${sheetLabel}` : `Loadie target pack  ·  ${layoutLabel}`;
   return `
     <g class="session-header" data-rifle="${xmlEsc(h.rifle)}" data-cartridge="${xmlEsc(h.cartridge)}">
-      ${line(0.44, `Loadie target pack  ·  ${layoutLabel}`, 0.16, "700")}
+      ${line(0.44, title, 0.16, "700")}
       ${line(0.62, `Rifle: ${h.rifle || "—"}     Cartridge: ${h.cartridge || "—"}`)}
       ${line(0.78, `Bullet: ${h.bullet || "—"}     Powder: ${h.powder || "—"}`)}
       ${line(0.94, `Charge range: ${h.chargeRange || "—"}     Seating: ${h.seating || "—"}`)}
@@ -284,40 +317,72 @@ export function buildTargetSvg({
   labels = null,
   date = null,
   aimColor = "red",
+  sheetIndex = 0,
+  sheetCount = 1,
 } = {}) {
-  const layoutId = LAYOUTS[layout] ? layout : layout === "custom" ? "custom" : "ladder";
+  const layoutId = LAYOUTS[layout] ? layout : layout === "custom" ? nearestSupportedDotCount(customCount) === 9 ? "multi9" : nearestSupportedDotCount(customCount) === 2 ? "confirm2" : "multi6" : "ladder";
   const dots = layoutPositions(layoutId, customCount);
   const n = dots.length;
+  const sheets = Math.max(1, Math.trunc(Number(sheetCount) || 1));
+  const sheet = Math.max(0, Math.min(sheets - 1, Math.trunc(Number(sheetIndex) || 0)));
+  const startDot = sheet * n + 1;
   const layoutLabel =
     (LAYOUTS[layoutId] && LAYOUTS[layoutId].label) || `Multi-Dot ${n}-dot sheet`;
+  const sheetLabel = sheets > 1 ? `Sheet ${sheet + 1} of ${sheets}` : "";
   const hdr = header || headerFromSession(session, { date });
   const powder = session.powdersToTest || session.powder || "";
-  const labs = labels || labelsFromShots(session.shots || [], powder, n);
+  const labs = labels || labelsFromShots(session.shots || [], powder, n, startDot);
   const marks = dots
-    .map((dot) => {
-      const lab = labs.find((l) => l.dot === dot.n) || { text: `Dot ${dot.n}` };
+    .map((dot, i) => {
+      const globalDot = startDot + i;
+      const lab = labs.find((l) => l.dot === globalDot) || { text: `Dot ${globalDot}` };
       const labelY = dot.cy + dot.half + 0.28;
-      return `${aimingMark(dot, aimColor)}
+      const mark = aimingMark({ ...dot, n: globalDot }, aimColor);
+      return `${mark}
       <text x="${fmt(dot.cx)}" y="${fmt(labelY)}" text-anchor="middle" font-size="0.12" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#111">${xmlEsc(lab.text)}</text>`;
     })
     .join("");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="11in" viewBox="0 0 8.5 11" data-layout="${layoutId}" data-dot-count="${n}" data-cal-inches="5.0" data-aim-color="${resolveAimColor(aimColor).id}" style="print-color-adjust:exact;-webkit-print-color-adjust:exact">
+<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="11in" viewBox="0 0 8.5 11" data-layout="${layoutId}" data-dot-count="${n}" data-sheet="${sheet + 1}" data-sheet-count="${sheets}" data-start-dot="${startDot}" data-cal-inches="5.0" data-aim-color="${resolveAimColor(aimColor).id}">
   <rect x="0" y="0" width="8.5" height="11" fill="#fff"/>
   <rect x="${PAGE_MARGIN}" y="${PAGE_MARGIN}" width="${PAGE_W - PAGE_MARGIN * 2}" height="${PAGE_H - PAGE_MARGIN * 2}" fill="none" stroke="#ddd" stroke-width="0.01"/>
-  ${headerBlock(hdr, layoutLabel)}
+  ${headerBlock(hdr, layoutLabel, sheetLabel)}
   ${calibrationBar()}
   ${gridLines()}
   ${marks}
-  <text x="${fmt(PAGE_W / 2)}" y="${fmt(PAGE_H - 0.12)}" text-anchor="middle" font-size="0.09" font-family="ui-sans-serif, system-ui, sans-serif" fill="#333">Loadie · MIT · print at 100% / Actual Size · 1.0&quot; grid · high-vis center diamonds</text>
+  <text x="${fmt(PAGE_W / 2)}" y="${fmt(PAGE_H - 0.12)}" text-anchor="middle" font-size="0.09" font-family="ui-sans-serif, system-ui, sans-serif" fill="#333">Loadie · MIT · print at 100% / Actual Size · 1.0&quot; grid · high-vis center diamonds${sheetLabel ? ` · ${xmlEsc(sheetLabel)}` : ""}</text>
 </svg>
 `;
 }
 
-export function targetSvgFilename(layout, customCount) {
+export function buildTargetSheets(opts = {}) {
+  const layout = opts.layout || "ladder";
+  const customCount = opts.customCount;
+  const session = opts.session || {};
+  const per = layoutDotCount(layout, customCount);
+  const sheets = sheetCountForShots(session.shots || [], per);
+  const out = [];
+  for (let i = 0; i < sheets; i++) {
+    out.push(
+      buildTargetSvg({
+        ...opts,
+        layout,
+        customCount,
+        session,
+        sheetIndex: i,
+        sheetCount: sheets,
+      }),
+    );
+  }
+  return out;
+}
+
+export function targetSvgFilename(layout, customCount, sheetCount = 1) {
   const n = layoutDotCount(layout, customCount);
-  if (n === 1) return "loadie-ladder-target.svg";
-  if (n === 2) return "loadie-confirmation-target.svg";
-  return `loadie-multidot-${n}.svg`;
+  const sheets = Math.max(1, Math.trunc(Number(sheetCount) || 1));
+  const suffix = sheets > 1 ? `-${sheets}sheets` : "";
+  if (n === 1) return `loadie-ladder-target${suffix}.svg`;
+  if (n === 2) return `loadie-confirmation-target${suffix}.svg`;
+  return `loadie-multidot-${n}${suffix}.svg`;
 }
