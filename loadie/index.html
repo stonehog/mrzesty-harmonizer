@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://mrzesty.goatcounter.com https://gc.zgo.at; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <title>Loadie · Rifle load development companion</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23f59e0b'%3E%3Cpath d='M15.5 41.2c0-7.4 7.2-12.4 16.5-12.4s16.5 5 16.5 12.4c0 8.2-6.6 14.6-16.5 14.6S15.5 49.4 15.5 41.2z'/%3E%3Cellipse cx='11.2' cy='33.5' rx='4.7' ry='6.1' transform='rotate(-28 11.2 33.5)'/%3E%3Cellipse cx='20.4' cy='21.6' rx='4.9' ry='6.6' transform='rotate(-14 20.4 21.6)'/%3E%3Cellipse cx='32' cy='17.2' rx='5.1' ry='7'/%3E%3Cellipse cx='43.6' cy='21.6' rx='4.9' ry='6.6' transform='rotate(14 43.6 21.6)'/%3E%3Cellipse cx='52.8' cy='33.5' rx='4.7' ry='6.1' transform='rotate(28 52.8 33.5)'/%3E%3C/g%3E%3Cg fill='%23fbbf24'%3E%3Cellipse cx='6.4' cy='25.2' rx='1.5' ry='3.1' transform='rotate(-34 6.4 25.2)'/%3E%3Cellipse cx='16.6' cy='12.4' rx='1.5' ry='3.3' transform='rotate(-16 16.6 12.4)'/%3E%3Cellipse cx='32' cy='7.2' rx='1.55' ry='3.4'/%3E%3Cellipse cx='47.4' cy='12.4' rx='1.5' ry='3.3' transform='rotate(16 47.4 12.4)'/%3E%3Cellipse cx='57.6' cy='25.2' rx='1.5' ry='3.1' transform='rotate(34 57.6 25.2)'/%3E%3C/g%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./css/app.css?v=b356adb612" />
-<script data-goatcounter="https://mrzesty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="./css/app.css?v=ldrev20261229" />
+<script data-goatcounter="https://mrzesty.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -46,13 +47,14 @@
     </details>
   </header>
 
-  <nav class="tabs no-print" id="tabs">
-    <button class="tab on" data-step="1">1 · Rifle setup</button>
-    <button class="tab" data-step="2">2 · Windows &amp; powders</button>
-    <button class="tab" data-step="3">3 · Bench sheet</button>
-    <button class="tab" data-step="4">4 · Target analysis</button>
-    <button class="tab" data-step="5">5 · Handoff to Nodie</button>
+  <nav class="tabs no-print" id="tabs" aria-label="Loadie steps">
+    <button class="tab on" data-step="1"><span class="tab-num">1</span><span class="tab-label">Rifle setup</span></button>
+    <button class="tab" data-step="2"><span class="tab-num">2</span><span class="tab-label">Windows &amp; powders</span></button>
+    <button class="tab" data-step="3"><span class="tab-num">3</span><span class="tab-label">Bench sheet</span></button>
+    <button class="tab" data-step="4"><span class="tab-num">4</span><span class="tab-label">Target analysis</span></button>
+    <button class="tab" data-step="5"><span class="tab-num">5</span><span class="tab-label">Handoff to Nodie</span></button>
   </nav>
+  <p class="step-status no-print" id="stepStatus">Step 1 of 5 · Rifle setup</p>
   <div class="err" id="err"></div>
 
   <section class="panel on" id="panel-1">
@@ -100,11 +102,11 @@
           <label>Barrel contour
             <select id="contour">
               <option value="">Select contour</option>
-              <option>Sporter</option>
-              <option>Medium</option>
-              <option>Heavy</option>
-              <option>Bull</option>
-              <option>Carbon</option>
+              <option value="Light / Sporter">Light / Sporter</option>
+              <option value="Medium">Medium</option>
+              <option value="Heavy">Heavy</option>
+              <option value="Bull">Bull</option>
+              <option value="Carbon">Carbon</option>
             </select>
           </label>
         </div>
@@ -142,9 +144,11 @@
         <label><input type="checkbox" data-k="neck3thou" /> Neck tension targeted at 0.003&quot; (3 thou)</label>
       </div>
       <div class="actions">
-        <button class="go" id="toStep2">Continue to velocity windows</button>
         <button class="btn" id="saveJson">Export session JSON</button>
         <label class="btn">Import session JSON <input type="file" id="importJson" hidden /></label>
+      </div>
+      <div class="step-nav no-print">
+        <button class="go" type="button" id="toStep2" data-next="2">Continue to velocity windows</button>
       </div>
     </div>
   </section>
@@ -167,6 +171,7 @@
         </details>
       </div>
       <p class="note">Windows use Chris Long’s MASTER MODEL OBT math, matching Nodie. Speeds are estimates, not load data. Loadie never names a charge.</p>
+      <p class="note assume-note" id="assumeNote" hidden></p>
       <div id="windowsBox"></div>
       <h3>Candidate powder suggestions</h3>
       <div id="powderBox"></div>
@@ -183,6 +188,10 @@
       <p class="note gmp-status" id="gmpStatus" hidden></p>
       <p class="gmp-mismatch" id="gmpMismatch" hidden></p>
       <div id="gmpBox"></div>
+      <div class="step-nav no-print">
+        <button class="btn" type="button" data-back="1">Back to rifle setup</button>
+        <button class="go" type="button" data-next="3">Continue to bench sheet</button>
+      </div>
     </div>
   </section>
 
@@ -195,9 +204,9 @@
           <div class="walk-panel">
             <ol>
               <li>Type <strong>your</strong> published start charge, max charge, and increment, then build the sheet. Or pull charges that were already in an imported GMP or GRT file. Loadie will not invent a charge.</li>
-              <li>On a multi-dot target, set each row’s <strong>Dot #</strong> so the shots land on the dots you intend to fire.</li>
+              <li>On a multi-dot target, set each row’s <strong>Dot #</strong> so the shots land on the dots you intend to fire. Long ladders continue onto extra sheets with Dot 7, Dot 8, and so on.</li>
               <li>Print the bench sheet and take it to the range.</li>
-              <li>Pick a Letter layout — ladder, 6-dot, 9-dot, or 2-POA confirmation — then choose Red, Green, or Black outline aiming diamonds. Print or download the SVG at <strong>100% / Actual Size</strong> so the 5.0″ calibration bar stays 5.0″.</li>
+              <li>Pick a Letter layout — ladder, 6-dot, 9-dot, or 2-POA confirmation — then choose Red, Green, or Black outline aiming diamonds. Print or download the SVG at <strong>100% / Actual Size</strong> so the 5.0″ calibration bar stays 5.0″. If the ladder is longer than one sheet, Loadie prints Sheet 1 of N, Sheet 2 of N, and the rest in one Print job.</li>
             </ol>
             <p class="walk-out"><strong>What you get out of this step:</strong> a range sheet and an 8.5×11″ target that match the charges you intend to shoot.</p>
           </div>
@@ -252,6 +261,10 @@
         </div>
         <div class="target-preview" id="targetPreview3"></div>
       </div>
+      <div class="step-nav no-print">
+        <button class="btn" type="button" data-back="2">Back to windows</button>
+        <button class="go" type="button" data-next="4">Continue to target analysis</button>
+      </div>
     </div>
   </section>
 
@@ -263,18 +276,22 @@
           <summary>? How to use Step 4</summary>
           <div class="walk-panel">
             <ol>
-              <li>Choose <strong>Single-POA</strong> or <strong>Multi-Dot</strong>, then pick a calibration preset: <strong>5.0″ Loadie bar</strong>, <strong>1.0″ grid</strong>, or <strong>0.5″ dot</strong>.</li>
-              <li>Upload your target photo, or try a built-in sample.</li>
-              <li>Click <strong>Calibrate A</strong>, then <strong>Calibrate B</strong>, on the two ends of that known reference.</li>
-              <li>Click each <strong>POA</strong> — one point for Single-POA, or each dot in order for Multi-Dot.</li>
-              <li>Click each <strong>Shot</strong> in firing order. Use Undo or Clear plot if a click lands in the wrong place.</li>
+              <li>Upload your target photo. Loadie defaults to the printed <strong>5.0″</strong> calibration bar.</li>
+              <li>Follow the prompt: click Calibrate A, Calibrate B, each POA, then each shot in firing order.</li>
+              <li>If the ladder printed on more than one sheet, pick that sheet before you mark POAs.</li>
+              <li>Open <strong>More</strong> for sample targets, other calibration presets, zoom, and the manual X/Y table.</li>
             </ol>
             <p class="walk-out"><strong>What you get out of this step:</strong> group size and point-of-impact drift from the photo. In Multi-Dot, the per-dot table measures each group from its own POA, and the Shared-POA overlay stacks every shot on one (0, 0) point. ES is always shown. SD appears only for a single charge with 10 or more shots.</p>
           </div>
         </details>
       </div>
-      <p class="note">Upload a target photo, or try a built-in sample. Calibrate two points of a known distance, click POA, then click shots #1..N in firing order.</p>
+      <p class="plot-prompt" id="plotHint">Upload a target photo, then click the first end of the 5.0″ calibration bar.</p>
       <div class="row3">
+        <div>
+          <label>Target photo
+            <input type="file" id="targetFile" accept="image/*" />
+          </label>
+        </div>
         <div>
           <label>Target mode
             <select id="targetMode">
@@ -284,38 +301,26 @@
           </label>
         </div>
         <div>
-          <label>Dot count
+          <label>Dots per sheet
             <select id="dotCount">
               <option value="2">2 dots</option>
               <option value="6" selected>6 dots</option>
               <option value="9">9 dots</option>
-              <option value="custom">Custom</option>
             </select>
           </label>
         </div>
-        <div><label>Custom dots <input type="number" id="customDots" min="2" max="12" value="6" /></label></div>
       </div>
       <div class="row3">
-        <div><label>Range (yd) <input type="number" id="rangeYd" value="100" /></label></div>
-        <div><label>Known calibration distance (in) <input type="number" id="knownIn" value="1.0" step="0.01" /></label></div>
-        <div>
-          <label>Target photo
-            <input type="file" id="targetFile" accept="image/*" />
+        <div id="sheetPickRow" hidden>
+          <label>Analyze sheet
+            <select id="analysisSheet"></select>
           </label>
         </div>
+        <div><label>Known calibration distance (in) <input type="number" id="knownIn" value="5.0" step="0.01" /></label></div>
+        <div><label>Range (yd) <input type="number" id="rangeYd" value="100" /></label></div>
       </div>
       <div class="actions" id="calPresets">
-        <button class="btn" data-cal="5">5.0″ Loadie bar</button>
-        <button class="btn on" data-cal="1">1.0″ grid</button>
-        <button class="btn" data-cal="0.5">0.5″ dot (cardboard)</button>
-      </div>
-      <div class="actions">
-        <button class="btn" id="useSample">Use sample target</button>
-        <button class="btn" id="useSample6">Use sample 6-dot target</button>
-        <button class="btn" id="undoPlot">Undo last click</button>
-        <button class="btn" id="resetPlot">Clear plot</button>
-        <button class="btn" id="zoomIn">Zoom in</button>
-        <button class="btn" id="zoomOut">Zoom out</button>
+        <button class="btn on" data-cal="5">5.0″ Loadie bar</button>
       </div>
       <div class="modebar" id="modebar">
         <button class="btn on" data-mode="cal1">1. Calibrate A</button>
@@ -323,7 +328,10 @@
         <button class="btn" data-mode="poa">3. POA</button>
         <button class="btn" data-mode="shot">4. Shots #1..N</button>
       </div>
-      <p class="note" id="plotHint">Click the first calibration point.</p>
+      <div class="actions">
+        <button class="btn" id="undoPlot">Undo last click</button>
+        <button class="btn" id="resetPlot">Clear plot</button>
+      </div>
       <div class="plot-wrap"><canvas id="plot" width="1000" height="1000"></canvas></div>
       <div id="multiDotBox" hidden>
         <h3>Per-dot breakdown</h3>
@@ -334,45 +342,33 @@
         <div class="overlay-wrap"><canvas id="overlay" width="640" height="640"></canvas></div>
         <div class="legend" id="overlayLegend"></div>
       </div>
-      <h3>Manual X/Y entry</h3>
-      <p class="note">Offsets in inches from POA (+X right, +Y up). Velocity and pressure signs stay linked to Step 3.</p>
-      <div class="scroll" id="manualBox"></div>
       <h3>Post-session metrics</h3>
       <div class="stats" id="metricBox"></div>
       <p class="note" id="sdNote"></p>
       <h3>Sweet-spot windows</h3>
       <div id="sweetBox"></div>
-      <div class="target-pack no-print" id="targetPack4">
-        <h3>Printable 8.5×11″ target pack</h3>
-        <p class="note">Same Letter layouts as Step 3. Print at <strong>100% / Actual Size</strong>.</p>
-        <div class="row4">
-          <div>
-            <label>Layout
-              <select id="targetLayout4">
-                <option value="ladder">Ladder Target (1 POA)</option>
-                <option value="multi6" selected>Multi-Dot 6-dot sheet</option>
-                <option value="multi9">Multi-Dot 9-dot sheet</option>
-                <option value="confirm2">Confirmation Target (2 POA)</option>
-              </select>
-            </label>
+      <details class="more-tools no-print" id="step4More">
+        <summary>More</summary>
+        <div class="more-panel">
+          <p class="note">Sample targets, other calibration presets, zoom, and typed X/Y offsets.</p>
+          <div class="actions" id="calPresetsMore">
+            <button class="btn" data-cal="1">1.0″ grid</button>
+            <button class="btn" data-cal="0.5">0.5″ dot (cardboard)</button>
           </div>
-          <div>
-            <label>Aiming point color
-              <select id="aimColor4">
-                <option value="red" selected>Red</option>
-                <option value="green">Green</option>
-                <option value="bw">Black outline (B&amp;W)</option>
-              </select>
-            </label>
+          <div class="actions">
+            <button class="btn" id="useSample">Use sample target</button>
+            <button class="btn" id="useSample6">Use sample 6-dot target</button>
+            <button class="btn" id="zoomIn">Zoom in</button>
+            <button class="btn" id="zoomOut">Zoom out</button>
           </div>
-          <div><label>Session date <input type="date" id="sessionDate4" /></label></div>
-          <div><label>Distance (yd) <input type="number" id="targetDist4" value="100" /></label></div>
+          <h3>Manual X/Y entry</h3>
+          <p class="note">Offsets in inches from POA (+X right, +Y up). Velocity and pressure signs stay linked to Step 3.</p>
+          <div class="scroll" id="manualBox"></div>
         </div>
-        <div class="actions">
-          <button class="go" id="printTarget4">Print target</button>
-          <button class="btn" id="dlTargetSvg4">Download SVG</button>
-        </div>
-        <div class="target-preview" id="targetPreview4"></div>
+      </details>
+      <div class="step-nav no-print">
+        <button class="btn" type="button" data-back="3">Back to bench sheet</button>
+        <button class="go" type="button" data-next="5">Continue to Nodie handoff</button>
       </div>
     </div>
   </section>
@@ -399,7 +395,10 @@
         <button class="btn" id="dlGrt">Download .grtload</button>
         <a class="btn" href="https://mrzesty.com/nodie/" target="_blank" rel="noopener">Open Nodie</a>
       </div>
-      <pre id="csvPreview" class="note" style="white-space:pre-wrap"></pre>
+      <pre id="csvPreview" class="note csv-preview"></pre>
+      <div class="step-nav no-print">
+        <button class="btn" type="button" data-back="4">Back to target analysis</button>
+      </div>
     </div>
   </section>
 
@@ -409,6 +408,6 @@
   <p class="legal">Loadie is open source under the MIT License. Companion to <a href="https://mrzesty.com/nodie/">Nodie</a>. © 2026 Brian Hanson. Cartridge table reused from Nodie.</p>
 </div>
 <div id="printTargetRoot" class="print-target-root" hidden></div>
-<script type="module" src="./js/app.js?v=ce5d21f60d"></script>
+<script type="module" src="./js/app.js?v=ldrev20261229"></script>
 </body>
 </html>

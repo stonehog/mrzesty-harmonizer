@@ -1,6 +1,6 @@
 /** Target geometry: scale calibration, inches/MOA, mean radius, dispersion, adjacent-charge clusters. */
 
-import { groupStats } from "./stats.js?v=e3a4244743";
+import { groupStats } from "./stats.js?v=ldrev20261229";
 
 export const MOA_INCHES_AT_100YD = 1.0471975512;
 

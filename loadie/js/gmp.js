@@ -3,7 +3,7 @@
  * Format reader only — no GMP solver code. Modeled numbers are display-only.
  */
 
-import { child, children, decodeUri, localName, parseXml, walk } from "./xml.js?v=bc78ee1ed6";
+import { child, children, decodeUri, localName, parseXml, walk } from "./xml.js?v=ldrev20261229";
 
 export const GRAINS_TO_KG = 0.00006479891;
 export const GRAMS_TO_GRAINS = 15.4323584;

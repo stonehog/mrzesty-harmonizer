@@ -90,7 +90,8 @@ export function assignDotsFromCharges(shots, { mode = "single", dotCount = 1 } =
     for (const s of list) s.target_dot = 1;
     return list;
   }
-  const nDots = Math.max(1, Math.trunc(Number(dotCount) || 1));
+  // dotCount is the printable dots-per-sheet; numbering stays continuous across sheets.
+  void dotCount;
   const charges = [];
   for (const s of list) {
     if (s.charge_gr == null || !Number.isFinite(Number(s.charge_gr))) continue;
@@ -103,8 +104,28 @@ export function assignDotsFromCharges(shots, { mode = "single", dotCount = 1 } =
       continue;
     }
     const idx = charges.indexOf(roundCharge(s.charge_gr).toFixed(2));
+    // Continuous numbering across printable sheets. Pagination happens at print time.
     s.target_dot = idx + 1;
-    if (s.target_dot > nDots) s.target_dot = nDots;
   }
   return list;
+}
+
+/** Unique charges already on the sheet, in ladder order. Never invents a charge. */
+export function uniqueSheetCharges(shots) {
+  const charges = [];
+  for (const s of shots || []) {
+    if (s.charge_gr == null || !Number.isFinite(Number(s.charge_gr))) continue;
+    const key = roundCharge(s.charge_gr).toFixed(2);
+    if (!charges.includes(key)) charges.push(key);
+  }
+  return charges;
+}
+
+export function maxAssignedDot(shots) {
+  let max = 1;
+  for (const s of shots || []) {
+    const d = Math.trunc(Number(s.target_dot) || 1);
+    if (d > max) max = d;
+  }
+  return max;
 }

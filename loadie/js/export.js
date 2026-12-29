@@ -1,9 +1,10 @@
 /** Nodie CSV and .grtload export. Charges come only from the shooter's session. */
 
-import { GRAINS_TO_KG } from "./gmp.js?v=62c5850ea2";
+import { GRAINS_TO_KG } from "./gmp.js?v=ldrev20261229";
 
 function csvEscape(v) {
-  const s = v == null ? "" : String(v);
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -45,7 +46,7 @@ export function buildGrtloadXml(session, spec) {
   const cart = session.cartridge || (spec && spec.name) || "Unknown";
   const bWt = Number(session.bulletWeight) || 0;
   const bLenMm = session.barrelLength ? Math.round(Number(session.barrelLength) * 25.4 * 1000) / 1000 : null;
-  const powder = session.powder || "Unknown_Powder";
+  const powder = String(session.powder || "").trim();
   const shots = session.shots || [];
   const lines = [];
   lines.push(`<?xml version="1.0" encoding="utf-8"?>`);
@@ -78,7 +79,8 @@ export function buildGrtloadXml(session, spec) {
   if (bWt) lines.push(`      <input name="mp" value="${(bWt * 0.06479891).toFixed(5)}" unit="g" type="decimal"/>`);
   lines.push(`    </projectile>`);
   lines.push(`    <propellant>`);
-  lines.push(`      <input name="pname" value="${uri(powder)}" unit="" type="string"/>`);
+  if (powder) lines.push(`      <input name="pname" value="${uri(powder)}" unit="" type="string"/>`);
+  else lines.push(`      <input name="pname" value="" unit="" type="string"/>`);
   lines.push(`    </propellant>`);
   lines.push(`    <appendix>`);
   lines.push(`      <Measurement index="1" showinreport="true" title="${uri("Loadie session")}">`);

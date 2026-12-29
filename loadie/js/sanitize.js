@@ -1,5 +1,7 @@
 /** HTML escaping and session type checks for Loadie restore/import. */
 
+import { canonicalContourLabel } from "./engine.js?v=ldrev20261229";
+
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 const STRING_FIELDS = [
@@ -206,6 +208,7 @@ export function sanitizeSession(raw) {
   for (const key of STRING_FIELDS) {
     if (key in src) out[key] = asString(src[key]);
   }
+  if ("contour" in src) out.contour = canonicalContourLabel(out.contour);
   for (const key of NUMBER_OR_BLANK_FIELDS) {
     if (key in src) out[key] = asNumberOrBlank(src[key]);
   }
@@ -220,13 +223,16 @@ export function sanitizeSession(raw) {
   }
   if ("customDots" in src) {
     const n = asFiniteOrNull(src.customDots);
-    out.customDots = n == null ? 6 : Math.min(12, Math.max(2, Math.trunc(n)));
+    const v = n == null ? 6 : Math.trunc(n);
+    out.customDots = v === 2 || v === 9 ? v : 6;
   }
   if ("dotCount" in src) {
-    if (src.dotCount === "custom") out.dotCount = "custom";
-    else {
+    if (src.dotCount === "custom") {
+      out.dotCount = out.customDots === 2 || out.customDots === 9 ? out.customDots : 6;
+    } else {
       const n = asFiniteOrNull(src.dotCount);
-      out.dotCount = n == null ? 6 : Math.trunc(n);
+      const v = n == null ? 6 : Math.trunc(n);
+      out.dotCount = v === 1 || v === 2 || v === 9 ? v : 6;
     }
   }
   if (src.landsType !== "COAL" && src.landsType !== "CBTO" && "landsType" in src) out.landsType = "CBTO";
