@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://gc.zgo.at http://gc.zgo.at; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://open-meteo.com https://geocoding-api.open-meteo.com https://archive-api.open-meteo.com https://api.open-meteo.com https://nominatim.openstreetmap.org https://mesonet.agron.iastate.edu https://mrzesty.goatcounter.com https://gc.zgo.at; img-src 'self' data: blob: https://mrzesty.goatcounter.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <title>Nodie · Your rifle's sweet-spot speed</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>" />
 <style>
@@ -112,6 +113,8 @@
   .wlist li.info { border-left-color: var(--accent); }
   .wlist b { display: block; margin-bottom: 2px; }
   .disclaimer { margin-top: 16px; padding: 16px; border-radius: 12px; background: #1f1a10; color: #fde68a; font-size: 16px; }
+  #warnCard { margin-top: 20px; }
+  #warnCard .wlist { margin-top: 12px; }
   .chartbox { overflow-x: auto; }
   .chartbox svg { display: block; width: 100%; min-width: 560px; height: auto; border-radius: 12px; }
   .chartbox + .chartbox { margin-top: 18px; }
@@ -176,6 +179,9 @@
   details.helpbox .helpbody strong { color: var(--ink); font-weight: 650; }
   details.helpbox .helpbody a, .companion a, .legal a { color: var(--accent); }
   details.helpbox.quick { margin: 0 0 24px; background: var(--card); }
+  details.card > summary { font-size: 21px; font-weight: 650; color: var(--ink); }
+  details.card > summary::before { color: var(--accent); }
+  .more-badge { margin-left: 8px; font-weight: 600; }
   .companion { margin: 28px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
   .step-help { margin: -6px 0 16px; }
   .legal { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
@@ -208,7 +214,7 @@
         <div class="helpbody">
           <p>You can select more than one file at once, or add a <code>.fit</code> and a <code>.grtload</code> together.</p>
           <p><strong>Garmin <code>.fit</code> or chrono CSV</strong> (including LabRadar, MagnetoSpeed, ShotView, and Pro Chrono) gives Nodie the measured shot speeds. That is the data Nodie uses to find sweet spots.</p>
-          <p><strong>GRT/GMP <code>.grtload</code></strong> fills rifle, cartridge, bullet, powder, and case details. If the file also has Measurement tabs, those embedded shots can be used as chrono data. A calibrated <code>.grtload</code> is the usual partner for a Garmin <code>.fit</code> file.</p>
+          <p><strong>GRT/GMP <code>.grtload</code></strong> fills rifle, cartridge, bullet, powder, and case details. If you drop a <code>.grtload</code> together with a Garmin <code>.fit</code> or chrono CSV, Nodie uses the chronograph file for shot speeds and the <code>.grtload</code> for rifle metadata, even when the <code>.grtload</code> also has Measurement shots. A standalone <code>.grtload</code> with Measurement tabs can supply the shots itself.</p>
           <p><strong>GMP simulation results</strong> (<code>.json</code> or <code>.xml</code>) add modeled velocity, pressure, burn %, and barrel time for charges you actually fired. Nodie uses them only for the modeled-vs-measured comparison and the chart overlay. Unfired ladder rows are left off. These modeled numbers never change Nodie’s picks or over-limit flags.</p>
         </div>
       </details>
@@ -285,7 +291,7 @@
       <div id="wxResult" class="help" style="margin-top:6px"></div>
 
       <details class="more" id="moreDetails">
-        <summary>More details (optional, makes results more accurate)</summary>
+        <summary>More details (optional, makes results more accurate) <span class="badge more-badge" id="moreBadge" hidden></span></summary>
 
         <div class="sub">Rifle</div>
         <div class="row">
@@ -295,7 +301,7 @@
           </div>
           <div>
             <label for="barrel_contour">Barrel thickness <span class="help">Thicker barrels vibrate a bit differently.</span></label>
-            <select id="barrel_contour" name="barrel_contour"><option value="">Not sure (medium)</option><option value="light">Light hunting barrel</option><option value="medium">Medium / sporter</option><option value="heavy">Heavy varmint / bull</option></select>
+            <select id="barrel_contour" name="barrel_contour"><option value="">Not sure (medium)</option><option value="light_sporter">Light / Sporter</option><option value="medium">Medium</option><option value="heavy">Heavy</option><option value="bull">Bull</option><option value="carbon">Carbon</option></select>
           </div>
         </div>
         <div class="row">
@@ -411,8 +417,8 @@
       </div>
     </div>
 
-    <div class="card" id="ballCard">
-      <h3>Ballistics chart <span class="badge">Estimate</span></h3>
+    <details class="card" id="ballCard">
+      <summary>Ballistics chart <span class="badge">Estimate</span></summary>
       <p class="note">Flies the speed you pick with your bullet's BC and the air from this session. It's an estimate from a standard point-mass model — confirm it on paper at distance before you rely on it.</p>
       <div class="row3">
         <div><label for="b_speed">Speed to use</label><select id="b_speed" onchange="onBallSpeed()"></select></div>
@@ -437,7 +443,7 @@
       <p class="note" id="b_msg"></p>
       <div id="b_chart"></div>
       <div class="scroll" id="b_table"></div>
-    </div>
+    </details>
 
     <div class="card" id="nodesCard">
       <h3>Sweet-spot speeds for your barrel<span class="muted" style="font-size:15px;font-weight:400" id="chartFor"></span></h3>
@@ -462,18 +468,19 @@
       <div id="powderBox" class="note" style="margin-top:14px"></div>
     </details>
 
-    <div class="card warnings">
-      <h3>Warnings &amp; notes</h3>
+    <details class="card warnings" id="warnCard">
+      <summary>Warnings &amp; notes</summary>
       <ul class="wlist" id="wlist"></ul>
-      <div class="disclaimer"><b>Please read:</b> every pressure number here is an <b>estimate</b> worked out from speed — not a measurement. This tool does not give load recipes. Always follow published load data from the powder and bullet makers, start low, work up slowly, and stop at the first sign of pressure (hard bolt lift, flattened primers, ejector marks).</div>
-    </div>
+    </details>
+    <div class="disclaimer"><b>Please read:</b> every pressure number here is an <b>estimate</b> worked out from speed — not a measurement. This tool does not give load recipes. Always follow published load data from the powder and bullet makers, start low, work up slowly, and stop at the first sign of pressure (hard bolt lift, flattened primers, ejector marks).</div>
   </section>
   <p class="companion">Need pre-range setup, powder screening, printable targets, or target photo analysis? Open <a href="https://mrzesty.com/loadie/">Loadie</a>.</p>
   <p class="legal">Nodie is open source under the <a href="LICENSE">MIT License</a>. © 2026 Brian Hanson.</p>
 </div>
 
-<script src="rangefile.js"></script>
-<script src="shim.js"></script>
+<script>window.NODIE_ASSET_V={"rangefile.js":"b7e04c0ddd","vendor/js/exceljs.min.js":"b35a8b1fd1","shim.js":"80177e31c4","worker.js":"edc0cd504f"};</script>
+<script src="rangefile.js?v=b7e04c0ddd"></script>
+<script src="shim.js?v=80177e31c4" data-worker-v="edc0cd504f"></script>
 <script>
 let CARTRIDGE_DB = {}, SAMPLES = {}, LAST_RESULT = null;
 const $ = id => document.getElementById(id);
@@ -660,6 +667,28 @@ function toggleAmmoMode() {
   $('factoryFields').style.display = hl ? 'none' : 'block';
   $('handloadFields').style.display = hl ? 'block' : 'none';
 }
+function switchToHandloads() {
+  document.querySelectorAll('input[name="ammo_type"]').forEach(r => { r.checked = (r.value === 'handload'); });
+  toggleAmmoMode();
+}
+function assetUrl(path) {
+  const v = window.NODIE_ASSET_V && window.NODIE_ASSET_V[path];
+  return v ? path + '?v=' + v : path;
+}
+const MORE_DETAIL_IDS = ['barrel_contour','rifle_name','twist_rate','session_temp_f','shoot_temp_f','temp_coef_fps_per_f',
+  'case_h2o_override_gr','coal_in','bullet_name','brass','primer','cbto_in','seating_depth','notes','max_psi',
+  'book_max_charge_gr','multi_ladders','sighter_fps','multi_overrides'];
+function updateMoreDetailsBadge() {
+  const n = MORE_DETAIL_IDS.filter(id => {
+    const el = $(id); if (!el) return false;
+    return String(el.value || '').trim() !== '';
+  }).length;
+  const badge = $('moreBadge');
+  if (!badge) return;
+  if (n) { badge.hidden = false; badge.textContent = n + ' optional field' + (n === 1 ? '' : 's') + ' filled'; }
+  else { badge.hidden = true; badge.textContent = ''; }
+  if ($('moreDetails')) $('moreDetails').open = false;
+}
 
 // Drop zone
 const drop = $('drop'), fileIn = $('chrono_file');
@@ -700,9 +729,13 @@ async function previewUploads() {
 function applyPreview(data) {
   const meta = data.gmp_meta;
   const box = $('gmpSummary');
-  if (!meta && !data.gmp_results) { box.style.display = 'none'; $('gmpAddWrap').style.display = 'none'; return; }
+  if (data.has_charges) {
+    switchToHandloads();
+    if (data.charges_text) fillFromFile('charges_text', data.charges_text, { onlyIfEmpty: true });
+  }
+  if (!meta && !data.gmp_results && !data.has_charges) { box.style.display = 'none'; $('gmpAddWrap').style.display = 'none'; updateMoreDetailsBadge(); return; }
   box.style.display = '';
-  $('gmpAddWrap').style.display = '';
+  $('gmpAddWrap').style.display = (meta || data.gmp_results) ? '' : 'none';
   if (meta) {
     if (meta.cartridge_name) {
       const cur = $('cartridge').value;
@@ -719,11 +752,7 @@ function applyPreview(data) {
     fillFromFile('twist_rate', meta.twist);
     fillFromFile('case_h2o_override_gr', meta.case_h2o_gr);
     fillFromFile('max_psi', meta.max_pressure_psi, { onlyIfEmpty: true });
-    if (meta.max_pressure_psi && $('max_psi').value) $('moreDetails').open = true;
-    if (meta.handload) {
-      document.querySelectorAll('input[name="ammo_type"]').forEach(r => { r.checked = (r.value === 'handload'); });
-      toggleAmmoMode();
-    }
+    if (meta.handload) switchToHandloads();
     if (meta.notes && meta.notes.length && !$('notes').value) {
       $('notes').value = meta.notes.filter(n => /OAL|lot|Ba in file|Seating depth|Max pressure from GRT/i.test(n)).join(' ');
     }
@@ -745,6 +774,9 @@ function applyPreview(data) {
     if (meta.max_pressure_source) add('Max pressure', meta.max_pressure_source);
     if (meta.ba != null) add('Ba in file', meta.ba);
   }
+  if (data.has_charges && data.charges && data.charges.length) {
+    add('Charges', data.charges.length + ' shot' + (data.charges.length === 1 ? '' : 's') + ' with charge weights');
+  }
   let tabs = '';
   const meas = data.measurements || [];
   if (meas.length > 1) {
@@ -757,7 +789,9 @@ function applyPreview(data) {
   let gmpLine = '';
   if (data.gmp_results) gmpLine = `<p class="note" style="margin:8px 0 0">GMP results: ${esc(data.gmp_results.filename)} · ${data.gmp_results.row_count} charge row(s). Unmatched simulated charges are dropped.</p>`;
   const notes = (data.notes || []).map(n => `<p class="note" style="margin:6px 0 0">${esc(n)}</p>`).join('');
-  box.innerHTML = `<h4>Loaded from GRT file</h4><dl>${rows.join('')}</dl>${tabs}${gmpLine}${notes}`;
+  const heading = data.summary_label || (meta && meta.source === 'gmp_results' ? 'Loaded from GMP file' : (meta && meta.loadie ? 'Loaded from Loadie .grtload' : 'Loaded from GRT file'));
+  box.innerHTML = `<h4>${esc(heading)}</h4><dl>${rows.join('')}</dl>${tabs}${gmpLine}${notes}`;
+  updateMoreDetailsBadge();
 }
 fileIn.addEventListener('change', () => {
   $('sample_preset').value = ''; $('series_pick').value = '';
@@ -1027,8 +1061,18 @@ function renderWarnings(d) {
     add('info', 'Pressure uses the cited reference load', 'It treats the listed factory load (figures cited from ANSI/SAAMI Z299.4-2025) as if it were at max pressure and assumes a short barrel loses a lot of speed, so the estimate leans high (cautious). Case water capacity isn\'t in that standard, so water capacity and COAL aren\'t used for this cartridge.');
   if (!inp.pressure_model) add('info', 'Cartridge data', esc(inp.source_note));
   if (d.gmp && d.gmp.notes) d.gmp.notes.forEach(n => add('info', 'GMP files', esc(n)));
-  if (d.chrono && d.chrono.gmp_meta) add('info', 'Loaded from GRT file', 'Cartridge, rifle, bullet and powder details came from the .grtload. Pressure and sweet spots stay Nodie estimates.');
+  if (d.chrono && d.chrono.gmp_meta) {
+    const meta = d.chrono.gmp_meta;
+    const title = meta.source === 'gmp_results' ? 'Loaded from GMP file'
+      : (meta.loadie ? 'Loaded from Loadie .grtload' : 'Loaded from GRT file');
+    const body = d.chrono.shot_source && d.chrono.meta_source
+      ? `Chronograph shots came from ${d.chrono.shot_source}. Rifle metadata came from ${d.chrono.meta_source}. Pressure and sweet spots stay Nodie estimates.`
+      : 'Cartridge, rifle, bullet and powder details came from the imported file. Pressure and sweet spots stay Nodie estimates.';
+    add('info', title, body);
+  }
   $('wlist').innerHTML = W.join('');
+  const warnCard = $('warnCard');
+  if (warnCard) warnCard.open = W.some(li => li.includes('class="bad"') || li.includes('class="warn"'));
 }
 
 // ---------------------------------------------------------------------------
@@ -1251,7 +1295,7 @@ async function downloadRangeXlsx() {
   if (!LAST_RESULT || !LAST_RESULT.export) return;
   const btn = $('xlsxBtn'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Building…';
   try {
-    await loadScriptOnce('vendor/js/exceljs.min.js');
+    await loadScriptOnce(assetUrl('vendor/js/exceljs.min.js'));
     const wb = await buildRangeWorkbook(withBallistics(LAST_RESULT.export, BALLISTICS), { ExcelJS, chartToPng });
     const buf = await wb.xlsx.writeBuffer();
     saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), LAST_RESULT.export.filename_base + '.xlsx');

@@ -1,7 +1,13 @@
 // Nodie static build: answers the app's /api/* calls from a Pyodide Web Worker
 // instead of a Python server, so the page works on plain static hosting (any subpath).
 (() => {
-  const worker = new Worker(new URL('worker.js', document.currentScript.src), { type: 'module' });
+  const script = document.currentScript;
+  const workerUrl = new URL('worker.js', script.src);
+  const workerV = script.getAttribute('data-worker-v')
+    || (window.NODIE_ASSET_V && window.NODIE_ASSET_V['worker.js'])
+    || new URL(script.src).searchParams.get('v');
+  if (workerV) workerUrl.searchParams.set('v', workerV);
+  const worker = new Worker(workerUrl, { type: 'module' });
   let seq = 0; const pending = new Map();
   worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); p(ev.data); } };
   const call = (msg, transfer) => new Promise(res => { const id = ++seq; pending.set(id, res); worker.postMessage({ id, ...msg }, transfer || []); });
